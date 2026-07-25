@@ -20,7 +20,7 @@ export const studentView = s => ({
   // no flags, no confidence scores, no decay warnings
 });
 
-export const consultantView = s => ({
+export const consultantView = (s, archivedCount = 0) => ({
   student: { name: s.name, currentGrade: s.currentGrade, phase: s.phase },
   mode: s.mode,                 // read this FIRST — build vs compressed vs salvage
   entryGrade: s.entryGrade,
@@ -31,6 +31,7 @@ export const consultantView = s => ({
   engagement: { lastSession: s.sessions.at(-1)?.endedAt, unansweredNudges: s.nudges.unanswered },
   flags: s.flags,
   facts: s.coverage,            // provenance visible — verified vs inferred
+  transcriptsAvailable: archivedCount,   // UI shows "View full chats (N)" without loading them
 });
 
 export const backOfficeView = all => ({
