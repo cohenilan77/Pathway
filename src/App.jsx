@@ -1262,6 +1262,10 @@ export default function App() {
           isUndergrad,
           parsedPrograms: parsed.programs,
           currentPrograms: programs,
+          candidateState: {
+            insights: parsed.insights || insights,
+            scores: parsed.scores || scores,
+          },
         });
         // Safety net: if the model confirmed chosen schools without asking a
         // follow-up question, the flow would dead-end. Hand the candidate the
