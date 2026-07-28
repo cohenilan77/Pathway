@@ -550,6 +550,13 @@ export default function Analysis({ setCandTab, scores, strengths, weaknesses, pr
   const scoreItems = getCandidateKpiDisplayItems(scores, profile, undefined, insights?.scoreDetails)
     .map(item => ({ ...item, title: item.label, desc: descriptions[item.key] }));
 
+  // A partial score (only some KPIs scored) must read as partial, never as a
+  // finished number. Prefer the engine-reported coverage; fall back to the
+  // rendered score items.
+  const scoredCoverage = insights?.scoredCoverage
+    || { scored: scoreItems.filter(item => item.status === 'scored').length, total: scoreItems.length };
+  const isPartialScore = scoredCoverage.total > 0 && scoredCoverage.scored < scoredCoverage.total;
+
   const displayStrengths = strengths || [];
   const displayWeaknesses = weaknesses || [];
   const displayPrograms = normalizeProgramList(programs, { scores, scoreDetails: insights?.scoreDetails }) || [];
@@ -678,8 +685,15 @@ export default function Analysis({ setCandTab, scores, strengths, weaknesses, pr
           <div style={{ position: 'relative', overflow: 'hidden', background: 'linear-gradient(135deg,#111a33,#3a63ff)', borderRadius: 20, padding: '24px 28px', marginBottom: 24, boxShadow: '0 16px 30px rgba(30,45,90,.28)' }}>
             <div style={{ position: 'absolute', top: -30, right: -20, width: 110, height: 110, borderRadius: '50%', background: 'rgba(255,255,255,.08)' }} />
             <div style={{ position: 'relative' }}>
-              <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: '1.2px', color: '#dbe4f7', marginBottom: 6 }}>OVERALL COMPETITIVENESS SCORE</div>
+              <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: '1.2px', color: '#dbe4f7', marginBottom: 6 }}>
+                {isPartialScore ? 'PARTIAL COMPETITIVENESS SCORE' : 'OVERALL COMPETITIVENESS SCORE'}
+              </div>
               <div style={{ fontFamily: "'Bricolage Grotesque',serif", fontSize: 42, fontWeight: 700, color: '#fff', letterSpacing: '-1px' }}>{scores.overall}<span style={{ fontSize: 18, color: '#dbe4f7', fontWeight: 600 }}>/100</span></div>
+              {isPartialScore && (
+                <div style={{ marginTop: 10, fontSize: 13, color: '#dbe4f7', fontWeight: 600, lineHeight: 1.5 }}>
+                  Based on {scoredCoverage.scored} of {scoredCoverage.total} dimensions — complete your profile for a full score.
+                </div>
+              )}
             </div>
           </div>
         )}
