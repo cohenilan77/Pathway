@@ -12,6 +12,7 @@ import { N1_QUESTION } from '../lib/selection-continuity.js';
 import { buildProfileSourceBundle } from '../lib/profile-source-bundle.js';
 import { calculateCandidateOverall } from '../lib/candidate-kpi-schemas.js';
 import { resolveOpeningPathChoice } from '../lib/onboarding.js';
+import { undergradFreeExhausted, PLAN_UPGRADE_MESSAGE_UNDERGRAD } from '../lib/undergrad-free-tier.js';
 import {
   needsGraduateDegree,
   resolveGraduateDegreeChoice,
@@ -942,13 +943,22 @@ export default function App() {
     // Saving selected targets is a deterministic workspace action and must not
     // be swallowed by plan gating. The server completes this handoff without
     // an AI call, then normal plan rules apply to later AI-guidance turns.
-    if (plan === 'free' && scores && !isTargetSelection && !requestsFirstProgramList) {
+    // Free-tier exhaustion differs by track. Grad: unchanged — gated once
+    // `scores` exist (≈ finished Analysis). Undergrad: scores compute almost
+    // immediately, so gate on real usage + completed onboarding instead, and
+    // show undergrad-specific copy.
+    const isUndergradCandidate = profile?.category === 'Undergraduate';
+    const freeExhausted = isUndergradCandidate
+      ? undergradFreeExhausted(chat, profile)
+      : !!scores;
+    const upgradeMessage = isUndergradCandidate ? PLAN_UPGRADE_MESSAGE_UNDERGRAD : PLAN_UPGRADE_MESSAGE;
+    if (plan === 'free' && freeExhausted && !isTargetSelection && !requestsFirstProgramList) {
       setChat(prev => {
         const previousAi = [...prev].reverse().find(message => message.role === 'ai');
         return [
           ...prev,
           { role: 'user', channel: 'web', text: raw_t },
-          ...(previousAi?.text === PLAN_UPGRADE_MESSAGE ? [] : [{ role: 'ai', channel: 'web', text: PLAN_UPGRADE_MESSAGE }]),
+          ...(previousAi?.text === upgradeMessage ? [] : [{ role: 'ai', channel: 'web', text: upgradeMessage }]),
         ];
       });
       setInput('');
