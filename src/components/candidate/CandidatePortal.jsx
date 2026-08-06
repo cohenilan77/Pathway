@@ -14,7 +14,8 @@ import Scholarships from './Scholarships.jsx';
 import CommunityHub from './CommunityHub.jsx';
 import LiveChatHub from './LiveChatHub.jsx';
 import HelpModal from './HelpModal.jsx';
-import OnboardingModal from './OnboardingModal.jsx';
+import OnboardingModal, { ConfirmDetailsStep } from './OnboardingModal.jsx';
+import { needsCandidateDetailsConfirm } from '../../../lib/onboarding.js';
 import { LANGUAGES } from '../../constants.js';
 import { downloadAsPdf, downloadAsDocx } from '../../lib/documentExport.js';
 import NotificationBell from '../NotificationBell.jsx';
@@ -1224,7 +1225,7 @@ function UndergradSchoolsPage(props) {
 }
 
 export default function CandidatePortal(props) {
-  const { candTab, setCandTab, signOut, plan, language, setLanguage, profile, authUser, authToken, sessionId, resetSession, requiresOAuthDetails, showToast, chosenSchools, documents, archiveDocument, send, chat, tasks, completedTasks, showOnboarding, busy } = props;
+  const { candTab, setCandTab, signOut, plan, language, setLanguage, profile, authUser, authToken, sessionId, resetSession, requiresOAuthDetails, saveUserDetails, showToast, chosenSchools, documents, archiveDocument, send, chat, tasks, completedTasks, showOnboarding, busy } = props;
   const [showHelp, setShowHelp] = useState(false);
   // "Help me decide" hides the first-run track picker for this session without
   // setting a category; the picker naturally stops showing once send() resolves
@@ -1371,6 +1372,11 @@ export default function CandidatePortal(props) {
       {/* First-run track picker (replaces the old opening chat "which path?" turn) */}
       {showOnboarding && !onboardingDismissed && (
         <OnboardingModal send={send} busy={busy} onDismiss={() => setOnboardingDismissed(true)} />
+      )}
+
+      {/* First-run details confirmation — shown after a track is picked, before chat. */}
+      {needsCandidateDetailsConfirm(authUser, profile) && (
+        <ConfirmDetailsStep authUser={authUser} saveUserDetails={saveUserDetails} />
       )}
 
       {/* Mobile top bar with hamburger */}
