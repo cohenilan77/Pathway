@@ -1,5 +1,5 @@
 import { canAccessCandidate, getActor } from '../lib/admin.js';
-import { ensureSuperAdminAccount, getAllUserIds, getUserById, getUserData, publicUser, ROLES } from '../lib/db.js';
+import { ensureSuperAdminAccount, getAllUserIds, getUserById, getUserData, publicUser, findPossibleDuplicates, ROLES } from '../lib/db.js';
 import { countUnread } from '../lib/chat.js';
 
 export default async function handler(req, res) {
@@ -21,9 +21,13 @@ export default async function handler(req, res) {
       if (actor.role === ROLES.consultant && !canAccessCandidate(actor, user)) return null;
       const data = await getUserData(id);
       const unreadMessages = (user.role || ROLES.candidate) === ROLES.candidate ? await countUnread(id, ROLES.consultant) : 0;
+      // Advisory near-duplicate signal for the admin candidate list (never blocks).
+      // Computed only on this list endpoint — kept off login/chat paths.
+      const possibleDuplicates = await findPossibleDuplicates(user.email, user.id);
       return {
         ...publicUser(user),
         unreadMessages,
+        ...(possibleDuplicates.length ? { possibleDuplicates } : {}),
         chatLength: Array.isArray(data?.chat) ? data.chat.length : 0,
         sessionActive: Array.isArray(data?.chat) && data.chat.length > 1,
         stepIdx: data?.stepIdx || 0,

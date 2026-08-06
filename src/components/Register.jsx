@@ -8,8 +8,17 @@ export default function Register({ go, register, authError, authBusy }) {
   const [email, setEmail] = useState('');
   const [age, setAge] = useState('');
   const [password, setPassword] = useState('');
+  const [formError, setFormError] = useState('');
 
-  const submit = () => register({ name, residency, email, age, password });
+  const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+  const submit = () => {
+    if (!EMAIL_RE.test(email.trim().toLowerCase())) {
+      setFormError('Please enter a valid email address (e.g. name@example.com).');
+      return;
+    }
+    setFormError('');
+    register({ name, residency, email, age, password });
+  };
   const onKeyDown = (e) => { if (e.key === 'Enter') submit(); };
 
   return (
@@ -22,7 +31,7 @@ export default function Register({ go, register, authError, authBusy }) {
           <h1 className="serif auth__title">Request Your Access</h1>
           <p className="auth__sub">A few details to set up your private office.</p>
 
-          {authError && <p className="auth__error">{authError}</p>}
+          {(formError || authError) && <p className="auth__error">{formError || authError}</p>}
 
           <label className="auth__label">Full Name</label>
           <input

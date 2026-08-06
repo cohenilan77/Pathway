@@ -1404,6 +1404,14 @@ export default function AdminPortal({ adminTab, setAdminTab, signOut, showToast,
                                 </span>
                               )}
                             </div>
+                            {!!u.possibleDuplicates?.length && (
+                              <div
+                                title={u.possibleDuplicates.map(d => `${d.name || 'Unnamed'} <${d.email}>`).join('\n')}
+                                style={{ display: 'inline-flex', alignItems: 'center', gap: 4, marginTop: 3, padding: '2px 8px', borderRadius: 8, background: '#fdeede', color: '#b5561a', fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap' }}
+                              >
+                                ⚠ possible duplicate — shares “{(u.email || '').split('@')[0]}” with {u.possibleDuplicates.length} other account{u.possibleDuplicates.length === 1 ? '' : 's'}
+                              </div>
+                            )}
                             <div style={{ fontSize: 12, color: '#9098b5' }}>{[u.residency, u.email].filter(Boolean).join(' · ')}</div>
                           </div>
                         </div>
@@ -2608,6 +2616,10 @@ export default function AdminPortal({ adminTab, setAdminTab, signOut, showToast,
                 </div>
                 <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
                   <button onClick={() => {
+                    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(userForm.email || '').trim().toLowerCase())) {
+                      showToast('Please enter a valid email address (e.g. name@example.com).');
+                      return;
+                    }
                     if (userForm.mode === 'create') performUserAction('new', 'create', { user: userForm });
                     else performUserAction(userForm.id, 'update', { patch: userForm });
                   }} style={{ ...btnPrimary, flex: 1, padding: '10px 14px', fontSize: 13 }}>
