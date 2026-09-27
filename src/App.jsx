@@ -1,5 +1,6 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import Login from './components/Login.jsx';
+import PasswordReset from './components/PasswordReset.jsx';
 import Register from './components/Register.jsx';
 import Landing from './components/Landing.jsx';
 import LegalPage from './components/LegalPage.jsx';
@@ -403,9 +404,14 @@ function uniqueDocumentName(existingDocs, desiredName, currentId = null) {
 }
 
 export default function App() {
+  const [resetToken, setResetToken] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get('reset_token'));
+  useEffect(() => {
+    if (resetToken) window.history.replaceState({}, '', window.location.pathname + window.location.search);
+  }, [resetToken]);
   const [auth, setAuthState] = useState(loadAuth); // {token, user} | null
 
   const [screen, setScreen] = useState(() => {
+    if (new URLSearchParams(window.location.hash.slice(1)).has('reset_token')) return 'password-reset';
     const saved = loadAuth();
     if (!saved) return 'landing';
     return ['admin', 'consultant'].includes(saved.user?.role) ? 'admin' : 'candidate';
@@ -530,7 +536,7 @@ export default function App() {
   // Hydrate the candidate's session from the server whenever we have a token
   // (on initial load with a remembered token, and right after login/register).
   useEffect(() => {
-    if (!auth?.token) return;
+    if (!auth?.token || resetToken) return;
     let cancelled = false;
     setSessionHydrated(false);
     (async () => {
@@ -612,7 +618,7 @@ export default function App() {
       }
     })();
     return () => { cancelled = true; };
-  }, [auth?.token, setAuth]);
+  }, [auth?.token, setAuth, resetToken]);
 
   // First-time candidates must confirm details only on their first login
   // For OAuth users: force Settings if they don't have firstLoginSetupComplete (false means not yet confirmed)
@@ -1653,7 +1659,7 @@ export default function App() {
     login, register, adminAuth,
     go, signOut, send, sendIdleCheckin, submitCv, handleFileUpload, rewriteEssay, analyzeEssay, selectEssaySchool, resetSession, showToast,
     noop: () => showToast('This section is coming soon.'),
-    forgot: () => showToast('Password reset link sent to your academic email.'),
+    forgot: () => { setAuthError(''); setScreen('password-reset'); },
   };
 
   return (
@@ -1759,6 +1765,10 @@ export default function App() {
       {showContactModal && <ContactModal onClose={() => setShowContactModal(false)} profile={profile} />}
 
       {screen === 'login' && <Login {...sharedProps} />}
+      {screen === 'password-reset' && <PasswordReset token={resetToken} go={(next) => {
+        if (resetToken) { setAuth(null); setResetToken(null); }
+        setAuthError(''); go(next);
+      }} />}
       {screen === 'register' && <Register {...sharedProps} />}
       {screen === 'landing' && <Landing {...sharedProps} />}
       {screen === 'terms' && <LegalPage {...sharedProps} type="terms" />}

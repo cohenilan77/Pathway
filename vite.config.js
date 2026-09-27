@@ -5,6 +5,7 @@ import contactHandler from './api/contact.js';
 import helpHandler from './api/help.js';
 import registerHandler from './api/register.js';
 import loginHandler from './api/login.js';
+import passwordResetHandler from './api/password-reset.js';
 import sessionHandler from './api/session.js';
 import adminAuthHandler from './api/admin-auth.js';
 import adminUsersHandler from './api/admin-users.js';
@@ -382,6 +383,8 @@ export default defineConfig(({ mode }) => {
   if (env.KV_REST_API_URL) process.env.KV_REST_API_URL = env.KV_REST_API_URL;
   if (env.KV_REST_API_TOKEN) process.env.KV_REST_API_TOKEN = env.KV_REST_API_TOKEN;
   if (env.RESEND_API_KEY) process.env.RESEND_API_KEY = env.RESEND_API_KEY;
+  if (env.RESEND_FROM_EMAIL) process.env.RESEND_FROM_EMAIL = env.RESEND_FROM_EMAIL;
+  if (env.PASSWORD_RESET_ORIGIN) process.env.PASSWORD_RESET_ORIGIN = env.PASSWORD_RESET_ORIGIN;
   if (env.ANTHROPIC_API_KEY) process.env.ANTHROPIC_API_KEY = env.ANTHROPIC_API_KEY;
   if (env.BLOB_READ_WRITE_TOKEN) process.env.BLOB_READ_WRITE_TOKEN = env.BLOB_READ_WRITE_TOKEN;
   if (env.GOOGLE_CLIENT_ID) process.env.GOOGLE_CLIENT_ID = env.GOOGLE_CLIENT_ID;
@@ -401,6 +404,7 @@ export default defineConfig(({ mode }) => {
         configureServer(server) {
           server.middlewares.use('/api/register', withApiAdapter(registerHandler));
           server.middlewares.use('/api/login', withApiAdapter(loginHandler));
+          server.middlewares.use('/api/password-reset', withApiAdapter(passwordResetHandler));
           server.middlewares.use('/api/session', withApiAdapter(sessionHandler));
           server.middlewares.use('/api/admin-auth', withApiAdapter(adminAuthHandler));
           server.middlewares.use('/api/admin-users', withApiAdapter(adminUsersHandler));

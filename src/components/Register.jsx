@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import '../styles/editorial-base.css';
 import '../styles/editorial-auth.css';
 
-export default function Register({ go, register, authError, authBusy }) {
+export default function Register({ go, register, forgot, authError, authBusy }) {
   const [name, setName] = useState('');
   const [residency, setResidency] = useState('');
   const [email, setEmail] = useState('');
@@ -32,6 +32,9 @@ export default function Register({ go, register, authError, authBusy }) {
           <p className="auth__sub">A few details to set up your private office.</p>
 
           {(formError || authError) && <p className="auth__error">{formError || authError}</p>}
+          {authError?.includes('already exists') && <p className="auth__sub">
+            This email is already registered. <button type="button" className="auth__switch-link" onClick={forgot}>Reset your password</button> to sign in to your existing account.
+          </p>}
 
           <label className="auth__label">Full Name</label>
           <input
