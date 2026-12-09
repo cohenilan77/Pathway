@@ -3,6 +3,10 @@ import { getUserIdByToken, getUserById, ROLES } from '../../lib/db.js';
 import { MainAgent } from '../../lib/agents/MainAgent.js';
 import { getAgentArchitecture } from '../../lib/agent-architecture.js';
 import { isUndergradProfile, recomputeUndergradScores } from '../../lib/undergrad/recompute-scores.js';
+import { getStore } from '../../lib/store.js';
+import { checkFreePlan, PLAN_UPGRADE_MESSAGE } from '../../lib/free-plan.js';
+import { PLAN_UPGRADE_MESSAGE_UNDERGRAD } from '../../lib/undergrad-free-tier.js';
+import { looksLikeUndergradSchoolListRequest } from '../../lib/undergrad/school-list-intent.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -48,6 +52,21 @@ export default async function handler(req, res) {
   const candidateId = isCandidate
     ? userId
     : (requestedCandidateId || userId);
+
+  // Free-plan allowance, enforced on the server (candidates only).
+  if (isCandidate && message && message !== '__idle_checkin__') {
+    const planProfile = extra?.profile || {};
+    const gate = await checkFreePlan(getStore(), user, {
+      message,
+      profile: planProfile,
+      hasPrograms: Array.isArray(extra?.programs) && extra.programs.length > 0,
+      requestsProgramList: looksLikeUndergradSchoolListRequest(message, conversationHistory),
+    }).catch(() => ({ blocked: false }));
+    if (gate.blocked) {
+      const text = planProfile?.category === 'Undergraduate' ? PLAN_UPGRADE_MESSAGE_UNDERGRAD : PLAN_UPGRADE_MESSAGE;
+      return res.status(200).json({ text, planBlocked: true });
+    }
+  }
 
   try {
     const agent = new MainAgent();

@@ -42,7 +42,9 @@ const CONSOLIDATED_WORKSPACE_TRACKS = new Set(
 const PLAN_LABELS = { free: 'Free plan', ai: 'AI', ai_strategy: 'AI + Strategy' };
 
 const PLAN_ACCESS = {
-  free: new Set(['dashboard', 'advisor', 'settings']),
+  // 'studentProfile' is the Undergraduate Advisor tab; without it a free
+  // undergraduate is sent to the upgrade page when clicking Advisor.
+  free: new Set(['dashboard', 'advisor', 'studentProfile', 'settings']),
   ai: new Set(['dashboard', 'advisor', 'analysis', 'documents', 'documentDepository', 'community', 'settings',
     'studentProfile', 'roadmap', 'ugRoadmap', 'calendar', 'activities', 'universities', 'universityList', 'testing', 'essays', 'applications', 'workspace']),
   ai_strategy: null, // null = all tabs

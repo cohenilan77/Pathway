@@ -1,6 +1,9 @@
 import chatHandler from './chat.js';
 import { getAgentArchitecture } from '../lib/agent-architecture.js';
-import { getUserIdByToken, getUserData, setUserData } from '../lib/db.js';
+import { getUserIdByToken, getUserById, getUserData, setUserData } from '../lib/db.js';
+import { getStore } from '../lib/store.js';
+import { checkFreePlan, PLAN_UPGRADE_MESSAGE } from '../lib/free-plan.js';
+import { PLAN_UPGRADE_MESSAGE_UNDERGRAD } from '../lib/undergrad-free-tier.js';
 import { invokeHandler } from '../lib/handler-invoker.js';
 import { makeAdvisorResponse } from '../lib/advisor-contract.js';
 import { HybridCoordinator } from '../lib/hybrid-coordinator.js';
@@ -474,6 +477,25 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
   const candidateId = await getUserIdByToken(token(req));
   const latestMessage = req.body?.message || [...(req.body?.messages || [])].reverse().find(message => message.role === 'user')?.text || '';
+  // Free-plan allowance is enforced here, on the server. The browser shows the
+  // same message early, but it cannot be trusted to be the only check.
+  const action = req.body?.action || 'candidate_message';
+  if (candidateId && action === 'candidate_message' && latestMessage && latestMessage !== '__idle_checkin__') {
+    const planUser = await getUserById(candidateId).catch(() => null);
+    const stored = await getUserData(candidateId).catch(() => null);
+    const planProfile = stored?.profile || req.body?.profile || {};
+    const storedPrograms = stored?.programs;
+    const gate = await checkFreePlan(getStore(), planUser, {
+      message: latestMessage,
+      profile: planProfile,
+      hasPrograms: Array.isArray(storedPrograms) && storedPrograms.length > 0,
+      requestsProgramList: isSchoolListRequest(latestMessage),
+    }).catch(() => ({ blocked: false }));
+    if (gate.blocked) {
+      const raw = planProfile?.category === 'Undergraduate' ? PLAN_UPGRADE_MESSAGE_UNDERGRAD : PLAN_UPGRADE_MESSAGE;
+      return res.status(200).json({ raw, planBlocked: true });
+    }
+  }
   await recordCandidateActivity(candidateId, {
     type: 'request',
     label: 'Advisor request received',

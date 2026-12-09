@@ -221,3 +221,20 @@ test('orchestrate: Graduate candidates are unaffected (no scores injected)', asy
     await setAgentArchitecture({ mode: original.mode, updatedBy: 'test-restore' });
   }
 });
+
+test('with Undergrad Rail v2 ON (the default), an explicit school-list request still reaches the list builder without an AI call', async () => {
+  const original = await getAgentArchitecture();
+  const flag = process.env.UNDERGRAD_RAIL_V2;
+  try {
+    process.env.UNDERGRAD_RAIL_V2 = 'true';
+    await setAgentArchitecture({ mode: 'hybrid', updatedBy: 'test' });
+    const { code, body } = await request({
+      category: 'Undergraduate', grade: '11', intendedMajor: 'Computer Science', gpa: 3.8, activities: ['Robotics club'],
+    });
+    assert.equal(code, 200);
+    assert.equal(body.statePatch.programs?.length, 12);
+  } finally {
+    process.env.UNDERGRAD_RAIL_V2 = flag;
+    await setAgentArchitecture({ mode: original.mode, updatedBy: 'test-restore' });
+  }
+});

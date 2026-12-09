@@ -14,7 +14,8 @@ import { N1_QUESTION } from '../lib/selection-continuity.js';
 import { buildProfileSourceBundle } from '../lib/profile-source-bundle.js';
 import { calculateCandidateOverall } from '../lib/candidate-kpi-schemas.js';
 import { resolveOpeningPathChoice } from '../lib/onboarding.js';
-import { undergradFreeExhausted, PLAN_UPGRADE_MESSAGE_UNDERGRAD } from '../lib/undergrad-free-tier.js';
+import { PLAN_UPGRADE_MESSAGE_UNDERGRAD } from '../lib/undergrad-free-tier.js';
+import { freePlanExhausted, PLAN_UPGRADE_MESSAGE } from '../lib/free-plan.js';
 import {
   needsGraduateDegree,
   resolveGraduateDegreeChoice,
@@ -44,7 +45,6 @@ export const PLANS = {
   ai_strategy: { label: 'AI + Strategy' },
 };
 
-const PLAN_UPGRADE_MESSAGE = "You've reached the end of the Free plan. Please upgrade in Settings to continue with AI guidance, or choose AI + Strategy to add Live Chat with your consultant.";
 const MAX_UPLOAD_BYTES = 3 * 1024 * 1024;
 const PROGRAM_LIST_RECOVERY = /\b(?:show(?: me)? (?:the )?(?:programs?|schools?|school list|university list|list)|show\s+now|sho\s+wnow|list\s+(?:of\s+)?s?hc?ools?|where (?:is|are) (?:the )?(?:programs?|school list|university list|list)|i (?:do not|don't|cannot|can't) see (?:the )?(?:programs?|schools?|list|matches)|stop asking.*show)\b/i;
 
@@ -950,14 +950,14 @@ export default function App() {
     // Saving selected targets is a deterministic workspace action and must not
     // be swallowed by plan gating. The server completes this handoff without
     // an AI call, then normal plan rules apply to later AI-guidance turns.
-    // Free-tier exhaustion differs by track. Grad: unchanged — gated once
-    // `scores` exist (≈ finished Analysis). Undergrad: scores compute almost
-    // immediately, so gate on real usage + completed onboarding instead, and
-    // show undergrad-specific copy.
+    // Free-plan allowance is the same for every track: a message count
+    // (lib/free-plan.js). Undergraduates are additionally never paywalled
+    // mid-onboarding. The server enforces the same rule with its own counter.
     const isUndergradCandidate = profile?.category === 'Undergraduate';
-    const freeExhausted = isUndergradCandidate
-      ? undergradFreeExhausted(chat, profile)
-      : !!scores;
+    const freeExhausted = freePlanExhausted({
+      count: chat.filter(m => m?.role === 'user').length,
+      profile: profile || {},
+    });
     const upgradeMessage = isUndergradCandidate ? PLAN_UPGRADE_MESSAGE_UNDERGRAD : PLAN_UPGRADE_MESSAGE;
     if (plan === 'free' && freeExhausted && !isTargetSelection && !requestsFirstProgramList) {
       setChat(prev => {
@@ -1022,7 +1022,8 @@ export default function App() {
       // prerequisite, tell the agent to explain the current required next step
       // instead of skipping ahead. The agent still owns the wording.
       const isUndergrad = requestProfile?.category === 'Undergraduate';
-      if (!isLegacyCandidateCategory(requestProfile) && !isUndergrad) {
+      const isPersonalDevelopment = requestProfile?.category === 'Personal Development';
+      if (!isLegacyCandidateCategory(requestProfile) && !isUndergrad && !isPersonalDevelopment) {
         const tooEarly = explainIfTooEarly({ scores, programs, chosenSchools, narrative, cvUnlocked: stepIdx >= (STEPS.indexOf('CV')), category: requestProfile?.category }, t);
         if (tooEarly) {
           systemContext += `\n\nSTAGE GUARDRAIL: The candidate is asking to jump ahead. Do not start that later stage yet. In your own words, explain the current required next step: ${tooEarly}`;
