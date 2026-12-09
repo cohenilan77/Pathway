@@ -66,6 +66,6 @@ test('only an explicit list request re-surfaces the list (in chat; undergraduate
   assert.match(appSrc, /if \(profile\?\.category === 'Undergraduate'\) setCandTab\('universities'\);/);
 });
 
-test('with no saved list yet, a bare "continue" still triggers first-list generation', () => {
-  assert.match(appSrc, /const requestsFirstProgramList = \(isExplicitListRequest \|\| isBareAdvance\) && !hasSavedPrograms;/);
+test('with no saved list yet, a bare "continue" triggers first-list generation once the analysis exists', () => {
+  assert.match(appSrc, /const requestsFirstProgramList = \(isExplicitListRequest \|\| \(isBareAdvance && !!scores\)\) && !hasSavedPrograms;/);
 });
