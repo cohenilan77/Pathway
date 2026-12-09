@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { normalizeProgramList } from '../../../lib/program-normalizer.js';
 import { getTrackConfig } from '../../trackConfig.js';
 import { getCandidateKpiDisplayItems } from '../../../lib/candidate-kpi-schemas.js';
@@ -491,7 +491,7 @@ function buildAccordionSummary(school, profile) {
   return firstSentences(limitWords(summary, 125), '', 4);
 }
 
-export default function Analysis({ setCandTab, scores, strengths, weaknesses, programs, profile, send, busy, chosenSchools, setChosenSchools, confirmTargetSchools, insights }) {
+export default function Analysis({ setCandTab, scores, strengths, weaknesses, programs, profile, send, busy, chosenSchools, setChosenSchools, confirmTargetSchools, insights, focus }) {
   // A candidate can have a real school list (and even confirmed targets)
   // before scores exist — MatchingAgent only ever patches `programs`, and
   // scores requires a separate readyForScoring pass. Gating the whole tab on
@@ -505,6 +505,13 @@ export default function Analysis({ setCandTab, scores, strengths, weaknesses, pr
   useEffect(() => {
     setSelected(chosenSchools || []);
   }, [chosenSchools]);
+
+  // Workspace → Schools opens this page scrolled to the school portfolio.
+  const portfolioRef = useRef(null);
+  const programCount = Array.isArray(programs) ? programs.length : 0;
+  useEffect(() => {
+    if (focus === 'schools' && programCount > 0) portfolioRef.current?.scrollIntoView({ block: 'start' });
+  }, [focus, programCount]);
 
   const toggleSchool = (name) => {
     setSelected(prev => prev.includes(name) ? prev.filter(n => n !== name) : [...prev, name]);
@@ -761,7 +768,7 @@ export default function Analysis({ setCandTab, scores, strengths, weaknesses, pr
         {/* Strategic School Portfolio */}
         {displayPrograms.length > 0 && (
           <>
-            <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: '1.4px', color: '#3a63ff', marginBottom: 10 }}>PORTFOLIO OPTIMIZATION</div>
+            <div ref={portfolioRef} style={{ fontSize: 12, fontWeight: 800, letterSpacing: '1.4px', color: '#3a63ff', marginBottom: 10, scrollMarginTop: 16 }}>PORTFOLIO OPTIMIZATION</div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap', marginBottom: 8 }}>
               <h2 style={{ fontFamily: "'Bricolage Grotesque',serif", fontSize: 32, fontWeight: 800, color: '#111a33', margin: 0 }}>Strategic School Portfolio</h2>
             </div>

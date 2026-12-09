@@ -912,10 +912,13 @@ export default function App() {
       setPrograms(normalizedExisting);
       setChat(prev => [...prev,
         { role: 'user', channel: 'web', text: raw_t },
-        { role: 'ai', channel: 'web', text: 'Here’s your list again. You can review and select schools directly below.' },
+        { role: 'ai', channel: 'web', text: 'Here’s your list again. You can review and select schools right here in the chat. The same list is in Workspace → Schools.' },
       ]);
       setInput('');
-      setCandTab('universities');
+      // Undergraduates read the list on their Workspace page. Every other
+      // track shows it inline in the chat, so stay here (the old jump went to
+      // a page that does not exist for those tracks and left a blank screen).
+      if (profile?.category === 'Undergraduate') setCandTab('universities');
       return;
     }
 
@@ -1105,7 +1108,9 @@ export default function App() {
         const parsed = parseBlocks(raw);
         const typedPatch = data.statePatch || {};
         if (!parsed.profile && typedPatch.profile) parsed.profile = typedPatch.profile;
-        if (!parsed.scores && typedPatch.scores) parsed.scores = typedPatch.scores;
+        // The server's scores are complete and authoritative; a <SCORES> block
+        // written by the model can be partial and must never win over them.
+        if (typedPatch.scores) parsed.scores = typedPatch.scores;
         if (!parsed.strengths && typedPatch.strengths) parsed.strengths = typedPatch.strengths;
         if (!parsed.weaknesses && typedPatch.weaknesses) parsed.weaknesses = typedPatch.weaknesses;
         if (!parsed.tasks && typedPatch.tasks) parsed.tasks = typedPatch.tasks;

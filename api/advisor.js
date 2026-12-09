@@ -7,7 +7,8 @@ import { HybridCoordinator } from '../lib/hybrid-coordinator.js';
 import { recordArchitectureEvent } from '../lib/architecture-metrics.js';
 import { updateCandidateProfile } from '../lib/agents/tools/update.js';
 import { recordCandidateActivity } from '../lib/candidate-activity.js';
-import { applyDeterministicKpiToResponse, buildDeterministicAdvisorContext, mergeSourcedEvidence } from '../lib/deterministic-kpi-response.js';
+import { applyDeterministicKpiToResponse, buildDeterministicAdvisorContext, buildKpiQuestion, mergeSourcedEvidence } from '../lib/deterministic-kpi-response.js';
+import { calculateCandidateOverall, getCandidateKpiSchema } from '../lib/candidate-kpi-schemas.js';
 import { buildCandidateFacts, buildComplementaryQuestion, isSchoolListRequest, stripStructuredBlocks } from '../lib/candidate-facts.js';
 import { mergeCandidateState, shouldRequestProfileUpload } from '../lib/candidate-state.js';
 import { responseAttemptsScoring } from '../lib/onboarding.js';
@@ -112,12 +113,80 @@ function finalizeUndergradKpiResponse(response, candidateState) {
   };
 }
 
-async function finalizeKpiResponse(response, candidateState, candidateId) {
+// Score used for a KPI the candidate could not or chose not to evidence after
+// being asked. Matches the engine's own conservative estimate.
+const CONSERVATIVE_KPI_SCORE = 55;
+
+// Last line of defence for the Analysis screen: scores are only ever sent
+// when every KPI the screen shows has a value. If something is missing, the
+// candidate is asked for it once; after that it is scored conservatively.
+// Also keeps the <SCORES> block in the reply identical to the saved scores.
+function ensureCompleteScores(result, candidateState) {
+  const patch = result?.statePatch;
+  if (!patch?.scores) return result;
+  const profile = { ...(candidateState?.profile || {}), ...(patch.profile || {}) };
+  if (isUndergradProfile(profile)) return result;
+  const keys = (getCandidateKpiSchema(profile)?.kpis || []).map(([key]) => key);
+  const missing = keys.filter(key => !Number.isFinite(patch.scores[key]));
+  let scores = patch.scores;
+  if (missing.length) {
+    const completeness = profile.profileCompleteness || {};
+    const askCount = completeness.confirmationAskCount || {};
+    const latest = String(candidateState?.message || [...(candidateState?.messages || [])].reverse().find(m => m?.role === 'user')?.text || '');
+    const schoolListTurn = isSchoolListRequest(latest) && Array.isArray(patch.programs) && patch.programs.length > 0;
+    const toAsk = missing.filter(key => (askCount[key] || 0) < 1);
+    if (toAsk.length && !schoolListTurn) {
+      const question = buildKpiQuestion(toAsk);
+      const nextCount = { ...askCount };
+      toAsk.forEach(key => { nextCount[key] = (nextCount[key] || 0) + 1; });
+      const nextPatch = {
+        ...patch,
+        profile: {
+          ...profile,
+          profileCompleteness: {
+            ...completeness,
+            askedFields: [...new Set([...(completeness.askedFields || []), ...toAsk])],
+            confirmationAskCount: nextCount,
+          },
+        },
+        insights: { ...(patch.insights || {}), confirmationsNeeded: toAsk },
+      };
+      delete nextPatch.scores;
+      delete nextPatch.programs;
+      return {
+        ...result,
+        raw: question,
+        message: question,
+        statePatch: nextPatch,
+        metadata: { ...(result.metadata || {}), reason: 'needs_confirmation', confirmationsNeeded: toAsk, kpiCompletenessGuard: true },
+      };
+    }
+    scores = { ...patch.scores };
+    missing.forEach(key => { scores[key] = CONSERVATIVE_KPI_SCORE; });
+    scores.overall = calculateCandidateOverall(scores, profile);
+  }
+  const raw = typeof result.raw === 'string'
+    ? result.raw.replace(/<SCORES>[\s\S]*?<\/SCORES>/i, `<SCORES>${JSON.stringify(scores)}</SCORES>`)
+    : result.raw;
+  return { ...result, raw, statePatch: { ...patch, scores } };
+}
+
+export async function finalizeKpiResponse(response, candidateState, candidateId) {
+  const result = await finalizeKpiResponseCore(response, candidateState, candidateId);
+  return ensureCompleteScores(result, candidateState);
+}
+
+async function finalizeKpiResponseCore(response, candidateState, candidateId) {
   const isUndergradCandidate = isUndergradProfile(candidateState?.profile) || isUndergradProfile(response?.statePatch?.profile);
   if (isUndergradCandidate) return finalizeUndergradKpiResponse(response, candidateState);
 
   let attemptsScoring = responseAttemptsScoring(response);
   let finalized = applyDeterministicKpiToResponse(response, { candidateState });
+  // The scoring step may have decided to ask the candidate KPI questions.
+  // Nothing below may replace that question with a partial analysis.
+  const kpiQuestionPending = finalized?.metadata?.reason === 'needs_confirmation';
+  const kpiKeysJustAsked = kpiQuestionPending ? (finalized?.metadata?.confirmationsNeeded || []) : [];
+  const priorCompleteness = candidateState?.profile?.profileCompleteness || {};
   const mergedProfile = { ...(candidateState?.profile || {}), ...(finalized?.statePatch?.profile || {}) };
   const candidateFacts = buildCandidateFacts({
     cvExtraction: candidateState?.profileSources?.fileText || candidateState?.cvExtraction || mergedProfile?.candidateFacts?.cvExtraction || {},
@@ -187,7 +256,21 @@ async function finalizeKpiResponse(response, candidateState, candidateId) {
     targetCountries: mergedProfile.targetCountries || candidateFacts.targetCountries,
     destination: mergedProfile.destination || candidateFacts.destination,
     schoolChoice: mergedProfile.schoolChoice || candidateFacts.schoolChoice,
-    profileCompleteness: candidateFacts.profileCompleteness,
+    // Keep the follow-up bookkeeping (which KPI questions were asked and
+    // answered). Rebuilding it from scratch every turn made the same
+    // questions come back and let unanswered KPIs slip through empty.
+    profileCompleteness: {
+      ...(finalized?.statePatch?.profile?.profileCompleteness || {}),
+      ...candidateFacts.profileCompleteness,
+      askedFields: [...new Set([
+        ...(candidateFacts.profileCompleteness?.askedFields || []),
+        ...(finalized?.statePatch?.profile?.profileCompleteness?.askedFields || []),
+      ])],
+      answeredFields: finalized?.statePatch?.profile?.profileCompleteness?.answeredFields
+        || priorCompleteness.answeredFields || [],
+      confirmationAskCount: finalized?.statePatch?.profile?.profileCompleteness?.confirmationAskCount
+        || priorCompleteness.confirmationAskCount || {},
+    },
   };
   nextStatePatch.profile = persistedProfile;
 
@@ -200,13 +283,18 @@ async function finalizeKpiResponse(response, candidateState, candidateId) {
   // those exact fields as asked in the persisted profile so they cannot reopen
   // the gate on a later turn.
   if (!priorScoresExist && candidateFacts.needsMatchingFollowUp && matchingQuestion) {
+    // This question replaces any KPI question from the scoring step, so those
+    // KPI questions were never shown: do not record them as asked.
+    const notShown = new Set(kpiKeysJustAsked.filter(key => !(priorCompleteness.askedFields || []).includes(key)));
     persistedProfile.profileCompleteness = {
       ...persistedProfile.profileCompleteness,
       askedFields: [...new Set([
-        ...(persistedProfile.profileCompleteness?.askedFields || []),
+        ...(persistedProfile.profileCompleteness?.askedFields || []).filter(key => !notShown.has(key)),
         ...(candidateFacts.nextQuestionFields || []),
       ])],
+      confirmationAskCount: priorCompleteness.confirmationAskCount || {},
     };
+    if (nextStatePatch.insights) nextStatePatch.insights = { ...nextStatePatch.insights, confirmationsNeeded: [] };
     delete nextStatePatch.scores;
     delete nextStatePatch.programs;
     nextStatePatch.profile = persistedProfile;
@@ -228,6 +316,14 @@ async function finalizeKpiResponse(response, candidateState, candidateId) {
   // If the profile is scoreable, guarantee the five analysis blocks even when
   // the model chose conversational prose. This is the fast value boundary after
   // upload + one direction follow-up; optional unknowns remain tasks.
+  // KPI questions are waiting for an answer: ask them now and score next turn,
+  // instead of showing an analysis with gaps.
+  if (kpiQuestionPending) {
+    delete nextStatePatch.scores;
+    delete nextStatePatch.programs;
+    return { ...finalized, statePatch: nextStatePatch };
+  }
+
   if (candidateFacts.readyForScoring && !priorScoresExist) {
     if (!nextStatePatch.scores) {
       const scoringProfile = mergeSourcedEvidence({ ...(persistedProfile.candidateFacts || {}), ...persistedProfile }, candidateFacts);
