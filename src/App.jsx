@@ -1,11 +1,12 @@
-import React, { useState, useCallback, useRef, useEffect } from 'react';
+import React, { useState, useCallback, useRef, useEffect, lazy, Suspense } from 'react';
 import Login from './components/Login.jsx';
 import PasswordReset from './components/PasswordReset.jsx';
 import Register from './components/Register.jsx';
 import Landing from './components/Landing.jsx';
 import LegalPage from './components/LegalPage.jsx';
-import CandidatePortal from './components/candidate/CandidatePortal.jsx';
-import AdminPortal from './components/admin/AdminPortal.jsx';
+// The portals are large; load them only after sign-in so the landing page is fast.
+const CandidatePortal = lazy(() => import('./components/candidate/CandidatePortal.jsx'));
+const AdminPortal = lazy(() => import('./components/admin/AdminPortal.jsx'));
 import ContactModal from './components/ContactModal.jsx';
 import { LANGUAGES } from './constants.js';
 import { normalizeProgramList } from '../lib/program-normalizer.js';
@@ -33,7 +34,7 @@ import { PROGRAM_GENERATION_FAILURE_REPLY, hasValidProgramList, validateProgramL
 import { buildAdvisorFallbackMessage, isCvSubmissionMessage } from '../lib/advisor-fallback-message.js';
 import { buildReturningCandidateMessage } from '../lib/returning-candidate.js';
 import { normalizeUndergradProfile, normalizeUndergradPrograms } from '../lib/undergrad-profile.js';
-import { upcomingTestDatesPromptLine } from './lib/testDates.js';
+import { upcomingTestDatesPromptLine } from '../lib/test-dates.js';
 import { DEFAULT_STEPS as STEPS, UNDERGRAD_STEPS, TRACK_CONFIG, getTrackConfig, resolveTrack } from './trackConfig.js';
 export { STEPS, UNDERGRAD_STEPS, TRACK_CONFIG };
 
@@ -1480,7 +1481,7 @@ export default function App() {
     try {
       const res = await fetch('/api/rewrite', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(auth?.token ? { Authorization: `Bearer ${auth.token}` } : {}) },
         body: JSON.stringify({ text: essayText, school: essaySchool, narrative, narrativeText }),
       });
       const data = await res.json();
@@ -1501,7 +1502,7 @@ export default function App() {
       else showToast('Rewrite failed. Check your API key.');
     } catch { showToast('Rewrite failed. Please try again.'); }
     finally { setBusy(false); }
-  }, [essayText, essaySchool, essayQuestion, narrative, narrativeText, showToast, saveDocument]);
+  }, [essayText, essaySchool, essayQuestion, narrative, narrativeText, showToast, saveDocument, auth?.token]);
 
   const analyzeEssay = useCallback(() => {
     if (!essayText.trim()) { showToast('Paste your essay text first.'); return; }
@@ -1773,8 +1774,12 @@ export default function App() {
       {screen === 'landing' && <Landing {...sharedProps} />}
       {screen === 'terms' && <LegalPage {...sharedProps} type="terms" />}
       {screen === 'privacy' && <LegalPage {...sharedProps} type="privacy" />}
-      {screen === 'candidate' && <CandidatePortal {...sharedProps} />}
-      {screen === 'admin' && <AdminPortal {...sharedProps} />}
+      {(screen === 'candidate' || screen === 'admin') && (
+        <Suspense fallback={null}>
+          {screen === 'candidate' && <CandidatePortal {...sharedProps} />}
+          {screen === 'admin' && <AdminPortal {...sharedProps} />}
+        </Suspense>
+      )}
     </div>
   );
 }

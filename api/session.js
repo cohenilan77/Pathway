@@ -1,3 +1,4 @@
+import { bearerToken as getToken } from '../lib/request-auth.js';
 import { getUserIdByToken, getUserData, setUserData, getUserById, publicUser, touchActivity } from '../lib/db.js';
 import { toEnglish } from '../lib/translate.js';
 import { normalizeProgramList } from '../lib/program-normalizer.js';
@@ -18,12 +19,6 @@ async function backfillUndergradScoresIfStale(userId, data) {
   const next = { ...data, ...kpi };
   await setUserData(userId, next).catch(() => {});
   return next;
-}
-
-function getToken(req) {
-  const header = req.headers.authorization || '';
-  const match = header.match(/^Bearer (.+)$/);
-  return match ? match[1] : null;
 }
 
 // Non-chat candidate text fields are always stored in English. Chat messages

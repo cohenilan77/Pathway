@@ -3,9 +3,7 @@ import { getUserById } from '../lib/db.js';
 import { canAccessCandidate, getActor } from '../lib/admin.js';
 import { recordUsage } from '../lib/usage.js';
 import { isHeadroomEnabled, compressText, estimateCompressionPercent, HeadroomFlags } from '../lib/headroom.js';
-import { createAnthropicClient } from '../lib/anthropic-client.js';
 
-const client = createAnthropicClient();
 const MODEL = 'claude-haiku-4-5-20251001';
 
 async function resolveUserId(req) {
@@ -19,11 +17,12 @@ async function resolveUserId(req) {
 }
 
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+
+  // Session summaries are a consultant/admin tool only.
+  const actor = await getActor(req);
+  if (!actor) return res.status(401).json({ error: 'Unauthorized.' });
 
   const { chat, conversationId, candidateId } = req.body;
   if (!chat || !Array.isArray(chat)) return res.status(400).json({ error: 'chat array required' });
@@ -57,7 +56,6 @@ export default async function handler(req, res) {
     const response = agentResult.raw;
     let userId = await resolveUserId(req);
     if (candidateId) {
-      const actor = await getActor(req);
       const candidate = await getUserById(candidateId);
       if (canAccessCandidate(actor, candidate)) userId = candidateId;
     }

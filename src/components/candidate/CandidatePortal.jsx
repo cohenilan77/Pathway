@@ -86,7 +86,6 @@ const CHAT_NAV_ITEM = {
 
 const ICON_BY_KEY = Object.fromEntries(NAV_ITEMS.map(item => [item.key, item.icon]));
 ICON_BY_KEY.chat = CHAT_NAV_ITEM.icon;
-ICON_BY_KEY.community = ICON_BY_KEY.community;
 ICON_BY_KEY.studentProfile = ICON_BY_KEY.advisor;
 ICON_BY_KEY.roadmap = ICON_BY_KEY.analysis;
 ICON_BY_KEY.activities = ICON_BY_KEY.documents;

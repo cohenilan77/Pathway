@@ -1,9 +1,11 @@
 import { EssayAgent } from '../lib/agents/sub/EssayAgent.js';
+import { requireUser } from '../lib/request-auth.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
+  if (!await requireUser(req, res)) return;
 
   const { text, school, narrative, narrativeText } = req.body || {};
   if (!text) {
@@ -19,6 +21,7 @@ export default async function handler(req, res) {
     const result = await agent.improve(text, feedback, narrativeText);
     return res.status(200).json({ result: result.text });
   } catch (err) {
-    return res.status(500).json({ error: err.message });
+    console.error('[rewrite]', err);
+    return res.status(500).json({ error: 'Rewrite failed. Please try again.' });
   }
 }

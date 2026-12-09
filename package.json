@@ -7,7 +7,6 @@
     "test": "node --test --test-concurrency=1",
     "dev": "vite",
     "dev:api": "node dev-server.js",
-    "headroom:proxy": "node scripts/headroom-proxy.js",
     "prebuild": "node scripts/verify-candidate-facts.mjs",
     "build": "vite build",
     "preview": "vite preview",
