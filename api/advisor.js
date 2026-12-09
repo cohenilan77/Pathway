@@ -7,7 +7,7 @@ import { HybridCoordinator } from '../lib/hybrid-coordinator.js';
 import { recordArchitectureEvent } from '../lib/architecture-metrics.js';
 import { updateCandidateProfile } from '../lib/agents/tools/update.js';
 import { recordCandidateActivity } from '../lib/candidate-activity.js';
-import { applyDeterministicKpiToResponse, buildDeterministicAdvisorContext } from '../lib/deterministic-kpi-response.js';
+import { applyDeterministicKpiToResponse, buildDeterministicAdvisorContext, mergeSourcedEvidence } from '../lib/deterministic-kpi-response.js';
 import { buildCandidateFacts, buildComplementaryQuestion, isSchoolListRequest, stripStructuredBlocks } from '../lib/candidate-facts.js';
 import { mergeCandidateState, shouldRequestProfileUpload } from '../lib/candidate-state.js';
 import { responseAttemptsScoring } from '../lib/onboarding.js';
@@ -146,8 +146,13 @@ async function finalizeKpiResponse(response, candidateState, candidateId) {
       currentCompany: candidateFacts.currentCompany,
       companies: candidateFacts.companies,
       careerProgression: candidateFacts.careerProgression,
+      careerProgressionSource: candidateFacts.careerProgressionSource,
       leadershipEvidence: candidateFacts.leadershipEvidence,
       achievementsImpact: candidateFacts.achievementsImpact,
+      // Source-extracted academic record: profileSources are only sent on the
+      // upload turn, so keep it for later turns the same way as the test score.
+      gpa: candidateFacts.gpa ?? mergedProfile?.candidateFacts?.gpa,
+      academic: candidateFacts.academic ?? mergedProfile?.candidateFacts?.academic,
       // Objective test score extracted from the resume/chat must survive to
       // later turns (profileSources are only sent on the upload turn). Guarded
       // so a turn without source text can't wipe a previously captured score.
@@ -225,12 +230,9 @@ async function finalizeKpiResponse(response, candidateState, candidateId) {
   // upload + one direction follow-up; optional unknowns remain tasks.
   if (candidateFacts.readyForScoring && !priorScoresExist) {
     if (!nextStatePatch.scores) {
-      const normalized = normalizeProfileFacts(
-        { ...(persistedProfile.candidateFacts || {}), ...persistedProfile },
-        {},
-        { chosenSchools: candidateState?.chosenSchools || [] },
-      );
-      const kpi = scoreCandidateKPIs(normalized, { ...(persistedProfile.candidateFacts || {}), ...persistedProfile });
+      const scoringProfile = mergeSourcedEvidence({ ...(persistedProfile.candidateFacts || {}), ...persistedProfile }, candidateFacts);
+      const normalized = normalizeProfileFacts(scoringProfile, {}, { chosenSchools: candidateState?.chosenSchools || [] });
+      const kpi = scoreCandidateKPIs(normalized, scoringProfile);
       if (!candidateFacts.targetGeographyKnown) {
         kpi.tasks = [...new Set([...kpi.tasks, 'Confirm target geography to localize the school portfolio.'])].slice(0, 6);
       }
