@@ -57,11 +57,13 @@ test('a saved list with no locked targets + bare "continue" stays on the advisor
   assert.ok(!block.includes("setCandTab('universities')"), 'must not force-switch to the University List tab on a bare continue');
 });
 
-test('only an explicit list request re-surfaces the list and switches to the University List tab', () => {
+test('only an explicit list request re-surfaces the list (in chat; undergraduates also switch to the University List tab)', () => {
   assert.match(appSrc, /isExplicitListRequest && hasSavedPrograms && !explicitRegenerateProgramList/);
   const recoveryIdx = appSrc.indexOf('if (isExplicitListRequest && hasSavedPrograms && !explicitRegenerateProgramList)');
   const nextBlockEnd = appSrc.indexOf('setCandTab(\'universities\');', recoveryIdx);
-  assert.ok(nextBlockEnd > recoveryIdx && nextBlockEnd - recoveryIdx < 800, 'setCandTab(\'universities\') must belong to the explicit-list-request branch');
+  assert.ok(nextBlockEnd > recoveryIdx && nextBlockEnd - recoveryIdx < 1400, 'setCandTab(\'universities\') must belong to the explicit-list-request branch');
+  // Only undergraduates have that page; other tracks read the list inline in the chat.
+  assert.match(appSrc, /if \(profile\?\.category === 'Undergraduate'\) setCandTab\('universities'\);/);
 });
 
 test('with no saved list yet, a bare "continue" still triggers first-list generation', () => {
