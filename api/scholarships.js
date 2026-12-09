@@ -1,11 +1,6 @@
+import { bearerToken as getToken } from '../lib/request-auth.js';
 import { getUserIdByToken, getUserData } from '../lib/db.js';
 import { getScholarships, saveScholarshipInterest } from '../lib/agents/tools/update.js';
-
-function getToken(req) {
-  const header = req.headers.authorization || '';
-  const match = header.match(/^Bearer (.+)$/);
-  return match ? match[1] : null;
-}
 
 // Scholarships a candidate has saved live in two places by design: the
 // Undergraduate chat path folds save_scholarship_interest into the normal

@@ -1,3 +1,4 @@
+import { requireUser } from '../lib/request-auth.js';
 import mammoth from 'mammoth';
 import { put } from '@vercel/blob';
 import { getUserIdByToken } from '../lib/db.js';
@@ -59,11 +60,9 @@ async function saveOriginalFile(buffer, { fileName, mediaType }) {
 }
 
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+  if (!await requireUser(req, res)) return;
 
   const { base64, mediaType, fileName, conversationId } = req.body;
   if (!base64 || (mediaType !== 'application/pdf' && mediaType !== DOCX_MEDIA_TYPE)) {

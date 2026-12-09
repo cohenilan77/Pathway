@@ -1,13 +1,8 @@
+import { bearerToken as getToken } from '../lib/request-auth.js';
 import { get } from '@vercel/blob';
 import { Readable } from 'stream';
 import { canAccessCandidate, getActor } from '../lib/admin.js';
 import { getUserById, getUserData, getUserIdByToken } from '../lib/db.js';
-
-function getToken(req) {
-  const header = req.headers.authorization || '';
-  const match = header.match(/^Bearer (.+)$/);
-  return match ? match[1] : null;
-}
 
 function json(res, status, body) {
   res.statusCode = status;

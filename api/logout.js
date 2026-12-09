@@ -1,10 +1,5 @@
+import { bearerToken as getToken } from '../lib/request-auth.js';
 import { destroySessionToken, getUserIdByToken, markCandidateLoggedOut, getUserById } from '../lib/db.js';
-
-function getToken(req) {
-  const header = req.headers.authorization || '';
-  const match = header.match(/^Bearer (.+)$/i);
-  return match ? match[1] : null;
-}
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });

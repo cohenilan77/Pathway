@@ -1,13 +1,8 @@
+import { bearerToken as getToken } from '../../lib/request-auth.js';
 import { getUserIdByToken, getUserById, ROLES } from '../../lib/db.js';
 import { MainAgent } from '../../lib/agents/MainAgent.js';
 import { getAgentArchitecture } from '../../lib/agent-architecture.js';
 import { isUndergradProfile, recomputeUndergradScores } from '../../lib/undergrad/recompute-scores.js';
-
-function getToken(req) {
-  const header = req.headers.authorization || '';
-  if (header.toLowerCase().startsWith('bearer ')) return header.slice(7).trim();
-  return null;
-}
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {

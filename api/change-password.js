@@ -1,10 +1,5 @@
+import { bearerToken as getToken } from '../lib/request-auth.js';
 import { changeUserPassword, getUserIdByToken } from '../lib/db.js';
-
-function getToken(req) {
-  const header = req.headers.authorization || '';
-  const match = header.match(/^Bearer (.+)$/i);
-  return match ? match[1] : null;
-}
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {

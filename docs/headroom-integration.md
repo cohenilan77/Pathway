@@ -104,6 +104,13 @@ endpoint, web-search usage, and Headroom usage, plus average compression %
 and a list of recent high-cost calls — without exposing any candidate
 content.
 
+## Status
+
+Headroom is decommissioned and hard-disabled in code (`HEADROOM_DECOMMISSIONED`
+in `lib/headroom.js`). The local proxy script and the `infra/headroom-proxy`
+service were removed in December 2026; recover them from git history if
+Headroom is ever revived.
+
 ## Local dev instructions
 
 1. The published `headroom-ai` npm package (v0.22.4) is an HTTP **client**

@@ -1,5 +1,9 @@
 import { getStore } from '../lib/store.js';
 import { randomBytes } from 'crypto';
+import { requireUser } from '../lib/request-auth.js';
+
+const MAX_TEXT = 2000;
+const MAX_MESSAGES = 500;
 
 function parseMessages(val) {
   if (!val) return [];
@@ -9,12 +13,18 @@ function parseMessages(val) {
 
 export default async function handler(req, res) {
   const store = getStore();
+  const user = await requireUser(req, res);
+  if (!user) return;
 
   try {
     if (req.method === 'POST') {
-      const { groupId, userId, userName, text } = req.body;
+      const { groupId } = req.body || {};
+      const text = String(req.body?.text || '').trim().slice(0, MAX_TEXT);
+      // Identity always comes from the session, never from the request body.
+      const userId = String(user.id);
+      const userName = user.name || 'User';
 
-      if (!groupId || !userId || !text) {
+      if (!groupId || !text) {
         return res.status(400).json({ error: 'Missing fields' });
       }
 
@@ -32,7 +42,7 @@ export default async function handler(req, res) {
       };
 
       messages.push(message);
-      await store.set(key, messages);
+      await store.set(key, messages.slice(-MAX_MESSAGES));
 
       return res.json(message);
     }
@@ -53,6 +63,7 @@ export default async function handler(req, res) {
 
     res.status(405).json({ error: 'Method not allowed' });
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    console.error('[community-messages]', error);
+    res.status(500).json({ error: 'Internal server error' });
   }
 }

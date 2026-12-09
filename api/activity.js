@@ -1,10 +1,6 @@
+import { bearerToken as getToken } from '../lib/request-auth.js';
 import { getUserIdByToken, touchActivity } from '../lib/db.js';
 import { recordCandidateActivity } from '../lib/candidate-activity.js';
-
-function getToken(req) {
-  const match = String(req.headers.authorization || '').match(/^Bearer (.+)$/i);
-  return match ? match[1] : '';
-}
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });

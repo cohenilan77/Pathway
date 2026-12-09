@@ -1,15 +1,10 @@
+import { bearerToken as getToken } from '../../lib/request-auth.js';
 // First-Login Setup API
 // Handles the mandatory first-login form submission
 
 import { getUserIdByToken, getUserById, updateUserDetails } from '../../lib/db.js';
 import { initializeCandidateClock } from '../../lib/candidate-clock.js';
 import { JOURNEY_TYPES, JOURNEY_LABELS } from '../../lib/candidate-journey.js';
-
-function getToken(req) {
-  const header = req.headers.authorization || '';
-  const match = header.match(/^Bearer (.+)$/);
-  return match ? match[1] : null;
-}
 
 function validateSetupData(data) {
   const errors = [];
