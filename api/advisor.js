@@ -7,12 +7,15 @@ import { HybridCoordinator } from '../lib/hybrid-coordinator.js';
 import { recordArchitectureEvent } from '../lib/architecture-metrics.js';
 import { updateCandidateProfile } from '../lib/agents/tools/update.js';
 import { recordCandidateActivity } from '../lib/candidate-activity.js';
-import { applyDeterministicKpiToResponse, buildDeterministicAdvisorContext, mergeSourcedEvidence } from '../lib/deterministic-kpi-response.js';
+import { applyDeterministicKpiToResponse, buildDeterministicAdvisorContext, buildKpiQuestion, mergeSourcedEvidence } from '../lib/deterministic-kpi-response.js';
+import { calculateCandidateOverall, getCandidateKpiSchema, resolveCandidateSchemaKey } from '../lib/candidate-kpi-schemas.js';
+import { buildMbaFallbackPrograms, mbaFallbackListMessage } from '../lib/mba-reference-programs.js';
+import { isCvSubmissionMessage } from '../lib/advisor-fallback-message.js';
 import { buildCandidateFacts, buildComplementaryQuestion, isSchoolListRequest, stripStructuredBlocks } from '../lib/candidate-facts.js';
 import { mergeCandidateState, shouldRequestProfileUpload } from '../lib/candidate-state.js';
 import { responseAttemptsScoring } from '../lib/onboarding.js';
 import { normalizeProfileFacts } from '../lib/profile-facts.js';
-import { scoreCandidateKPIs } from '../lib/kpi-engine.js';
+import { missingPromptFor, scoreCandidateKPIs } from '../lib/kpi-engine.js';
 import { isUndergradProfile, recomputeUndergradScores } from '../lib/undergrad/recompute-scores.js';
 import { PROGRAM_GENERATION_FAILURE_REPLY, validateProgramList } from '../lib/program-validation.js';
 
@@ -112,12 +115,80 @@ function finalizeUndergradKpiResponse(response, candidateState) {
   };
 }
 
-async function finalizeKpiResponse(response, candidateState, candidateId) {
+// Score used for a KPI the candidate could not or chose not to evidence after
+// being asked. Matches the engine's own conservative estimate.
+const CONSERVATIVE_KPI_SCORE = 55;
+
+// Last line of defence for the Analysis screen: scores are only ever sent
+// when every KPI the screen shows has a value. If something is missing, the
+// candidate is asked for it once; after that it is scored conservatively.
+// Also keeps the <SCORES> block in the reply identical to the saved scores.
+function ensureCompleteScores(result, candidateState) {
+  const patch = result?.statePatch;
+  if (!patch?.scores) return result;
+  const profile = { ...(candidateState?.profile || {}), ...(patch.profile || {}) };
+  if (isUndergradProfile(profile)) return result;
+  const keys = (getCandidateKpiSchema(profile)?.kpis || []).map(([key]) => key);
+  const missing = keys.filter(key => !Number.isFinite(patch.scores[key]));
+  let scores = patch.scores;
+  if (missing.length) {
+    const completeness = profile.profileCompleteness || {};
+    const askCount = completeness.confirmationAskCount || {};
+    const latest = String(candidateState?.message || [...(candidateState?.messages || [])].reverse().find(m => m?.role === 'user')?.text || '');
+    const schoolListTurn = isSchoolListRequest(latest) && Array.isArray(patch.programs) && patch.programs.length > 0;
+    const toAsk = missing.filter(key => (askCount[key] || 0) < 1);
+    if (toAsk.length && !schoolListTurn) {
+      const question = buildKpiQuestion(toAsk);
+      const nextCount = { ...askCount };
+      toAsk.forEach(key => { nextCount[key] = (nextCount[key] || 0) + 1; });
+      const nextPatch = {
+        ...patch,
+        profile: {
+          ...profile,
+          profileCompleteness: {
+            ...completeness,
+            askedFields: [...new Set([...(completeness.askedFields || []), ...toAsk])],
+            confirmationAskCount: nextCount,
+          },
+        },
+        insights: { ...(patch.insights || {}), confirmationsNeeded: toAsk },
+      };
+      delete nextPatch.scores;
+      delete nextPatch.programs;
+      return {
+        ...result,
+        raw: question,
+        message: question,
+        statePatch: nextPatch,
+        metadata: { ...(result.metadata || {}), reason: 'needs_confirmation', confirmationsNeeded: toAsk, kpiCompletenessGuard: true },
+      };
+    }
+    scores = { ...patch.scores };
+    missing.forEach(key => { scores[key] = CONSERVATIVE_KPI_SCORE; });
+    scores.overall = calculateCandidateOverall(scores, profile);
+  }
+  const raw = typeof result.raw === 'string'
+    ? result.raw.replace(/<SCORES>[\s\S]*?<\/SCORES>/i, `<SCORES>${JSON.stringify(scores)}</SCORES>`)
+    : result.raw;
+  return { ...result, raw, statePatch: { ...patch, scores } };
+}
+
+export async function finalizeKpiResponse(response, candidateState, candidateId) {
+  const result = await finalizeKpiResponseCore(response, candidateState, candidateId);
+  return ensureCompleteScores(result, candidateState);
+}
+
+async function finalizeKpiResponseCore(response, candidateState, candidateId) {
   const isUndergradCandidate = isUndergradProfile(candidateState?.profile) || isUndergradProfile(response?.statePatch?.profile);
   if (isUndergradCandidate) return finalizeUndergradKpiResponse(response, candidateState);
 
   let attemptsScoring = responseAttemptsScoring(response);
   let finalized = applyDeterministicKpiToResponse(response, { candidateState });
+  // The scoring step may have decided to ask the candidate KPI questions.
+  // Nothing below may replace that question with a partial analysis.
+  const kpiQuestionPending = finalized?.metadata?.reason === 'needs_confirmation';
+  const kpiKeysJustAsked = kpiQuestionPending ? (finalized?.metadata?.confirmationsNeeded || []) : [];
+  const priorCompleteness = candidateState?.profile?.profileCompleteness || {};
   const mergedProfile = { ...(candidateState?.profile || {}), ...(finalized?.statePatch?.profile || {}) };
   const candidateFacts = buildCandidateFacts({
     cvExtraction: candidateState?.profileSources?.fileText || candidateState?.cvExtraction || mergedProfile?.candidateFacts?.cvExtraction || {},
@@ -187,7 +258,21 @@ async function finalizeKpiResponse(response, candidateState, candidateId) {
     targetCountries: mergedProfile.targetCountries || candidateFacts.targetCountries,
     destination: mergedProfile.destination || candidateFacts.destination,
     schoolChoice: mergedProfile.schoolChoice || candidateFacts.schoolChoice,
-    profileCompleteness: candidateFacts.profileCompleteness,
+    // Keep the follow-up bookkeeping (which KPI questions were asked and
+    // answered). Rebuilding it from scratch every turn made the same
+    // questions come back and let unanswered KPIs slip through empty.
+    profileCompleteness: {
+      ...(finalized?.statePatch?.profile?.profileCompleteness || {}),
+      ...candidateFacts.profileCompleteness,
+      askedFields: [...new Set([
+        ...(candidateFacts.profileCompleteness?.askedFields || []),
+        ...(finalized?.statePatch?.profile?.profileCompleteness?.askedFields || []),
+      ])],
+      answeredFields: finalized?.statePatch?.profile?.profileCompleteness?.answeredFields
+        || priorCompleteness.answeredFields || [],
+      confirmationAskCount: finalized?.statePatch?.profile?.profileCompleteness?.confirmationAskCount
+        || priorCompleteness.confirmationAskCount || {},
+    },
   };
   nextStatePatch.profile = persistedProfile;
 
@@ -200,13 +285,18 @@ async function finalizeKpiResponse(response, candidateState, candidateId) {
   // those exact fields as asked in the persisted profile so they cannot reopen
   // the gate on a later turn.
   if (!priorScoresExist && candidateFacts.needsMatchingFollowUp && matchingQuestion) {
+    // This question replaces any KPI question from the scoring step, so those
+    // KPI questions were never shown: do not record them as asked.
+    const notShown = new Set(kpiKeysJustAsked.filter(key => !(priorCompleteness.askedFields || []).includes(key)));
     persistedProfile.profileCompleteness = {
       ...persistedProfile.profileCompleteness,
       askedFields: [...new Set([
-        ...(persistedProfile.profileCompleteness?.askedFields || []),
+        ...(persistedProfile.profileCompleteness?.askedFields || []).filter(key => !notShown.has(key)),
         ...(candidateFacts.nextQuestionFields || []),
       ])],
+      confirmationAskCount: priorCompleteness.confirmationAskCount || {},
     };
+    if (nextStatePatch.insights) nextStatePatch.insights = { ...nextStatePatch.insights, confirmationsNeeded: [] };
     delete nextStatePatch.scores;
     delete nextStatePatch.programs;
     nextStatePatch.profile = persistedProfile;
@@ -228,6 +318,14 @@ async function finalizeKpiResponse(response, candidateState, candidateId) {
   // If the profile is scoreable, guarantee the five analysis blocks even when
   // the model chose conversational prose. This is the fast value boundary after
   // upload + one direction follow-up; optional unknowns remain tasks.
+  // KPI questions are waiting for an answer: ask them now and score next turn,
+  // instead of showing an analysis with gaps.
+  if (kpiQuestionPending) {
+    delete nextStatePatch.scores;
+    delete nextStatePatch.programs;
+    return { ...finalized, statePatch: nextStatePatch };
+  }
+
   if (candidateFacts.readyForScoring && !priorScoresExist) {
     if (!nextStatePatch.scores) {
       const scoringProfile = mergeSourcedEvidence({ ...(persistedProfile.candidateFacts || {}), ...persistedProfile }, candidateFacts);
@@ -418,8 +516,20 @@ async function persistStatePatch(candidateId, response) {
   });
 }
 
+const hasScores = scores => !!scores && Object.keys(scores).some(key => Number.isFinite(scores[key]));
+
 function enforceSchoolListResponseContract(response, effectiveState = {}, message = '') {
   if (!isSchoolListRequest(message)) return response;
+  // "continue" counts as a school-list request, but while the analysis is still
+  // being completed the reply is a question or the analysis itself. That reply
+  // must reach the candidate; it used to be replaced by "the school list needs
+  // one more generation pass", which looked like a dead end.
+  const analysisStep = ['needs_confirmation', 'missing_required_facts', 'missing_kpi_facts'].includes(response?.metadata?.reason)
+    || response?.metadata?.matchingFollowUpAsked
+    || response?.metadata?.profileUploadRequested;
+  const scoredYet = hasScores(effectiveState.scores) || hasScores(response?.statePatch?.scores);
+  const patchHasPrograms = Array.isArray(response?.statePatch?.programs) && response.statePatch.programs.length > 0;
+  if (!patchHasPrograms && (analysisStep || !scoredYet)) return response;
   const existing = validateProgramList(effectiveState.programs);
   const patch = validateProgramList(response?.statePatch?.programs);
   console.info('[program-list]', {
@@ -451,6 +561,26 @@ function enforceSchoolListResponseContract(response, effectiveState = {}, messag
       },
     };
   }
+  // The AI did not return a usable list. An MBA candidate still gets one, built
+  // from the reference set, so "show me schools" never ends without schools.
+  const listProfile = { ...(effectiveState.profile || {}), ...(response?.statePatch?.profile || {}) };
+  if (resolveCandidateSchemaKey(listProfile) === 'MBA') {
+    const fallbackPrograms = buildMbaFallbackPrograms({
+      profile: listProfile,
+      scores: { ...(effectiveState.scores || {}), ...(response?.statePatch?.scores || {}) },
+      messages: effectiveState.messages || [],
+    });
+    if (fallbackPrograms.length) {
+      const text = mbaFallbackListMessage(fallbackPrograms.length);
+      return {
+        ...response,
+        raw: text,
+        message: text,
+        statePatch: { ...(response?.statePatch || {}), programs: fallbackPrograms },
+        metadata: { ...(response?.metadata || {}), programFallbackUsed: true, validatedProgramCount: fallbackPrograms.length, validationFailureReason: patch.reason },
+      };
+    }
+  }
   const nextPatch = { ...(response?.statePatch || {}) };
   delete nextPatch.programs;
   delete nextPatch.chosenSchools;
@@ -469,6 +599,110 @@ function enforceSchoolListResponseContract(response, effectiveState = {}, messag
       validatedProgramCount: patch.count,
     },
   };
+}
+
+const ANALYSIS_STUB = '<SCORES>{}</SCORES>';
+
+// Analysis without waiting for the AI. Until a candidate has scores, the CV
+// upload and the answers that follow are handled by the scoring engine alone:
+// it reads the CV text, asks for what is missing, and produces the analysis.
+// This takes a moment instead of minutes, so the browser no longer gives up
+// mid-analysis. Returns null when the engine has too little to work with (the
+// AI pipeline then runs as before) or when the candidate asked a question.
+async function deterministicAnalysisTurn(effectiveState, message, candidateId) {
+  const profile = effectiveState?.profile || {};
+  const category = String(profile.category || '');
+  if (!category || category === 'Undergraduate') return null;
+  if (hasScores(effectiveState.scores)) return null;
+  const isCv = isCvSubmissionMessage(message);
+  const sources = effectiveState.profileSources || {};
+  const hasSource = [sources.fileText, sources.pastedText, sources.additionalText].some(v => typeof v === 'string' ? v.trim() : v && Object.keys(v).length)
+    || (effectiveState.messages || []).some(m => m?.role === 'user' && isCvSubmissionMessage(m.text))
+    || !!profile.candidateFacts?.profileSources?.hasFileText;
+  if (!hasSource) return null;
+  if (!isCv && /\?\s*$/.test(String(message || '').trim())) return null;
+  const engineMeta = { routerSource: 'deterministic_analysis', routedAgent: 'AnalysisEngine', finalAgent: 'AnalysisEngine', executionPlan: ['AnalysisEngine'] };
+  const state = { ...effectiveState, message };
+  const run = stubProfile => finalizeKpiResponse(
+    makeAdvisorResponse({ architecture: 'hybrid', agent: 'AnalysisEngine', raw: ANALYSIS_STUB, statePatch: { profile: stubProfile }, metadata: engineMeta }),
+    { ...state, profile: stubProfile }, candidateId,
+  );
+  const first = await run(profile);
+  // The engine takes the analysis only when the CV gave it enough to work
+  // with. That decision is made on the upload turn and then kept (the CV text
+  // itself is only sent once), so the follow-up answers stay with the engine.
+  const strongBaseline = profile.analysisEngine === true
+    || !!first?.statePatch?.profile?.candidateFacts?.hasStrongProfileBaseline;
+  if (!strongBaseline) return null;
+
+  const READY = 'Your analysis is ready. Do you want me to recommend a school portfolio, or do you already have specific schools? → Recommend my portfolio | I have schools in mind';
+  const done = result => {
+    if (result?.statePatch?.profile) result.statePatch.profile.analysisEngine = true;
+    // "continue" also reads as a school-list request, which left the finished
+    // analysis without any visible sentence. Always say what happened and
+    // offer the next step.
+    const visible = String(result?.message || '').trim();
+    if (hasScores(result?.statePatch?.scores) && (!visible || visible === 'Your workspace has been updated.')) {
+      return { ...result, message: READY, raw: `${String(result.raw || '')}${READY}` };
+    }
+    return result;
+  };
+  if (hasScores(first?.statePatch?.scores)) return done(first);
+
+  // ONE round of questions, everything in a single short message. Whatever the
+  // candidate does not answer is scored conservatively on the next turn; they
+  // are never asked a second time.
+  const working = first?.statePatch?.profile || profile;
+  if (!profile.analysisEngineAsked) {
+    const facts = buildCandidateFacts({
+      cvExtraction: sources.fileText || effectiveState.cvExtraction || {},
+      extraText: [sources.pastedText, sources.additionalText, effectiveState.extraText].filter(Boolean).join('\n\n'),
+      profileSources: sources, messages: effectiveState.messages || [], profile: working, scores: {},
+      candidateType: working.category || working.degree, targetSchools: effectiveState.chosenSchools || [],
+    });
+    const scoring = mergeSourcedEvidence({ ...(working.candidateFacts || {}), ...working }, facts);
+    const kpi = scoreCandidateKPIs(normalizeProfileFacts(scoring, {}, { chosenSchools: effectiveState.chosenSchools || [] }), scoring);
+    const kpiKeys = (kpi.confirmationsNeeded || []).filter(key => !Number.isFinite(kpi.scoreDetails?.[key]?.score) || kpi.scoreDetails[key].needsConfirmation);
+    const questions = [];
+    if (!facts.targetGeographyKnown) questions.push('Where do you want to study? (USA, UK, Europe, or anywhere)');
+    const storyKeys = kpiKeys.filter(key => key === 'narrative' || key === 'goalClarity');
+    if (storyKeys.length) questions.push('What do you want to do right after this degree, and why this degree now?');
+    for (const key of kpiKeys) {
+      if (storyKeys.includes(key)) continue;
+      const detail = kpi.scoreDetails?.[key];
+      const specific = detail?.needsConfirmation && Number.isFinite(detail?.score) === false && /unusually|confirm your actual/i.test(detail?.displayReason || '');
+      questions.push(specific ? detail.displayReason : missingPromptFor(key));
+    }
+    if (questions.length) {
+      const asked = [...new Set([
+        ...(working.profileCompleteness?.askedFields || []),
+        ...(facts.profileCompleteness?.missingFields || []),
+        ...(facts.nextQuestionFields || []),
+        'targetGeography', 'careerGoal', 'schoolChoice',
+        ...kpiKeys,
+      ])];
+      const askCount = { ...(working.profileCompleteness?.confirmationAskCount || {}) };
+      kpiKeys.forEach(key => { askCount[key] = 2; });
+      const text = `I've read your CV. To finish your analysis I need ${questions.length === 1 ? 'one quick answer' : `${questions.length} quick answers`}:\n${questions.map((q, i) => `${i + 1}. ${q}`).join('\n')}\nReply in one message. Skip anything you don't have and I'll continue.`;
+      const nextProfile = {
+        ...working,
+        analysisEngine: true,
+        analysisEngineAsked: true,
+        profileCompleteness: { ...(working.profileCompleteness || {}), askedFields: asked, confirmationAskCount: askCount },
+      };
+      return {
+        ...first,
+        raw: text,
+        message: text,
+        statePatch: { profile: nextProfile, insights: { ...(effectiveState.insights || {}), confirmationsNeeded: kpiKeys } },
+        metadata: { ...(first.metadata || {}), ...engineMeta, reason: 'needs_confirmation', confirmationsNeeded: kpiKeys, singleQuestionRound: true },
+      };
+    }
+  }
+
+  const text = String(first?.message || '').trim();
+  const decided = text && text !== 'Your workspace has been updated.' && !String(first?.raw || '').startsWith(ANALYSIS_STUB);
+  return decided ? done(first) : null;
 }
 
 export default async function handler(req, res) {
@@ -504,6 +738,17 @@ export default async function handler(req, res) {
     const effectiveState = mergeCandidateState({ body, frontendState: body.candidateState, storedState });
     if (candidateId && effectiveState.profile) {
       await updateCandidateProfile(candidateId, effectiveState.profile).catch(() => {});
+    }
+    if ((body.action || 'candidate_message') === 'candidate_message') {
+      const analysis = await deterministicAnalysisTurn(effectiveState, message, candidateId).catch((error) => { console.error('[analysis-engine]', error?.message || error); return null; });
+      if (analysis) {
+        // The engine never builds a school list; its reply (the one question
+        // round, or the finished analysis) goes to the candidate as is.
+        const response = analysis;
+        await persistStatePatch(candidateId, response);
+        await recordArchitectureEvent({ architecture: 'hybrid', agent: 'AnalysisEngine', latencyMs: Date.now() - startedAt, fallbackUsed: false });
+        return res.status(200).json(response);
+      }
     }
     const result = await coordinator.execute({
       candidateId: candidateId || 'anonymous', message, action: body.action, payload: body.payload,
@@ -630,7 +875,19 @@ export default async function handler(req, res) {
     const fallbackState = candidateId ? (await getUserData(candidateId).catch(() => ({}))) : {};
     const effectiveFallbackState = mergeCandidateState({ body: req.body, frontendState: req.body?.candidateState, storedState: fallbackState });
     const fallback = await invokeAdvisor(req, true, effectiveFallbackState);
-    if (fallback.error) return res.status(fallback.statusCode).json(fallback.error);
+    if (fallback.error) {
+      // The AI is unavailable. A school-list request from a scored MBA
+      // candidate still gets the reference list instead of an error.
+      const rescue = enforceSchoolListResponseContract(
+        makeAdvisorResponse({ architecture: 'hybrid', agent: 'AnalysisEngine', raw: '', statePatch: {}, metadata: { fallbackUsed: true, hybridError: error.message } }),
+        effectiveFallbackState, latestMessage,
+      );
+      if (rescue?.metadata?.programFallbackUsed) {
+        await persistStatePatch(candidateId, rescue);
+        return res.status(200).json(rescue);
+      }
+      return res.status(fallback.statusCode).json(fallback.error);
+    }
     let response = {
       ...fallback.response,
       architecture: 'hybrid', coordinator: 'AdvisorCoordinator',

@@ -28,6 +28,7 @@ import { normalizeUndergradAdvisorOutput } from '../lib/undergrad/advisor-output
 import { ensureUndergradState, completeTask } from '../lib/undergrad/store.js';
 import { syncRoadmap } from '../lib/undergrad/agents/roadmap-agent.js';
 import { isSchoolListRequest } from '../lib/candidate-facts.js';
+import { buildMbaFallbackPrograms, mbaFallbackListMessage } from '../lib/mba-reference-programs.js';
 import { gateProgramReadyReply } from '../lib/program-ready-gate.js';
 import { PROGRAM_GENERATION_FAILURE_REPLY, hasValidProgramList, validateProgramList } from '../lib/program-validation.js';
 import { buildAdvisorFallbackMessage, isCvSubmissionMessage } from '../lib/advisor-fallback-message.js';
@@ -866,7 +867,9 @@ export default function App() {
     const isExplicitListRequest = (!isBareAdvance && (isSchoolListRequest(raw_t) || isProgramRecovery))
       || /\b(?:show|see|open|view|display|where(?:'s| is)?)\b[\s\S]{0,30}\b(?:school\s+list|university\s+list|program\s+list|portfolio|my\s+list|schools|programs)\b/i.test(raw_t);
     const isPostTargetNarrativeContinue = hasLockedTargets && isBareAdvance;
-    const requestsFirstProgramList = (isExplicitListRequest || isBareAdvance) && !hasSavedPrograms;
+    // A bare "continue" only means "build my list" once the analysis exists.
+    // Before that it means "continue my analysis".
+    const requestsFirstProgramList = (isExplicitListRequest || (isBareAdvance && !!scores)) && !hasSavedPrograms;
 
     // Once targets are locked, the journey must move into Narrative & Strategy.
     // A bare "next" used to be treated as school-list recovery and reopened
@@ -912,10 +915,13 @@ export default function App() {
       setPrograms(normalizedExisting);
       setChat(prev => [...prev,
         { role: 'user', channel: 'web', text: raw_t },
-        { role: 'ai', channel: 'web', text: 'Here’s your list again. You can review and select schools directly below.' },
+        { role: 'ai', channel: 'web', text: 'Here’s your list again. You can review and select schools right here in the chat. The same list is in Workspace → Schools.' },
       ]);
       setInput('');
-      setCandTab('universities');
+      // Undergraduates read the list on their Workspace page. Every other
+      // track shows it inline in the chat, so stay here (the old jump went to
+      // a page that does not exist for those tracks and left a blank screen).
+      if (profile?.category === 'Undergraduate') setCandTab('universities');
       return;
     }
 
@@ -999,7 +1005,17 @@ export default function App() {
     // itself could have finished.
     const SCHOOL_LIST_TIMEOUT_MS = 290000;
     const ADVISOR_TIMEOUT_MS = 90000;
-    const isSchoolListTimeoutPhase = requestsFirstProgramList || explicitRegenerateProgramList;
+    // A CV analysis can also run long; give it the same ceiling as a school
+    // list instead of giving up at 90 seconds and losing the result.
+    const isSchoolListTimeoutPhase = requestsFirstProgramList || explicitRegenerateProgramList || isCvSubmission;
+
+    // If the server cannot deliver a school list (failure, timeout), an MBA
+    // candidate with an analysis still gets the reference list, built here.
+    const localSchoolListRescue = () => {
+      if (resolveTrack(requestProfile || {}) !== 'MBA' || !scores) return null;
+      const list = buildMbaFallbackPrograms({ profile: requestProfile || {}, scores, messages: newChat });
+      return list.length ? list : null;
+    };
 
     const controller = new AbortController();
     const timeoutId = setTimeout(() => {
@@ -1105,7 +1121,9 @@ export default function App() {
         const parsed = parseBlocks(raw);
         const typedPatch = data.statePatch || {};
         if (!parsed.profile && typedPatch.profile) parsed.profile = typedPatch.profile;
-        if (!parsed.scores && typedPatch.scores) parsed.scores = typedPatch.scores;
+        // The server's scores are complete and authoritative; a <SCORES> block
+        // written by the model can be partial and must never win over them.
+        if (typedPatch.scores) parsed.scores = typedPatch.scores;
         if (!parsed.strengths && typedPatch.strengths) parsed.strengths = typedPatch.strengths;
         if (!parsed.weaknesses && typedPatch.weaknesses) parsed.weaknesses = typedPatch.weaknesses;
         if (!parsed.tasks && typedPatch.tasks) parsed.tasks = typedPatch.tasks;
@@ -1271,7 +1289,14 @@ export default function App() {
           : null;
         if (undergradOutput) displayText = undergradOutput.chatMessage;
         if (programListFailure && (requestsFirstProgramList || explicitRegenerateProgramList)) {
-          displayText = `${PROGRAM_GENERATION_FAILURE_REPLY} → Build my school list now`;
+          const rescued = localSchoolListRescue();
+          if (rescued) {
+            setPrograms(rescued);
+            setStepIdx(prev => Math.max(prev, 3));
+            displayText = mbaFallbackListMessage(rescued.length);
+          } else {
+            displayText = `${PROGRAM_GENERATION_FAILURE_REPLY} → Build my school list now`;
+          }
         }
         displayText = gateProgramReadyReply({
           text: displayText,
@@ -1345,6 +1370,13 @@ export default function App() {
         showToast('The Advisor is temporarily unavailable. Please try again.');
       }
     } catch (error) {
+      const rescued = (requestsFirstProgramList || explicitRegenerateProgramList) ? localSchoolListRescue() : null;
+      if (rescued) {
+        setPrograms(rescued);
+        setStepIdx(prev => Math.max(prev, 3));
+        setChat([...baseChat, userMsg, { role: 'ai', channel: 'web', text: mbaFallbackListMessage(rescued.length) }]);
+        return;
+      }
       const message = buildAdvisorFallbackMessage({
         errorName: error?.name,
         isSchoolListPhase: isSchoolListTimeoutPhase,
