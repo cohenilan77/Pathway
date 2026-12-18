@@ -1480,7 +1480,7 @@ export default function App() {
     try {
       const res = await fetch('/api/rewrite', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(auth?.token ? { Authorization: `Bearer ${auth.token}` } : {}) },
         body: JSON.stringify({ text: essayText, school: essaySchool, narrative, narrativeText }),
       });
       const data = await res.json();
