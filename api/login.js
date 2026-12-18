@@ -1,3 +1,4 @@
+import { enforceRateLimit } from '../lib/rate-limit.js';
 import { ensureSuperAdminAccount, verifyCredentials, createSessionToken, publicUser, recordLogin, markCandidateLoggedIn } from '../lib/db.js';
 
 export default async function handler(req, res) {
@@ -6,6 +7,7 @@ export default async function handler(req, res) {
     return;
   }
   try {
+    if (!(await enforceRateLimit(req, res, { name: 'login', limit: 20, windowSeconds: 900 }))) return;
     const { email, identifier, password } = req.body || {};
     const loginId = identifier || email;
     if (!loginId || !password) {

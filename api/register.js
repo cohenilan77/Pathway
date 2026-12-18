@@ -1,3 +1,4 @@
+import { enforceRateLimit } from '../lib/rate-limit.js';
 import { createUser, createSessionToken, publicUser } from '../lib/db.js';
 
 export default async function handler(req, res) {
@@ -6,6 +7,7 @@ export default async function handler(req, res) {
     return;
   }
   try {
+    if (!(await enforceRateLimit(req, res, { name: 'register', limit: 10, windowSeconds: 3600 }))) return;
     const { name, residency, email, age, password } = req.body || {};
     if (!name || !email || !password) {
       res.status(400).json({ error: 'Name, email, and password are required.' });
