@@ -21,6 +21,16 @@ import { MainAgent } from '../../lib/agents/MainAgent.js';
 import { createManagedUser, createSessionToken } from '../../lib/db.js';
 import { getAgentArchitecture, setAgentArchitecture } from '../../lib/agent-architecture.js';
 
+// These tests cover the legacy deterministic (LLM-free) school-list path.
+// Undergrad Rail v2 is ON by default and owns every Undergraduate turn when
+// enabled (and calls the model), so pin it off for this file.
+const previousRailFlag = process.env.UNDERGRAD_RAIL_V2;
+process.env.UNDERGRAD_RAIL_V2 = 'false';
+test.after(() => {
+  if (previousRailFlag === undefined) delete process.env.UNDERGRAD_RAIL_V2;
+  else process.env.UNDERGRAD_RAIL_V2 = previousRailFlag;
+});
+
 // The orchestrate.js coverage below intentionally lives in THIS file rather
 // than its own: node's test runner runs files concurrently, and every file
 // that toggles the shared, file-store-backed agent-architecture config

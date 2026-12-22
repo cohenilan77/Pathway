@@ -1332,10 +1332,13 @@ export default function CandidatePortal(props) {
   // the same three pages these tracks already had as top-level tabs
   // (Analysis, Simulation, Documents) behind one Workspace sub-nav, same
   // components/props/candTab keys, nothing renamed or merged.
-  const GRAD_WORKSPACE_TAB_KEYS = ['analysis', 'documents', 'documentDepository', 'scholarships'];
+  const GRAD_WORKSPACE_TAB_KEYS = ['analysis', 'universities', 'documents', 'documentDepository', 'scholarships'];
   const GRAD_WORKSPACE_DEFAULT_TAB = 'analysis';
   const GRAD_WORKSPACE_TABS = [
     ['analysis', 'Analysis'],
+    // The school list. Same page as Analysis, opened at the portfolio, so
+    // "show me schools" always has a place in Workspace for these tracks.
+    ['universities', 'Schools'],
     ['documents', 'Simulation'],
     ['documentDepository', 'Documents'],
     ['scholarships', 'Scholarships'],
@@ -1564,6 +1567,7 @@ export default function CandidatePortal(props) {
         {!isUndergrad && useConsolidatedLayout && GRAD_WORKSPACE_TAB_KEYS.includes(candTab) && (
           <WorkspaceHub tabs={GRAD_WORKSPACE_TABS} activeKey={gradWorkspaceActiveKey} onSelect={setCandTab}>
             {candTab === 'analysis' && <Analysis {...props} />}
+            {candTab === 'universities' && <Analysis {...props} focus="schools" />}
             {candTab === 'documents' && <Documents {...props} />}
             {candTab === 'documentDepository' && <DocumentDepositoryPage documents={documents} setCandTab={setCandTab} send={send} archiveDocument={archiveDocument} showToast={showToast} />}
             {candTab === 'scholarships' && <Scholarships {...props} />}
