@@ -1,5 +1,8 @@
 import { getStore } from '../lib/store.js';
 import { randomBytes } from 'crypto';
+import { getSessionUser } from '../lib/session-auth.js';
+
+const MAX_MESSAGE_CHARS = 4000;
 
 function parseMessages(val) {
   if (!val) return [];
@@ -11,10 +14,19 @@ export default async function handler(req, res) {
   const store = getStore();
 
   try {
-    if (req.method === 'POST') {
-      const { groupId, userId, userName, text } = req.body;
+    // Identity always comes from the session, never from the request body.
+    const user = await getSessionUser(req);
+    if (!user) {
+      return res.status(401).json({ error: 'Not authenticated.' });
+    }
 
-      if (!groupId || !userId || !text) {
+    if (req.method === 'POST') {
+      const { groupId } = req.body || {};
+      const text = String(req.body?.text || '').slice(0, MAX_MESSAGE_CHARS);
+      const userId = user.id;
+      const userName = user.name;
+
+      if (!groupId || !text.trim()) {
         return res.status(400).json({ error: 'Missing fields' });
       }
 
