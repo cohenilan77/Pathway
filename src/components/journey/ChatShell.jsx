@@ -9,7 +9,7 @@ import CandidateBell from '../candidate/CandidateBell.jsx';
 import ErrorBoundary from '../shared/ErrorBoundary.jsx';
 import PlanRequest from './PlanRequest.jsx';
 import EssaySheet from './EssaySheet.jsx';
-import { EssaySheetContext } from './essaySheetContext.js';
+import { EssaySheetContext, JourneyContext } from './shellContext.js';
 import WorkCard from './WorkCard.jsx';
 import { essayNotes } from '../../../lib/essay-notes.js';
 import { shortNames } from '../../../lib/platform-view.js';
@@ -18,6 +18,7 @@ import { LockIcon } from '../platform/icons.jsx';
 import { analysisSummary } from '../../../lib/analysis-summary.js';
 import { GOAL_STEPS, goalState } from '../../../lib/goal.js';
 import { requestLine, storyOpening } from '../../../lib/next-step.js';
+import { FIRST_TASK } from '../../../lib/story.js';
 import { schoolDates } from '../../../lib/planner.js';
 import { firstWorkQuestion } from '../../../lib/first-visit.js';
 import { answeredBySaved } from '../../../lib/platform-hints.js';
@@ -64,6 +65,9 @@ export default function ChatShell(props) {
   // The one next action, done the way the rest of the product does it.
   const take = (step) => {
     setSteps(false);
+    if (step.id === 'notes') { openEssays(step.school); return; }
+    // What happens in the chat is done there.
+    if (!onAdvisor && (step.request || step.story || step.message || step.cv || ['advisor', 'schools', 'plan'].includes(step.tab))) setCandTab('advisor');
     if (step.request === 'ai') { openPlan(); return; }
     if (step.request) { setShowContactModal(step.request); return; }
     if (step.story) { startStory(); focusInput(); return; }
@@ -115,7 +119,9 @@ export default function ChatShell(props) {
       <section className="pj-essay-card" aria-label="Essay feedback">
         <p><b>{`Feedback on your ${school ? `${shortNames([school])[school]} ` : ''}essay: ${count}`}</b></p>
         {review.verdict && <p dir="auto">{review.verdict}</p>}
-        <button type="button" className="pj-btn" onClick={() => openEssays(school)}>Open draft</button>
+        <button type="button" className={`pj-btn${open && goal?.action?.school === school ? ' pj-primary' : ''}`} onClick={() => openEssays(school)}>
+          {open && goal?.action?.school === school ? goal.action.title : 'Open draft'}
+        </button>
       </section>
     );
   };
@@ -151,7 +157,11 @@ export default function ChatShell(props) {
           onLater={() => setProfile(prev => ({ ...(prev || {}), paymentDismissed: chat.length }))} />;
 
   // Once the story has been asked for, a button for it would only repeat the message.
-  const nextAction = goal?.action?.story && !storyOpening(chat, profile) ? null : goal?.action;
+  const cardShown = goal?.action?.id === 'notes' && [...(chat || [])].reverse().find(message => message.role === 'ai')?.sourceMessageId === `essay-${essayReviews?.[goal.action.school]?.askedAt}`;
+  // While a story question is open there is nothing to start. The first task
+  // after the plan begins has no question of its own, so it gets the button.
+  const storyOpen = goal?.action?.story && !storyOpening(chat, profile) && !String(lastAi || '').includes(FIRST_TASK);
+  const nextAction = storyOpen || cardShown ? null : goal?.action;
 
   const askQuestions = () => {
     stopWork();
@@ -208,7 +218,12 @@ export default function ChatShell(props) {
           <h1>{onAdvisor ? <><span className="pj-desk">{greeting}</span><span className="pj-phone">Advisor</span></> : title}</h1>
           {onAdvisor && profile?.category && <button type="button" className="pj-btn" onClick={() => setProgress(true)}>Progress</button>}
           <CandidateBell
-            alerts={requested ? [{ id: `plan-request-${planRequest.createdAt}`, title: 'Plan request sent', message: requestLine(planRequest) }, ...(props.candidateAlerts || [])] : props.candidateAlerts} storageKey={props.bellKey} reminders={props.reminders} setReminders={props.setReminders}
+            alerts={[
+              // The bell names the same next step as the goal line.
+              ...(requested ? [{ id: `plan-request-${planRequest.createdAt}`, title: 'Plan request sent', message: requestLine(planRequest) }] : []),
+              ...(goal?.action && profile?.category ? [{ id: `next-step-${goal.action.id}`, title: 'Your next step', message: `${goal.action.title}. Step ${goal.current} of ${GOAL_STEPS.length}.` }] : []),
+              ...(props.candidateAlerts || []).filter(alert => !String(alert.id).startsWith('tasks-open-')),
+            ]} storageKey={props.bellKey} reminders={props.reminders} setReminders={props.setReminders}
             coachReminders={props.coachReminders} onAcknowledge={props.acknowledgeReminder}
             onOpenReminder={(id) => { props.setOpenReminderId(id); onNav('advisor'); }} now={props.now}
           />
@@ -253,7 +268,7 @@ export default function ChatShell(props) {
                 actions={{ 'Upload my CV': () => document.querySelector('.pj input[type=file]')?.click() }} firstVisit={!!profile?.firstVisit && !scores} />
             </ErrorBoundary>
           </main>
-        ) : <main className="pj-screen"><EssaySheetContext.Provider value={openEssays}>{children}</EssaySheetContext.Provider></main>}
+        ) : <main className="pj-screen"><EssaySheetContext.Provider value={openEssays}><JourneyContext.Provider value={{ goal, take }}>{children}</JourneyContext.Provider></EssaySheetContext.Provider></main>}
         {sheet && <EssaySheet {...props} locked={locked} onClose={closeEssays} onPlan={() => { setSheet(null); if (!onAdvisor) setCandTab('advisor'); openPlan(); }} />}
       </div>
     </div>

@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useContext } from 'react';
+import { JourneyContext } from '../journey/shellContext.js';
 import { miniCalendar } from '../../../lib/undergrad/candidate-view.js';
 import { undergradScoreLabel } from '../../../lib/undergrad/profile-temperature.js';
 import UndergradKpiPanel from './UndergradKpiPanel.jsx';
@@ -345,6 +346,8 @@ function UndergradJourneyDashboard({ steps, currentIdx, scores, scoreLabel, move
 }
 
 export default function Dashboard({ scores, currentConfig, STEPS, stepIdx, tasks, setCandTab, resetSession, requiresOAuthDetails, profile, strengths, weaknesses, undergrad, currentTrack, chosenSchools, authUser, onTalkToHuman, nextMove }) {
+  // Set only inside the new chat shell, so the other tracks are unchanged.
+  const journey = useContext(JourneyContext);
   const overall = scores?.overall;
   const isUndergrad = currentTrack === 'Undergraduate' || profile?.category === 'Undergraduate';
   const scoreLabel = isUndergrad ? (scores?.label || undergradScoreLabel(profile || {})) : (currentConfig?.scoreLabel || 'Competitiveness Score');
@@ -353,8 +356,10 @@ export default function Dashboard({ scores, currentConfig, STEPS, stepIdx, tasks
   // The platform shell passes the same next step every screen shows.
   // In the shell (nextMove given, or null when nothing is open) no other next
   // step or step count is named here.
-  const shell = !isUndergrad && nextMove !== undefined;
-  const move = shell ? nextMove || { text: 'Nothing is waiting on you right now.' } : nextBestMove({ tasks, weaknesses, overall, isUndergrad });
+  const goal = journey?.goal;
+  const own = goal ? goal.action && { text: goal.action.title, cta: goal.action.actionLabel, run: () => journey.take(goal.action) } : nextMove;
+  const shell = !isUndergrad && (!!goal || nextMove !== undefined);
+  const move = shell ? own || { text: 'Nothing is waiting on you right now.' } : nextBestMove({ tasks, weaknesses, overall, isUndergrad });
   const focusItems = (weaknesses || []).slice(0, 3);
 
   // Undergraduate gets a distinct journey-first shell; every other track falls
@@ -377,8 +382,9 @@ export default function Dashboard({ scores, currentConfig, STEPS, stepIdx, tasks
         {/* Hero — Your next best move */}
         <Card style={{ gridColumn: '1 / -1', background: 'linear-gradient(135deg,#eef1ff,#f2f6ff)', border: '1px solid #e8efff', display: 'flex', alignItems: 'center', gap: 22, flexWrap: 'wrap' }}>
           <div style={{ flex: 1, minWidth: 240 }}>
-            <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: '.6px', color: '#6d8cff', textTransform: 'uppercase' }}>Your next best move</div>
+            <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: '.6px', color: '#6d8cff', textTransform: 'uppercase', ...(goal && { color: '#5A6A8F' }) }}>{goal ? goal.title : 'Your next best move'}</div>
             <div style={{ fontFamily: "'Bricolage Grotesque',serif", fontSize: 24, fontWeight: 700, color: '#111a33', margin: '8px 0 14px', lineHeight: 1.3 }}>{move.text}</div>
+            {goal && <div style={{ fontSize: 14, color: '#5A6A8F', margin: '-8px 0 14px' }}>{goal.now}</div>}
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
               {move.cta && <button onClick={() => (move.run ? move.run() : setCandTab(move.tab))} style={{ background: 'linear-gradient(135deg,#3a63ff,#6d8cff)', color: '#fff', border: 'none', borderRadius: 999, padding: '11px 20px', fontSize: 13.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', boxShadow: '0 3px 10px rgba(58,99,255,.4)' }}>{move.cta} →</button>}
               <button onClick={resetSession} disabled={requiresOAuthDetails} style={{ background: '#fff', color: '#38456b', border: '1px solid #dbe4f7', borderRadius: 999, padding: '11px 18px', fontSize: 13.5, fontWeight: 600, cursor: requiresOAuthDetails ? 'not-allowed' : 'pointer', opacity: requiresOAuthDetails ? 0.45 : 1, fontFamily: 'inherit' }}>New session</button>

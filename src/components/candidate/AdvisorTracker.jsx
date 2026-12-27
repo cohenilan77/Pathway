@@ -37,7 +37,7 @@ function Step({ step, reminders, now, student, onToggle, onRemind, onAsk }) {
   );
 }
 
-export default function AdvisorTracker({ tracker, name, reminders, now, onAsk, onToggle, onRemind }) {
+export default function AdvisorTracker({ tracker, name, reminders, now, onAsk, onToggle, onRemind, stepsTitle = 'Next steps' }) {
   const { headline, detail, figures, parts, done, steps, timeline } = tracker;
   const student = tracker.track === 'undergrad';
   // Briefly marks what the last answer changed, so progress is visible.
@@ -83,7 +83,7 @@ export default function AdvisorTracker({ tracker, name, reminders, now, onAsk, o
             ))}
           </section>
           <section>
-            <div className="pa-hd"><h3>Next steps</h3>{steps.openCount > 4 && <span>4 of {steps.openCount}</span>}</div>
+            <div className="pa-hd"><h3>{stepsTitle}</h3>{steps.openCount > 4 && <span>4 of {steps.openCount}</span>}</div>
             {steps.items.length
               ? <ul className="pa-steps">{steps.items.map(step => <Step key={step.id} step={step} reminders={reminders} now={now} student={student} onToggle={onToggle} onRemind={onRemind} onAsk={onAsk} />)}</ul>
               : <p className="pa-mut pa-pad">Your steps appear here as you talk{name ? `, ${name}` : ''}.</p>}

@@ -1375,7 +1375,7 @@ export default function App() {
       }
 
       if (journey && !isCvSubmission) {
-        systemContext += goalContext({ profile: requestProfile, scores, programs, chosenSchools, narrative, narrativeText, cvText, essays, interviews, tasks, completedTasks, plan, chat: newChat });
+        systemContext += goalContext({ essayReviews, essayText, essaySchool, profile: requestProfile, scores, programs, chosenSchools, narrative, narrativeText, cvText, essays, interviews, tasks, completedTasks, plan, chat: newChat });
       }
       // The CV is saved before the slow part, and the screen says so.
       if (journey && isCvSubmission) {
@@ -2002,7 +2002,7 @@ export default function App() {
   // The furthest step reached is kept, so the goal line never goes back.
   useEffect(() => {
     if (!sessionHydrated || !profile?.category || !usesNewJourney(getTrackConfig(profile).key)) return;
-    const { current } = goalState({ profile, scores, programs, chosenSchools, narrative, narrativeText, cvText, essays, interviews, tasks, completedTasks, plan });
+    const { current } = goalState({ essayReviews, essayText, essaySchool, profile, scores, programs, chosenSchools, narrative, narrativeText, cvText, essays, interviews, tasks, completedTasks, plan });
     if (current > (profile.goalStep || 1)) setProfile(prev => (prev ? { ...prev, goalStep: current } : prev));
   }, [sessionHydrated, profile, scores, programs, chosenSchools, narrative, narrativeText, cvText, essays, interviews, tasks, completedTasks, plan]);
 

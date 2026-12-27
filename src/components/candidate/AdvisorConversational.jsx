@@ -676,7 +676,13 @@ export default function AdvisorConversational({
             <div className="pj-scrim" onClick={journey.closeProgress} />
             <aside className="pj-drawer pa-root" aria-label="Your progress">
               <header><h2>Progress</h2><button type="button" className="pj-link" onClick={journey.closeProgress} autoFocus>Close</button></header>
-              <div className="pa-track"><AdvisorTracker tracker={tracker} name={firstName} reminders={reminders} now={now} onAsk={prompt => { journey.closeProgress(); startAnswer(prompt); }} onToggle={toggleStep} onRemind={remindStep} /></div>
+              {journey.goal && (
+                <section className="pj-now" aria-label="Where you are">
+                  <b>{journey.goal.title}</b><span>{journey.goal.now}</span>
+                  {journey.goal.action && <button type="button" className="pj-btn" onClick={() => { journey.closeProgress(); journey.take(journey.goal.action); }}>{journey.goal.action.title}</button>}
+                </section>
+              )}
+              <div className="pa-track"><AdvisorTracker stepsTitle="Other to-dos" tracker={tracker} name={firstName} reminders={reminders} now={now} onAsk={prompt => { journey.closeProgress(); startAnswer(prompt); }} onToggle={toggleStep} onRemind={remindStep} /></div>
             </aside>
           </>
         )}

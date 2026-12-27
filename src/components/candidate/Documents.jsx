@@ -1,5 +1,5 @@
 import React, { useContext, useEffect, useState } from 'react';
-import { EssaySheetContext } from '../journey/essaySheetContext.js';
+import { EssaySheetContext } from '../journey/shellContext.js';
 import { downloadAsPdf, downloadAsDocx } from '../../lib/documentExport.js';
 import GMATSimulation from './GMATSimulation.jsx';
 import { insightItems, savedReview } from '../../../lib/saved-shapes.js';
