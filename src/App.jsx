@@ -41,7 +41,7 @@ import { PLATFORM_SHELL, usesPlatformShell } from './lib/platformShell.js';
 import { CV_OPTION, CV_QUESTION, firstWorkQuestion, isCvQuestion, isOpeningQuestion, nextWorkQuestion, openingChoice, openingQuestion, saysNoCv, workField } from '../lib/first-visit.js';
 import { workAnswer } from '../lib/candidate-facts.js';
 import { ANALYSIS_READY_QUESTION } from '../lib/analysis-summary.js';
-import { firstPaidMessage, nextStep, planRank } from '../lib/next-step.js';
+import { firstPaidMessage, justSwitchedOn, nextStep, planRank, storyOpening } from '../lib/next-step.js';
 import { useDialog } from './lib/useDialog.js';
 import { essayPlacement } from '../lib/essay-drafts.js';
 import { gateProgramReadyReply } from '../lib/program-ready-gate.js';
@@ -501,6 +501,8 @@ export default function App() {
   const [scholarships, setScholarships] = useState([]);
   const [interviews, setInterviews] = useState({});
   const [insights, setInsights] = useState(null);
+  // A school list is on its way.
+  const [buildingList, setBuildingList] = useState(false);
   // The last feedback on a draft, shown in AI Insights.
   // One review per school. `essayReview` is the one for the open draft, or the
   // latest, which is what the old layout shows.
@@ -701,11 +703,15 @@ export default function App() {
           interviews: data?.interviews,
           chat: loadedChat,
           undergrad: data?.undergrad,
+          plan: user?.plan || 'free',
           step: usesPlatformShell(getTrackConfig(loadedProfile || {}).key)
             ? nextStep({ ...savedView(data || {}), profile: loadedProfile, plan: user?.plan || 'free', planRequest: openRequest }) : undefined,
         });
         setChat(returnMessage ? [...loadedChat, { role: 'ai', channel: 'web', text: returnMessage }] : loadedChat);
-        if (!sessionStorage.getItem(returnWelcomeKey) && loadedChat.length > 1 && hasPendingQuestion(loadedChat)) {
+        // Nothing was left unfinished on the day the new plan starts.
+        const switchedOn = usesPlatformShell(getTrackConfig(loadedProfile || {}).key) && justSwitchedOn(loadedProfile, user?.plan || 'free');
+        if (switchedOn) sessionStorage.setItem(returnWelcomeKey, '1');
+        if (!switchedOn && !sessionStorage.getItem(returnWelcomeKey) && loadedChat.length > 1 && hasPendingQuestion(loadedChat)) {
           setResumedQuestion(true);
           sessionStorage.setItem(returnWelcomeKey, '1');
         }
@@ -1161,7 +1167,7 @@ export default function App() {
       ]);
       setInput('');
       // Only undergraduates have a Schools tab; for everyone else it is blank.
-      setCandTab(profile?.category === 'Undergraduate' ? 'universities' : 'advisor');
+      setCandTab(profile?.category === 'Undergraduate' ? 'universities' : inShell ? 'schools' : 'advisor');
       return;
     }
 
@@ -1244,6 +1250,8 @@ export default function App() {
     const isSchoolListTimeoutPhase = requestsFirstProgramList || explicitRegenerateProgramList;
     // Reading a CV is two model steps on the server, so it gets the same limit.
     const allowsLongWait = isSchoolListTimeoutPhase || isCvSubmission;
+    // The work side shows the list being built, not the question that led to it.
+    if (scores && (isExplicitListRequest || explicitRegenerateProgramList)) setBuildingList(true);
 
     const controller = new AbortController();
     const timeoutId = setTimeout(() => {
@@ -1600,6 +1608,7 @@ export default function App() {
     } finally {
       clearTimeout(timeoutId);
       setBusy(false);
+      setBuildingList(false);
     }
   }, [input, chat, busy, aiConfig, plan, scores, profile, programs, chosenSchools, narrative, cvText, stepIdx, completedTasks, language, sessionId, saveDocument, candTab, showToast, refreshSession]);
 
@@ -1859,6 +1868,14 @@ export default function App() {
     if (seen && planRank(plan) > planRank(seen)) setChat(prev => [...prev, { role: 'ai', channel: 'web', text: firstPaidMessage(plan, profile, strategist) }]);
   }, [sessionHydrated, hydratedToken, auth?.token, profile, plan, strategist]);
 
+  const startStory = useCallback(() => {
+    setResumedQuestion(false);
+    setChat(prev => {
+      const text = storyOpening(prev, profile);
+      return text ? [...prev, { role: 'ai', channel: 'web', text }] : prev;
+    });
+  }, [profile]);
+
   const saveEssayToDocuments = useCallback(() => {
     if (!essayText.trim()) { showToast('Paste your essay text first.'); return; }
     if (essaySchool) setEssays(prev => ({ ...prev, [essaySchool]: { question: essayQuestion, text: essayText } }));
@@ -1992,7 +2009,7 @@ export default function App() {
     narrative, setNarrative,
     narrativeText, setNarrativeText, narrativeTextUpdatedAt, setNarrativeTextUpdatedAt, narrativeCoaching, strategy,
     undergrad, setUndergradTaskStatus, acknowledgeReminder, regenerateRoadmap,
-    reminders, setReminders, failedTurn, retryLastTurn, resumedQuestion,
+    reminders, setReminders, failedTurn, retryLastTurn, resumedQuestion, startStory, buildingList,
     sessionId, chat, setChat, input, setInput, busy,
     sessionLoading: !!auth?.token && hydratedToken !== auth.token,
     STEPS: currentSteps, UNDERGRAD_STEPS, stepIdx,

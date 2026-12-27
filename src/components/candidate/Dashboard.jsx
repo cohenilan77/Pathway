@@ -351,7 +351,10 @@ export default function Dashboard({ scores, currentConfig, STEPS, stepIdx, tasks
   const steps = STEPS || [];
   const safeStepIdx = Math.min(stepIdx ?? 0, Math.max(steps.length - 1, 0));
   // The platform shell passes the same next step every screen shows.
-  const move = (!isUndergrad && nextMove) || nextBestMove({ tasks, weaknesses, overall, isUndergrad });
+  // In the shell (nextMove given, or null when nothing is open) no other next
+  // step or step count is named here.
+  const shell = !isUndergrad && nextMove !== undefined;
+  const move = shell ? nextMove || { text: 'Nothing is waiting on you right now.' } : nextBestMove({ tasks, weaknesses, overall, isUndergrad });
   const focusItems = (weaknesses || []).slice(0, 3);
 
   // Undergraduate gets a distinct journey-first shell; every other track falls
@@ -377,7 +380,7 @@ export default function Dashboard({ scores, currentConfig, STEPS, stepIdx, tasks
             <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: '.6px', color: '#6d8cff', textTransform: 'uppercase' }}>Your next best move</div>
             <div style={{ fontFamily: "'Bricolage Grotesque',serif", fontSize: 24, fontWeight: 700, color: '#111a33', margin: '8px 0 14px', lineHeight: 1.3 }}>{move.text}</div>
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-              <button onClick={() => (move.run ? move.run() : setCandTab(move.tab))} style={{ background: 'linear-gradient(135deg,#3a63ff,#6d8cff)', color: '#fff', border: 'none', borderRadius: 999, padding: '11px 20px', fontSize: 13.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', boxShadow: '0 3px 10px rgba(58,99,255,.4)' }}>{move.cta} →</button>
+              {move.cta && <button onClick={() => (move.run ? move.run() : setCandTab(move.tab))} style={{ background: 'linear-gradient(135deg,#3a63ff,#6d8cff)', color: '#fff', border: 'none', borderRadius: 999, padding: '11px 20px', fontSize: 13.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', boxShadow: '0 3px 10px rgba(58,99,255,.4)' }}>{move.cta} →</button>}
               <button onClick={resetSession} disabled={requiresOAuthDetails} style={{ background: '#fff', color: '#38456b', border: '1px solid #dbe4f7', borderRadius: 999, padding: '11px 18px', fontSize: 13.5, fontWeight: 600, cursor: requiresOAuthDetails ? 'not-allowed' : 'pointer', opacity: requiresOAuthDetails ? 0.45 : 1, fontFamily: 'inherit' }}>New session</button>
             </div>
           </div>
@@ -385,7 +388,7 @@ export default function Dashboard({ scores, currentConfig, STEPS, stepIdx, tasks
         </Card>
 
         {/* Readiness detail */}
-        <Card>
+        <Card style={shell ? { gridColumn: '1 / -1' } : undefined}>
           <CardLabel>{scoreLabel}</CardLabel>
           <div style={{ fontFamily: "'Bricolage Grotesque',serif", fontSize: 26, fontWeight: 600, color: '#111a33', marginBottom: 6 }}>
             {overall != null ? `${overall} / 100` : 'Not analyzed yet'}
@@ -396,14 +399,14 @@ export default function Dashboard({ scores, currentConfig, STEPS, stepIdx, tasks
         </Card>
 
         {/* Current progress */}
-        <Card>
+        {!shell && <Card>
           <CardLabel>Current Progress</CardLabel>
           <div style={{ fontSize: 16, fontWeight: 800, color: '#111a33', marginBottom: 4 }}>Step {safeStepIdx + 1} of {steps.length || '–'}</div>
           <div style={{ fontSize: 14, fontWeight: 700, color: '#3a63ff' }}>{steps[safeStepIdx] || '—'}</div>
           <div style={{ height: 8, background: '#f2f6ff', borderRadius: 4, marginTop: 16, overflow: 'hidden' }}>
             <div style={{ width: `${steps.length ? ((safeStepIdx + 1) / steps.length) * 100 : 0}%`, height: '100%', background: 'linear-gradient(90deg,#3a63ff,#6d8cff)' }} />
           </div>
-        </Card>
+        </Card>}
 
         {/* Smart focus */}
         {!isUndergrad && <Card style={{ gridColumn: '1 / -1' }}>

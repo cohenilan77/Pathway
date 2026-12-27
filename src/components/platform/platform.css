@@ -108,8 +108,9 @@
 .pp-table { width:100%; border-collapse:collapse; }
 .pp-table-wrap { overflow-x:auto; flex:none; }
 .pp-schools .pp-link { white-space:nowrap; }
-.pp .pp-name { font-weight:600; text-align:start; min-height:24px; }
-.pp .pp-name span, .pp-more { color:var(--mid); font-weight:400; font-size:13px; }
+.pp .pp-name { font-weight:600; text-align:start; min-height:44px; }
+.pp .pp-name span { display:block; color:var(--go); font-weight:500; font-size:13px; text-decoration:underline; }
+.pp-more { color:var(--mid); font-weight:400; font-size:13px; }
 .pp-table th { text-align:start; font-weight:500; color:var(--mid); font-size:13px; padding:8px 12px; border-bottom:1px solid var(--line); white-space:nowrap; }
 .pp-table td { padding:12px; border-bottom:1px solid var(--line); vertical-align:top; overflow-wrap:break-word; }
 .pp-table :is(th,td):first-child { padding-left:24px; }

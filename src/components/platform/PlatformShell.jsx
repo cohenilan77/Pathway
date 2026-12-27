@@ -99,7 +99,7 @@ export default function PlatformShell(props) {
     send, programs, essays, profile, scores, cvText, planner, setChosenSchools, confirmTargetSchools, busy, sessionLoading,
     essayText, setEssayText, essaySchool, essayQuestion, essayReview, setEssayReview, setEssays, analyzeEssay,
     savePlanner, setReminders,
-    chat, insights, tasks, completedTasks, setProfile, setShowContactModal, planRequest, strategist,
+    chat, insights, tasks, completedTasks, setProfile, setShowContactModal, planRequest, strategist, startStory, buildingList,
   } = props;
   useFonts();
   const [who, setWho] = useState('advisor');
@@ -157,6 +157,19 @@ export default function PlatformShell(props) {
     send('Build me a new school list');
   };
 
+  // A school list asked for is built on the Schools screen. With no list at the
+  // end, the advisor has something to say, so the candidate is taken back to it.
+  const wasBuilding = useRef(false);
+  useEffect(() => {
+    if (buildingList) {
+      wasBuilding.current = true;
+      setCandTab('schools');
+    } else if (wasBuilding.current) {
+      wasBuilding.current = false;
+      if (candTab === 'schools' || candTab === 'advisor') setCandTab(programs?.length ? 'schools' : 'advisor');
+    }
+  }, [buildingList]);
+
   const essaysTab = work === 'documents' && ESSAY_DOCS.has(docTab);
 
   // The note open on the draft. It closes with the draft or the review.
@@ -183,7 +196,7 @@ export default function PlatformShell(props) {
     if (step?.tab === 'advisor') { ask(''); return; }
     if (step?.tab === 'documents') { go('documents', step.doc); return; }
     setWho('advisor');
-    runStep(step, { send, setCandTab, setDocTab, setShowCvModal, setShowContactModal });
+    runStep(step, { send, startStory, setCandTab, setDocTab, setShowCvModal, setShowContactModal });
   };
   const alone = !sessionLoading && inFirstVisit(props);
   const summary = analysisSummary({ scores, scoreDetails: insights?.scoreDetails, profile, cvText, chat, plan: currentPlan });
@@ -204,6 +217,9 @@ export default function PlatformShell(props) {
         />
       )
     : null;
+
+  // While the plan is being offered, the advisor adds nothing beside it.
+  const offering = !!payment && profile?.paymentDismissed !== chat.length;
 
   // Older screens and dialogs take the shell's look while it is on screen.
   useEffect(() => {
@@ -269,11 +285,12 @@ export default function PlatformShell(props) {
   let hint = null;
   if (plan) {
     const move = suggestMove(plan);
-    const offered = (step?.id === 'list' && result) || (step?.id === 'request' && payment);
+    const offered = step?.id === 'list' && result;
     hint = planHint({ plan, move, step: offered ? null : step, dayName: day => dayName(day, now, { weekday: 'short', day: 'numeric', month: 'short' }), hoursText });
   } else if (!sessionLoading && work === 'schools') hint = schoolsHint({ programs, chosenSchools, essays, profile, planner });
   else if (!sessionLoading && work === 'profile') hint = profileHint({ profile, scores, cvText, programs });
   else if (!sessionLoading && essaysTab && !isPlanLocked('documents')) hint = essayHint({ essaySchool, essayText, essayReview, chosenSchools, note });
+  if (offering && !note) hint = null;
   if (hint) hint = { label: essaysTab ? essayName : { plan: 'Plan', schools: 'Schools', profile: 'Profile' }[work], ...hint };
   const runHint = (action) => {
     if (action.type === 'next') takeStep();
@@ -350,6 +367,8 @@ export default function PlatformShell(props) {
       <PlanScreen {...props} essaysLocked={isPlanLocked('documents')} plan={plan} onMove={moveTask} onTask={changeTask} onDone={finishTask} onLimit={value => { remember({ changes: { limit: planner?.limit ?? null } }); savePlan({ limit: value }); }}
         intro={<>
           {result}
+          {/* On a phone the advisor is a tab away, so the plan offer is here too. */}
+          {offering && <div className="pp-phone-only">{payment}</div>}
         </>}
         onUndo={undoPlan} canUndo={history.length > 0} problem={planProblem} onOpenEssay={openEssay} onProfile={row => ask(`About my ${row.label.toLowerCase()}: `)} onSchools={() => go('schools')} onAsk={() => ask('')} />
     );

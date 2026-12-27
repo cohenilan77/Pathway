@@ -47,7 +47,7 @@ export function Due({ row, name, reminder, onSave, onRemoveReminder }) {
   );
 }
 
-export default function SchoolsScreen({ programs, chosenSchools, setChosenSchools, confirmTargetSchools, essays, profile, planner, savePlanner, reminders, setReminders, scores, insights, busy, failedTurn, retryLastTurn, sessionLoading, onAskAdvisor, onOpenEssay, onRebuild }) {
+export default function SchoolsScreen({ programs, chosenSchools, setChosenSchools, confirmTargetSchools, essays, profile, planner, savePlanner, reminders, setReminders, scores, insights, busy, failedTurn, retryLastTurn, sessionLoading, buildingList, onAskAdvisor, onOpenEssay, onRebuild }) {
   const normalized = useMemo(() => normalizeProgramList(programs, { scores, scoreDetails: insights?.scoreDetails }) || [], [programs, scores, insights]);
   const visible = useMemo(() => visibleSchools({ programs: normalized, chosen: chosenSchools, profile }), [normalized, chosenSchools, profile]);
   const rows = useMemo(() => schoolRows({ programs: visible.programs, chosen: visible.chosen, essays, dates: schoolDates(planner) }), [visible, essays, planner]);
@@ -74,11 +74,13 @@ export default function SchoolsScreen({ programs, chosenSchools, setChosenSchool
         <h1>Schools</h1>
         <p>Best fit first. Fit compares your profile, it is not your chance of admission.</p>
       </div>
-      {!confirmed && rows.length > 0 && (
-        <button type="button" className="pp-btn pp-primary" disabled={!picks.length || busy} onClick={() => { confirmTargetSchools(picks); setPicks([]); }}>
-          {picks.length ? `Add ${picks.length} school${picks.length === 1 ? '' : 's'} to your plan` : 'Choose schools below'}
-        </button>
-      )}
+      {!confirmed && rows.length > 0 && (picks.length
+        ? (
+          <button type="button" className="pp-btn pp-primary" disabled={busy} onClick={() => { confirmTargetSchools(picks); setPicks([]); }}>
+            {`Add ${picks.length} school${picks.length === 1 ? '' : 's'} to your plan`}
+          </button>
+        )
+        : <p className="pp-note">Choose schools below</p>)}
     </div>
   );
 
@@ -91,7 +93,9 @@ export default function SchoolsScreen({ programs, chosenSchools, setChosenSchool
     </div>
   );
 
+  const building = buildingList && <p className="pp-empty" role="status">Building your school list. This can take a minute or two.</p>;
   if (!rows.length) {
+    if (building) return <>{head}{building}</>;
     return (
       <>
         {head}
@@ -116,6 +120,7 @@ export default function SchoolsScreen({ programs, chosenSchools, setChosenSchool
     <>
       {head}
       {outdated}
+      {building}
       <div className="pp-table-wrap">
         <table className="pp-table pp-schools">
           <thead><tr><th>School</th><th>Fit</th><th>Helps you</th><th>Holds you back</th><th>Due</th><th>Essays</th><th><span className="pp-vh">Plan</span></th></tr></thead>
@@ -128,7 +133,7 @@ export default function SchoolsScreen({ programs, chosenSchools, setChosenSchool
                 <React.Fragment key={row.name}>
                   <tr className={picked ? 'pp-in' : ''}>
                     <td data-label="School">
-                      <button type="button" className="pp-name" aria-expanded={expanded} onClick={() => setOpen(expanded ? null : row.name)}>{name}<span aria-hidden="true">{expanded ? '\u00a0−' : '\u00a0+'}</span></button>
+                      <button type="button" className="pp-name" aria-expanded={expanded} onClick={() => setOpen(expanded ? null : row.name)}>{name}<span>{expanded ? 'Hide details' : 'Details'}</span></button>
                     </td>
                     <td data-label="Fit">
                       {row.fit == null ? <small>Not estimated</small> : <div className="pp-fit"><span>{row.fit}</span><i style={{ '--v': `${Math.min(100, Math.max(0, row.fit))}%` }} /></div>}

@@ -9,7 +9,7 @@ export default function PaymentCard({ schools, mba, request, onRequest, onCompar
   return (
     <section className="pp-card" aria-label="AI plan">
       {schools.length > 0 && <p><b>Saved: </b>{schools.join(', ')}.</p>}
-      <p>{`Your next step is your ${mba ? 'MBA' : 'application'} story: why each school should believe your goal.`}</p>
+      <p>{`With the plan you start on your ${mba ? 'MBA' : 'application'} story: why each school should believe your goal.`}</p>
       <p><b>{`AI plan: ${plan.price} ${plan.priceSuffix}, ${plan.period}.`}</b></p>
       <ul>{plan.features.map(feature => <li key={feature}><span>{feature}</span></li>)}</ul>
       {request

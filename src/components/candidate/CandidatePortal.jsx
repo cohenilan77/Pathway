@@ -1389,7 +1389,7 @@ export default function CandidatePortal(props) {
       settings: <Settings {...read} />,
     })[key] || null;
     const step = nextStep({ ...read, plan });
-    const shellMove = step && { text: step.title, cta: step.actionLabel, run: () => runStep(step, read) };
+    const shellMove = step ? { text: step.title, cta: step.actionLabel, run: () => runStep(step, read) } : null;
     // No welcome window here: the advisor asks what they are applying for.
     return (
       <>
