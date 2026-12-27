@@ -75,9 +75,9 @@ const WELCOME_MESSAGE = {
   Portuguese: "Bem-vindo — fico feliz que esteja aqui. Vamos avançar com clareza, um passo de cada vez.",
 };
 
-function buildInitialChat(language, name) {
+function buildInitialChat(language, name, profile) {
   // The platform shell asks what they are applying for in the chat itself.
-  if (PLATFORM_SHELL) {
+  if (usesPlatformShell(getTrackConfig(profile || {}).key)) {
     const hello = language && language !== 'English' && WELCOME_MESSAGE[language] ? `${WELCOME_MESSAGE[language]}\n` : '';
     return [{ role: 'ai', channel: 'web', text: `${hello}${openingQuestion(name)}` }];
   }
@@ -630,7 +630,7 @@ export default function App() {
     setLanguageState(next);
     localStorage.setItem('pathway_language', next);
     // Only the untouched welcome message is swapped; a real conversation is kept.
-    setChat(prev => (prev.length <= 1 ? buildInitialChat(next, auth?.user?.name) : prev));
+    setChat(prev => (prev.length <= 1 ? buildInitialChat(next, auth?.user?.name, snapshotRef.current?.profile) : prev));
   }, []);
 
   // Pick up the session token (or error) handed back by /api/oauth-callback after
@@ -679,7 +679,7 @@ export default function App() {
           setSessionHydrated(true);
           return;
         }
-        const loadedChat = data?.chat?.length ? data.chat : buildInitialChat(loadLanguage(), user?.name);
+        const loadedChat = data?.chat?.length ? data.chat : buildInitialChat(loadLanguage(), user?.name, data?.profile);
         const rawLoadedProfile = data?.profile || null;
         const loadedProfile = rawLoadedProfile?.category === 'Undergraduate' ? normalizeUndergradProfile(rawLoadedProfile) : rawLoadedProfile;
         const loadedScores = data?.scores || null;

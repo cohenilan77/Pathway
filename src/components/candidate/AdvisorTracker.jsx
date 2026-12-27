@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { findReminder, formatReminderTime, reminderChoices } from '../../../lib/reminders.js';
 import Icon from './AdvisorIcon.jsx';
+import { monthSpan } from '../../../lib/insight-tracker.js';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan'];
 
@@ -97,7 +98,7 @@ export default function AdvisorTracker({ tracker, name, reminders, now, onAsk, o
               <div className="pa-g mo" aria-hidden="true"><span /><div>{MONTHS.map((month, index) => (index % 2 ? null : <span key={index} style={{ left: `${(index / 13) * 100}%` }}>{month}</span>))}</div></div>
               {timeline.rows.map(row => (
                 <div className="pa-g" key={row.label}>
-                  <span>{row.label}<span className="pa-vh">{`: ${MONTHS[row.start]}${row.length ? ` to ${MONTHS[Math.min(12, row.start + row.length - 1)]}` : ''}`}</span></span>
+                  <span>{row.label}<span className="pa-vh">{`: ${monthSpan(row, MONTHS)}`}</span></span>
                   <div>
                     {timeline.today != null && <u style={{ left: `${timeline.today * 100}%` }} />}
                     <i className={row.length ? 'may' : 'pt'} style={{ left: `${(row.start / 13) * 100}%`, ...(row.length ? { width: `${(row.length / 13) * 100}%` } : {}) }} />
