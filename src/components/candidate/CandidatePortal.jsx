@@ -1537,7 +1537,7 @@ export default function CandidatePortal(props) {
           </div>
         </header>
 
-        {candTab === 'dashboard' && <Dashboard {...props} />}
+        {candTab === 'dashboard' && <Dashboard {...props} onTalkToHuman={() => handleNavClick('chat')} />}
         {(candTab === 'advisor' || candTab === 'studentProfile') && <Advisor {...props} />}
         {candTab === 'analysis' && !isUndergrad && !useConsolidatedLayout && <Analysis {...props} />}
 

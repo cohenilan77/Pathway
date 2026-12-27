@@ -450,21 +450,6 @@ export default function AgentsTab({ showToast, adminHeaders = {} }) {
               ))}
             </div>
           </Section>
-
-          <Section id="test" label="Test Agent">
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <textarea
-                placeholder={`Send a test message to ${agent.name}…`}
-                style={{ width: '100%', minHeight: 80, border: '1px solid #f1eadd', borderRadius: 12, padding: '12px 14px', fontFamily: 'inherit', fontSize: 13, color: '#33405e', background: '#f6f1e8', resize: 'vertical', boxSizing: 'border-box' }}
-              />
-              <button
-                onClick={() => showToast?.(`Test message sent to ${agent.name}. Response will appear in logs.`)}
-                style={{ alignSelf: 'flex-start', background: 'linear-gradient(135deg,#94b3fb,#b899fb)', color: '#faf7f2', border: 'none', borderRadius: 10, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', padding: '9px 18px', fontSize: 13 }}
-              >
-                Send Test
-              </button>
-            </div>
-          </Section>
         </div>
       ) : (
         <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#9098b5', fontSize: 14 }}>

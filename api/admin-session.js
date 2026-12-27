@@ -1,5 +1,6 @@
 import { canAccessCandidate, getActor } from '../lib/admin.js';
 import { getUserById, getUserData, setUserData, publicUser } from '../lib/db.js';
+import { markStaffEdit } from '../lib/staff-edits.js';
 import { normalizeProgramList } from '../lib/program-normalizer.js';
 
 export default async function handler(req, res) {
@@ -42,7 +43,11 @@ export default async function handler(req, res) {
       return;
     }
     const existing = (await getUserData(userId)) || {};
-    const updated = { ...existing, ...patch };
+    // staffEdits is bookkeeping, and the overall score is applied to the latest
+    // scores so a stale staff screen cannot roll back newer ones.
+    const { staffEdits, ...edits } = patch;
+    if (edits.override !== undefined && existing.scores) edits.scores = { ...existing.scores, overall: edits.override };
+    const updated = markStaffEdit({ ...existing, ...edits }, Object.keys(edits));
     if (updated?.programs) updated.programs = normalizeProgramList(updated.programs);
     await setUserData(userId, updated);
     res.status(200).json({ ok: true, data: updated });

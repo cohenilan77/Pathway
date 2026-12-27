@@ -425,7 +425,6 @@ export default function App() {
   });
   const [role, setRole] = useState('candidate');
   const [showPw, setShowPw] = useState(false);
-  const [remember, setRemember] = useState(false);
   const [candTab, setCandTab] = useState('advisor');
   // True once the candidate session has finished hydrating from the server, so
   // the first-run onboarding modal only appears after we actually know whether
@@ -486,7 +485,21 @@ export default function App() {
   const [adminSecret, setAdminSecret] = useState(() => sessionStorage.getItem('pathway_admin_secret') || '');
   const toastTimerRef = useRef(null);
   const sessionSaverRef = useRef(null);
-  if (!sessionSaverRef.current) sessionSaverRef.current = createSessionSaver({ onStatus: setSaveStatus });
+  const snapshotRef = useRef(null);
+  const [staffEdits, setStaffEdits] = useState(null);
+  // A consultant changed something while this tab was open: show their version.
+  const applyStaffUpdatesRef = useRef(null);
+  applyStaffUpdatesRef.current = (body, token) => {
+    const updates = body?.staffUpdates;
+    if (!updates || token !== auth?.token) return;
+    const setters = { override: (v) => setOverride(v ?? 0), scores: setScores, narrativeText: setNarrativeText, narrativeTextUpdatedAt: setNarrativeTextUpdatedAt };
+    for (const [field, value] of Object.entries(updates)) {
+      if (field === 'consultantNotes') setProfile(prev => ({ ...(prev || {}), consultantNotes: value }));
+      else setters[field]?.(value);
+    }
+    setStaffEdits(body.staffEdits || null);
+  };
+  if (!sessionSaverRef.current) sessionSaverRef.current = createSessionSaver({ onStatus: setSaveStatus, onSaved: (body, token) => applyStaffUpdatesRef.current?.(body, token) });
   const sessionSaver = sessionSaverRef.current;
 
   const setAiConfig = useCallback((next) => {
@@ -604,6 +617,7 @@ export default function App() {
           ? runScheduledNagger(loadedUndergrad, { candidateId: user?.id, candidateName: user?.name, now: Date.now() }).state
           : loadedUndergrad);
         setOverride(data?.override ?? data?.scores?.overall ?? 0);
+        setStaffEdits(data?.staffEdits || null);
         setSessionHydrated(true);
         setHydratedToken(auth.token);
         setSaveStatus('saved');
@@ -650,9 +664,10 @@ export default function App() {
 
   // Persist the candidate's session to their account, debounced
   useEffect(() => {
-    if (!auth?.token || hydratedToken !== auth.token || chat.length <= 1) return;
-    sessionSaver.schedule(auth.token, { sessionId, chat, stepIdx, profile, scores, strengths, weaknesses, tasks, completedTasks, programs: normalizeProgramList(programs, { scores, scoreDetails: insights?.scoreDetails }) || programs, chosenSchools, cvText, cvFile, essayText, essaySchool, essayQuestion, essays, documents, scholarships, interviews, insights, narrative, narrativeText, narrativeTextUpdatedAt, narrativeCoaching, strategy, undergrad, override });
-  }, [auth?.token, sessionId, chat, stepIdx, profile, scores, strengths, weaknesses, tasks, completedTasks, programs, chosenSchools, cvText, cvFile, essayText, essaySchool, essayQuestion, essays, documents, scholarships, interviews, insights, narrative, narrativeText, narrativeTextUpdatedAt, narrativeCoaching, strategy, undergrad, override, hydratedToken, sessionSaver]);
+    if (!auth?.token || hydratedToken !== auth.token) return;
+    snapshotRef.current = { sessionId, chat, stepIdx, profile, scores, strengths, weaknesses, tasks, completedTasks, programs: normalizeProgramList(programs, { scores, scoreDetails: insights?.scoreDetails }) || programs, chosenSchools, cvText, cvFile, essayText, essaySchool, essayQuestion, essays, documents, scholarships, interviews, insights, narrative, narrativeText, narrativeTextUpdatedAt, narrativeCoaching, strategy, undergrad, override, staffEdits };
+    if (chat.length > 1 || profile) sessionSaver.schedule(auth.token, snapshotRef.current);
+  }, [auth?.token, sessionId, chat, stepIdx, profile, scores, strengths, weaknesses, tasks, completedTasks, programs, chosenSchools, cvText, cvFile, essayText, essaySchool, essayQuestion, essays, documents, scholarships, interviews, insights, narrative, narrativeText, narrativeTextUpdatedAt, narrativeCoaching, strategy, undergrad, override, staffEdits, hydratedToken, sessionSaver]);
 
   const showToast = useCallback((msg) => {
     setToast(msg);
@@ -777,7 +792,8 @@ export default function App() {
   }, [auth?.token, auth?.user?.id, setAuth, sessionSaver]);
 
   const resetSession = useCallback(() => {
-    const confirmed = window.confirm('Start a new session? This will clear your chat, profile, scores, school matches, documents, tasks, essays, and saved analysis.');
+    const trialNote = plan === 'free' && scores ? ' Your free analysis has been used, so a new one needs a paid plan.' : '';
+    const confirmed = window.confirm(`Start a new session? This will clear your chat, profile, scores, school matches, documents, tasks, essays, and saved analysis.${trialNote}`);
     if (!confirmed) return;
     const nextSessionId = createSessionId();
     setSessionId(nextSessionId);
@@ -790,11 +806,20 @@ export default function App() {
     setInsights(null); setNarrative(null); setNarrativeText(null); setNarrativeTextUpdatedAt(null); setNarrativeCoaching(null); setStrategy(null); setUndergrad(null); setOverride(0);
     if (auth?.token) {
       sessionSaver.cancel();
-      sessionSaver.schedule(auth.token, { sessionId: nextSessionId });
+      sessionSaver.schedule(auth.token, { sessionId: nextSessionId, staffEdits });
       sessionSaver.flush();
     }
     showToast('Session cleared — starting fresh.');
-  }, [auth?.token, showToast, language, sessionSaver]);
+  }, [auth?.token, showToast, language, sessionSaver, plan, scores, staffEdits]);
+
+  // Used by Settings: resolves only once the server has the new values.
+  const saveProfileFields = useCallback(async (fields) => {
+    if (!auth?.token || hydratedToken !== auth.token) throw new Error('Your account is still loading. Please try again.');
+    const nextProfile = { ...(snapshotRef.current?.profile || {}), ...fields };
+    setProfile(nextProfile);
+    sessionSaver.schedule(auth.token, { ...(snapshotRef.current || { sessionId }), profile: nextProfile });
+    if (await sessionSaver.flush() !== 'saved') throw new Error('Your changes could not be saved. Please try again.');
+  }, [auth?.token, hydratedToken, sessionId, sessionSaver]);
 
   const saveUserDetails = useCallback(async (details) => {
     if (!auth?.token) throw new Error('You must be signed in to save details.');
@@ -1087,7 +1112,12 @@ export default function App() {
       const data = await res.json().catch(() => {
         throw new Error('Advisor returned malformed JSON.');
       });
-      if (!res.ok) throw new Error(data.error || 'Advisor request failed.');
+      if (!res.ok) {
+        const failure = new Error(data.error || 'Advisor request failed.');
+        // These answers are written for the candidate; other errors are technical.
+        if ([401, 403, 429, 503].includes(res.status)) failure.userMessage = data.error;
+        throw failure;
+      }
       // /api/agents/orchestrate returns { text }, not { raw }/{ reply } — adapt
       // it into the same shape the rest of this pipeline (parseBlocks etc.) expects.
       if (usedOrchestrate) data.raw = data.text || '';
@@ -1339,6 +1369,7 @@ export default function App() {
     } catch (error) {
       const message = buildAdvisorFallbackMessage({
         errorName: error?.name,
+        userMessage: error?.userMessage,
         isSchoolListPhase: isSchoolListTimeoutPhase,
         isCvSubmission,
         requestedProgramList: requestsFirstProgramList || explicitRegenerateProgramList,
@@ -1450,7 +1481,7 @@ export default function App() {
             setCvFileDraft(data.file || { name: file.name, size: file.size, type: mediaType });
             showToast(ext === 'pdf' ? 'PDF loaded — review the text below.' : 'Word document loaded — review the text below.');
           }
-          else showToast('Could not extract text — please paste it manually.');
+          else showToast(res.status < 500 && data.error ? data.error : 'Could not extract text — please paste it manually.');
         } catch { showToast('Extraction failed — please paste the text manually.'); }
       };
       reader.readAsDataURL(file);
@@ -1490,7 +1521,7 @@ export default function App() {
         });
         showToast('Essay rewritten by AI.');
       }
-      else showToast('Rewrite failed. Check your API key.');
+      else showToast(res.status < 500 && data.error ? data.error : 'Rewrite failed. Please try again.');
     } catch { showToast('Rewrite failed. Please try again.'); }
     finally { setBusy(false); }
   }, [essayText, essaySchool, essayQuestion, narrative, narrativeText, showToast, saveDocument]);
@@ -1621,7 +1652,6 @@ export default function App() {
   const sharedProps = {
     screen, role, setRole, showOnboarding,
     showPw, setShowPw,
-    remember, setRemember,
     candTab, setCandTab,
     docTab, setDocTab,
     adminTab, setAdminTab,
@@ -1647,7 +1677,7 @@ export default function App() {
     plan,
     language, setLanguage,
     authUser: auth?.user || null, authToken: auth?.token || null, authError, authBusy, adminSecret,
-    requiresOAuthDetails, saveUserDetails, updateAuthUser, setProfile,
+    requiresOAuthDetails, saveUserDetails, saveProfileFields, updateAuthUser, setProfile,
     login, register, adminAuth,
     go, signOut, send, sendIdleCheckin, submitCv, handleFileUpload, rewriteEssay, analyzeEssay, selectEssaySchool, resetSession, showToast,
     noop: () => showToast('This section is coming soon.'),

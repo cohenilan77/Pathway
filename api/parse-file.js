@@ -1,22 +1,12 @@
 import mammoth from 'mammoth';
 import { put } from '@vercel/blob';
-import { getUserIdByToken } from '../lib/db.js';
+import { requireAiAccess } from '../lib/ai-access.js';
 import { recordUsage } from '../lib/usage.js';
 import { isHeadroomEnabled, compressText, estimateCompressionPercent, HeadroomFlags } from '../lib/headroom.js';
 import { createAnthropicClient } from '../lib/anthropic-client.js';
 
 const client = createAnthropicClient();
 const MODEL = 'claude-haiku-4-5-20251001';
-
-async function resolveUserId(req) {
-  try {
-    const match = (req.headers.authorization || '').match(/^Bearer (.+)$/i);
-    if (!match) return 'anonymous';
-    return (await getUserIdByToken(match[1])) || 'anonymous';
-  } catch {
-    return 'anonymous';
-  }
-}
 
 const DOCX_MEDIA_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const MAX_FILE_BYTES = 3 * 1024 * 1024;
@@ -64,6 +54,9 @@ export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+
+  const aiUser = await requireAiAccess(req, res, { name: 'parse-file', limit: 15 });
+  if (!aiUser) return;
 
   const { base64, mediaType, fileName, conversationId } = req.body;
   if (!base64 || (mediaType !== 'application/pdf' && mediaType !== DOCX_MEDIA_TYPE)) {
@@ -118,7 +111,7 @@ export default async function handler(req, res) {
         ],
       }],
     });
-    const userId = await resolveUserId(req);
+    const userId = aiUser.id;
     const extractedText = response.content[0]?.text || '';
     const { text, stats: headroomStats } = await maybeCompressExtractedText(extractedText);
     recordUsage({

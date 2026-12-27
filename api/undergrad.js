@@ -6,6 +6,7 @@
 // The internal idle-sweep cron authenticates with CRON_SECRET and may pass an
 // explicit userId to close a specific abandoned session.
 import { getChatActor } from '../lib/chat-auth.js';
+import { requireAiAccess } from '../lib/ai-access.js';
 import { openSession, turnSession, endSession, reviewPS } from '../lib/undergrad/rail.js';
 
 function bearer(req) {
@@ -34,6 +35,10 @@ export default async function handler(req, res) {
   // Candidate path: identity comes from the session token, never the body.
   const actor = await getChatActor(req);
   if (!actor) return res.status(401).json({ error: 'Not authenticated.' });
+  if (action !== 'end') {
+    const allowed = await requireAiAccess(req, res, { name: 'chat', chat: String(body.userMessage || '') });
+    if (!allowed) return;
+  }
   const userId = actor.id;
   const name = actor.name || 'there';
 

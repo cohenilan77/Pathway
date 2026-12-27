@@ -259,32 +259,7 @@
   padding: 0;
 }
 
-/* remember-this-station checkbox */
-.auth__remember {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  background: none;
-  border: none;
-  cursor: pointer;
-  margin-bottom: 26px;
-  padding: 0;
-}
-.auth__remember-box {
-  width: 18px;
-  height: 18px;
-  border-radius: 5px;
-  border: 1.5px solid var(--border-3);
-  background: #fff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-.auth__remember-box--checked {
-  background: var(--forest);
-  border-color: var(--forest);
-}
+/* how long a sign-in lasts */
 .auth__remember-label {
   font-size: 14px;
   color: var(--text);

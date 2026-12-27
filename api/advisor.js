@@ -1,6 +1,7 @@
+import { requireAiAccess } from '../lib/ai-access.js';
 import chatHandler from './chat.js';
 import { getAgentArchitecture } from '../lib/agent-architecture.js';
-import { getUserIdByToken, getUserData, setUserData } from '../lib/db.js';
+import { getUserData, setUserData } from '../lib/db.js';
 import { invokeHandler } from '../lib/handler-invoker.js';
 import { makeAdvisorResponse } from '../lib/advisor-contract.js';
 import { HybridCoordinator } from '../lib/hybrid-coordinator.js';
@@ -15,10 +16,6 @@ import { normalizeProfileFacts } from '../lib/profile-facts.js';
 import { scoreCandidateKPIs } from '../lib/kpi-engine.js';
 import { isUndergradProfile, recomputeUndergradScores } from '../lib/undergrad/recompute-scores.js';
 import { PROGRAM_GENERATION_FAILURE_REPLY, validateProgramList } from '../lib/program-validation.js';
-
-function token(req) {
-  return String(req.headers.authorization || '').replace(/^Bearer\s+/i, '') || null;
-}
 
 // The specialist (e.g. MatchingAgent) computes the authoritative fresh
 // programs/chosenSchools; the AdvisorAgent continuation call that follows is
@@ -474,8 +471,14 @@ function enforceSchoolListResponseContract(response, effectiveState = {}, messag
 export default async function handler(req, res) {
   const startedAt = Date.now();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
-  const candidateId = await getUserIdByToken(token(req));
   const latestMessage = req.body?.message || [...(req.body?.messages || [])].reverse().find(message => message.role === 'user')?.text || '';
+  const aiUser = await requireAiAccess(req, res, {
+    name: 'chat',
+    chat: String(latestMessage),
+    reply: (raw) => makeAdvisorResponse({ architecture: 'gate', agent: 'AccessGate', raw }),
+  });
+  if (!aiUser) return;
+  const candidateId = aiUser.id;
   await recordCandidateActivity(candidateId, {
     type: 'request',
     label: 'Advisor request received',

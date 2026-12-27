@@ -1,6 +1,8 @@
 import { createHash } from 'crypto';
 import { getUserIdByToken, getUserData, setUserData, getUserById, publicUser, touchActivity } from '../lib/db.js';
 import { toEnglish } from '../lib/translate.js';
+import { keepStaffEdits } from '../lib/staff-edits.js';
+import { rememberFreeTrial } from '../lib/plans.js';
 import { normalizeProgramList } from '../lib/program-normalizer.js';
 import { getCandidateClock } from '../lib/candidate-clock.js';
 import { getUserAssignments } from '../lib/assignments.js';
@@ -154,12 +156,13 @@ export default async function handler(req, res) {
     const remoteOnly = (Array.isArray(current.chat) ? current.chat : [])
       .filter((message) => ['whatsapp', 'system'].includes(message?.channel))
       .filter((message) => !incomingSignatures.has(signature(message)));
-    await setUserData(userId, {
-      ...translated,
-      chat: [...incomingChat, ...remoteOnly],
-    });
+    // Changes a consultant made after this tab loaded win over its older copy,
+    // and are sent back so the tab can show them.
+    const { data: merged, staffUpdates } = keepStaffEdits({ ...translated, chat: [...incomingChat, ...remoteOnly] }, current);
+    await rememberFreeTrial(user, current, merged);
+    await setUserData(userId, merged);
     await touchActivity(userId);
-    res.status(200).json({ ok: true });
+    res.status(200).json({ ok: true, ...(staffUpdates ? { staffUpdates, staffEdits: merged.staffEdits } : {}) });
     return;
   }
 
