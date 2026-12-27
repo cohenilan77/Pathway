@@ -500,7 +500,7 @@ export default function App() {
   const [essayQuestion, setEssayQuestion] = useState('');
   const [essays, setEssays] = useState({});
   essayStateRef.current = { essays, essayText, essaySchool };
-  schoolsRef.current = { programs, chosen: chosenSchools, planner };
+  schoolsRef.current = { programs, chosen: chosenSchools };
   const [documents, setDocuments] = useState([]);
   const [scholarships, setScholarships] = useState([]);
   const [interviews, setInterviews] = useState({});
@@ -514,6 +514,7 @@ export default function App() {
   const [reviewError, setReviewError] = useState(null);
   // Deadlines and plan changes typed in the platform shell.
   const [planner, setPlanner] = useState({});
+  schoolsRef.current.planner = planner;
   // Undergrad Candidate-Building Engine state (roadmap/tasks/calendar/reminders/
   // alerts/progress/notes/log). Undergraduate candidates only.
   const [undergrad, setUndergrad] = useState(null);
