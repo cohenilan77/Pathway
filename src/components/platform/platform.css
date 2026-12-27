@@ -320,3 +320,13 @@
   .pp.pp-alone .pp-aside { max-width:none; }
   .pp-main .pp-card { margin-left:16px; margin-right:16px; }
 }
+@media (max-width:820px) {
+  /* The bell is not the last control, so its list takes the width of the screen. */
+  .pp .pa-bellbox > .pa-menu { position:fixed; top:56px; left:8px; right:8px; width:auto; max-width:none; }
+}
+/* A short phone screen, as when the keyboard is open: room for the thread. */
+@media (max-width:820px) and (max-height:520px) {
+  .pp { grid-template-rows:52px minmax(0,1fr) 44px; }
+  .pp.pp-alone { grid-template-rows:52px minmax(0,1fr) 0; }
+  .pp .pp-saved { display:none; }
+}
