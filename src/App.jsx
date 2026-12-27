@@ -1167,6 +1167,7 @@ export default function App() {
       setWork(null);
       return;
     }
+    if (/^search again[.!]?$/i.test(raw_t) && !hasValidProgramList(programs)) raw_t = 'Recommend my portfolio';
     // "Yes" to the list, or "try again" after it failed, means: build it.
     if (/recommend a school portfolio|Build my school list now|Recommend my portfolio/i.test(lastAdvisorText) && LIST_YES.test(raw_t) && !hasValidProgramList(programs)) {
       raw_t = 'Recommend my portfolio';

@@ -1,4 +1,4 @@
-import { allowedPrograms, excludedFrom, honourExclusions } from '../lib/exclusions.js';
+import { allowedPrograms, emptySearches, excludedFrom, honourExclusions } from '../lib/exclusions.js';
 import { asksForPlaces, placesKey } from '../lib/school-places.js';
 import { rememberSearch, searchedBefore, searchedMessage } from '../lib/places-search.js';
 import { statedPlaces } from '../lib/exclusions.js';
@@ -482,7 +482,7 @@ function settleSchoolList(response, state, message) {
   const settled = enforceSchoolListResponseContract(response, { ...state, programs }, message);
   // A list already saved is checked too when the exclusion is new.
   const added = excluded?.some(place => !excludedFrom(state.profile)?.includes(place));
-  const kept = honourExclusions(settled, { excluded, message, saved: added ? state.programs : programs });
+  const kept = honourExclusions(settled, { excluded, message, saved: added ? state.programs : programs, history: state.messages || [] });
   const honoured = isCvText(message) ? keptSchoolsReply(kept, state) : kept;
   // A list built from nothing is made to the countries as they are now.
   const profile = honoured?.statePatch?.profile;
@@ -773,6 +773,9 @@ async function handler(req, res) {
     }
     const computed = await computedReply(state, latestMessage, candidateId, req.body, { score: turnLimits(latestMessage).kind !== 'cv' });
     return res.status(200).json(computed);
+  }
+  if (latestMessage === 'Recommend my portfolio' && emptySearches(req.body?.messages, current.profile) > 1) {
+    return res.status(200).json(makeAdvisorResponse({ architecture: 'gate', agent: 'AccessGate', raw: 'I have searched twice and found no school outside the countries you ruled out. Tell me a country you want, or name schools of your own. → I have schools in mind' }));
   }
   if (await searchedBefore(candidateId, latestMessage, current.programs, current.profile)) {
     return res.status(200).json(makeAdvisorResponse({ architecture: 'gate', agent: 'AccessGate', raw: searchedMessage(current.profile) }));
