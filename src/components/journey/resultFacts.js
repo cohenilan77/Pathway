@@ -1,6 +1,6 @@
 // What the result card may say: every strength shows the person's own words or
 // is left out, and the main insight is about them or it is computed from them.
-const bare = detail => String(detail || '').replace(/^From your (?:CV|answers): "/, '').replace(/"$/, '');
+const bare = detail => String(detail || '').replace(/^From your (?:CV|answers): "/, '').replace(/"$/, '').replace(/^[\s\-•*]+/, '');
 const promotionLine = cv => (String(cv || '').split('\n').find(line => /\bpromot/i.test(line)) || '').replace(/^[\s\-•*]+/, '').trim().slice(0, 110);
 
 export function ownStrengths(summary, cvText) {

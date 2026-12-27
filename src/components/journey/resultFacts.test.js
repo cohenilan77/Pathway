@@ -19,3 +19,8 @@ test('the main insight is the personal note, or a line computed from them', () =
   assert.equal(computed.headline, 'Strongest so far: work experience. First gap: test score.');
   assert.match(computed.detail, /Senior Product Manager/);
 });
+
+test('a quoted line loses the bullet it had in the CV', () => {
+  const [item] = ownStrengths({ strong: [{ key: 'professional', label: 'Work experience', detail: 'From your CV: "- Grew revenue by 30%"' }] }, '');
+  assert.equal(item.quote, 'Grew revenue by 30%');
+});
