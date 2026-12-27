@@ -304,6 +304,8 @@
 .pj .pj-a-banner, .pj .pj-a-score .pj-orb { display:none !important; }
 .pj .pj-a-score { background:#fff !important; border:1px solid var(--line); box-shadow:none !important; }
 .pj .pj-a-score * { color:var(--ink, #111a33) !important; }
+.pj .pj-bar { background:var(--accent, #2F55E6) !important; box-shadow:none !important; }
+.pj .pj-bar > div { display:none; }
 .pj .pj-screen .pj-second { background:#fff !important; color:#111a33 !important; border:1px solid var(--line) !important; box-shadow:none !important; }
 
 /* A draft with no notes yet sits in the middle. */

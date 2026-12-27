@@ -33,7 +33,7 @@ function ScoreBar({ score, title, last, color, incomplete = false, reason, missi
         overflow: 'hidden',
         position: 'relative',
       }}>
-        <div style={{
+        <div className="pj-bar" style={{
           height: '100%',
           width: `${pct}%`,
           borderRadius: 10,
@@ -881,7 +881,7 @@ export default function Analysis({ setCandTab, scores, strengths, weaknesses, pr
                               )}
                               {school.avgGPA != null && (
                                 <div style={{ textAlign: 'center' }}>
-                                  <div style={{ fontSize: 13, fontWeight: 700, color: '#38456b' }}>{school.avgGPA}</div>
+                                  <div style={{ fontSize: 13, fontWeight: 700, color: '#38456b' }}>{Number.isFinite(Number(school.avgGPA)) ? Math.round(Number(school.avgGPA) * 100) / 100 : school.avgGPA}</div>
                                   <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '.5px', color: '#8b97b8', marginTop: 1 }}>AVG GPA</div>
                                 </div>
                               )}
