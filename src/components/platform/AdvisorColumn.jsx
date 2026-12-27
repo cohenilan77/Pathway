@@ -7,14 +7,24 @@ import { renderFormattedText } from '../../lib/formatText.jsx';
 import { numberQuestion, parseOptions, splitQuestion } from '../../../lib/advisor-turn.js';
 import { findReminder, formatReminderTime, addReminder, reminderChoices } from '../../../lib/reminders.js';
 import { SendIcon, ClipIcon, OkIcon } from './icons.jsx';
+import ScreenHint from './ScreenHint.jsx';
 
 export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
   const { NumberAnswer, ToolStatusLine, openingLine, isAction, isUnsure } = parts;
   const { visibleChat, lastIndex, busy, activeReminder, now, reminders } = view;
 
-  const question = (message, parsed) => {
-    const text = parsed ? parsed.mainText : message.text;
-    const { lead, question: asked, after } = splitQuestion(text);
+  const last = visibleChat[lastIndex];
+  const settled = last?.role === 'ai' && view.savedAnswers?.(last.text);
+  // An intake question still waiting for its answer comes before anything else.
+  const waiting = !settled && view.waiting;
+  const hint = !busy && !activeReminder && !waiting && !view.failedTurn ? view.hint : null;
+
+  const question = (message, parsedMessage) => {
+    const done = view.savedAnswers?.(message.text);
+    const parsed = done ? null : parsedMessage;
+    const split = splitQuestion(parsedMessage ? parsedMessage.mainText : message.text);
+    const { lead, after } = split;
+    const asked = done ? '' : split.question;
     const failed = view.failedTurn && view.failedTurn.message === message.text;
     const number = parsed ? null : numberQuestion(asked);
     const aboutThem = !!asked && !!view.category && !failed && !parsed?.options.some(isAction);
@@ -89,21 +99,22 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
             </div>
           </div>
         )}
-        {!activeReminder && view.showNarrativeCTA && (
+        {!activeReminder && !hint && view.showNarrativeCTA && (
           <div className="pp-acts"><button type="button" onClick={on.narrative}>Next: build your narrative strategy</button></div>
         )}
         {!activeReminder && view.showProgramRecovery && (
           <div className="pp-acts"><button type="button" disabled={busy} onClick={() => on.send('Generate my complete school list now. I cannot see any schools in Chat or Analysis.')}>Generate my school list</button></div>
         )}
-        {!activeReminder && view.hasPrograms && !view.isConfirmed && !busy && (
+        {!activeReminder && !hint && view.hasPrograms && !view.isConfirmed && !busy && (
           <div className="pp-acts"><button type="button" onClick={on.schools}>{`Choose from your school list (${view.programCount})`}</button></div>
         )}
         <ToolStatusLine busy={busy} message={visibleChat.filter(m => m.role === 'user').slice(-1)[0]?.text} />
-        {!activeReminder && view.showChips && (
+        {!activeReminder && !hint && view.showChips && (
           <div className="pp-acts">
             {view.chips.map(chip => <button type="button" key={chip.label} onClick={() => (chip.upload ? on.cv() : on.send(chip.msg))}>{chip.label}</button>)}
           </div>
         )}
+        {hint && <ScreenHint hint={hint} onAction={on.hint} />}
       </div>
       <form className="pp-compose" onSubmit={event => { event.preventDefault(); if (view.input.trim() && !busy) on.reply(view.input); }}>
         {view.cvText

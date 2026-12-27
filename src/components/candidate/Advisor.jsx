@@ -38,7 +38,7 @@ const AiAvatar = () => (
   </div>
 );
 
-export default function Advisor({ STEPS, stepIdx, chat, input, setInput, send, sendIdleCheckin, busy, scores, profile, setProfile, programs, setShowCvModal, setCandTab, narrative, setNarrative, tasks, completedTasks, setCompletedTasks, authUser, chosenSchools, setChosenSchools, reopenProgramSelection, confirmTargetSchools, cvText, essays, plan, undergrad, setUndergradTaskStatus, reminders, setReminders, openReminderId, setOpenReminderId, failedTurn, retryLastTurn, resumedQuestion, signOut, column }) {
+export default function Advisor({ STEPS, stepIdx, chat, input, setInput, send, sendIdleCheckin, busy, scores, profile, setProfile, programs, setShowCvModal, setCandTab, narrative, setNarrative, tasks, completedTasks, setCompletedTasks, authUser, chosenSchools, setChosenSchools, reopenProgramSelection, confirmTargetSchools, cvText, essays, plan, undergrad, setUndergradTaskStatus, reminders, setReminders, openReminderId, setOpenReminderId, failedTurn, retryLastTurn, resumedQuestion, signOut, column, hint, onHint, savedAnswers }) {
   const messagesEndRef = useRef(null);
   const chatScrollRef = useRef(null);
   const inputRef = useRef(null);
@@ -134,7 +134,7 @@ export default function Advisor({ STEPS, stepIdx, chat, input, setInput, send, s
         reminders={reminders} setReminders={setReminders}
         openReminderId={openReminderId} setOpenReminderId={setOpenReminderId}
         failedTurn={failedTurn} retryLastTurn={retryLastTurn} resumedQuestion={resumedQuestion}
-        column={column}
+        column={column} hint={hint} onHint={onHint} savedAnswers={savedAnswers}
       />
     );
   }

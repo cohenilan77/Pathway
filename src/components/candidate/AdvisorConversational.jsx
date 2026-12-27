@@ -10,6 +10,7 @@ import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { renderFormattedText } from '../../lib/formatText.jsx';
 import { visibleCandidateChat } from '../../lib/candidateChat.js';
 import { useNow } from '../../lib/useNow.js';
+import { isIntakeQuestion } from '../../../lib/candidate-facts.js';
 import { focusStart, isOpenQuestion, numberQuestion, parseOptions, splitQuestion } from '../../../lib/advisor-turn.js';
 import { buildTracker } from '../../../lib/insight-tracker.js';
 import { addReminder, completeReminder, findReminder, formatReminderTime, moveReminder, reminderChoices, splitReminders, tomorrowMorning } from '../../../lib/reminders.js';
@@ -301,7 +302,7 @@ export default function AdvisorConversational({
   setShowCvModal, cvText, narrative, setNarrative, chosenSchools, setChosenSchools, confirmTargetSchools, setCandTab, authUser, signOut,
   essays, tasks, completedTasks, setCompletedTasks, undergrad, setUndergradTaskStatus, plan,
   reminders, setReminders, openReminderId, setOpenReminderId, failedTurn, retryLastTurn, resumedQuestion,
-  column = false,
+  column = false, hint = null, onHint, savedAnswers,
 }) {
   const bodyRef = useRef(null);
   const focusRef = useRef(null);
@@ -362,6 +363,11 @@ export default function AdvisorConversational({
     // The button just pressed is gone. Keep keyboard users at the new question.
     if (!busy && document.activeElement === document.body && visibleChat.length > 1) focusRef.current?.focus({ preventScroll: true });
   }, [visibleChat.length, busy, showHistory]);
+  // The column's line about the screen beside it sits under the last message.
+  useEffect(() => {
+    const body = bodyRef.current;
+    if (body && column && hint) body.scrollTop = body.scrollHeight;
+  }, [hint?.text]);
 
   // Pre-confirmation: local numbered pick order, batch-confirmed via the
   // existing confirmTargetSchools flow. Post-confirmation: choosing directly
@@ -535,7 +541,7 @@ export default function AdvisorConversational({
   const finishReminder = (item) => {
     setReminders(list => completeReminder(list, item.id));
     setOpenReminderId?.(null);
-    if (item.kind !== 'task' || !item.ref) return;
+    if (item.kind !== 'task' || !item.ref || item.ref.startsWith('date:')) return;
     const fromEngine = (undergrad?.tasks || []).some(task => task.id === item.ref);
     setTaskDone(fromEngine ? 'engine' : 'list', item.ref, true);
   };
@@ -648,8 +654,8 @@ export default function AdvisorConversational({
     return (
       <>
         <AdvisorColumn
-          view={{ visibleChat, lastIndex, milestones, markNotes, activeReminder, showNarrativeCTA, showProgramRecovery, showChips, chips, busy, input, cvText, failedTurn, reminderStep, showEndForNow, isUndergrad, category: profile?.category, firstName, resumedQuestion, reminders, now, hasPrograms, isConfirmed, programCount: normalizedPrograms.length, latestAiText }}
-          on={{ option: handleInlineOption, reply, send, retry: retryLastTurn, setInput, setReminderStep, setReminders, endChat: handleEndChat, cv: () => setShowCvModal(true), narrative: () => setShowNarrativeModal(true), schools: () => setCandTab('schools'), finishReminder, answerReminder, closeReminder, moveReminder: id => { setReminders(list => moveReminder(list, id, tomorrowMorning())); setOpenReminderId?.(null); } }}
+          view={{ visibleChat, lastIndex, milestones, markNotes, activeReminder, showNarrativeCTA, showProgramRecovery, showChips, chips, busy, input, cvText, failedTurn, reminderStep, showEndForNow, isUndergrad, category: profile?.category, firstName, resumedQuestion, reminders, now, hasPrograms, isConfirmed, programCount: normalizedPrograms.length, latestAiText, hint, savedAnswers, waiting: isOpenQuestion(lastMessage) && (!scores || isIntakeQuestion(lastMessage.text)) }}
+          on={{ hint: onHint, option: handleInlineOption, reply, send, retry: retryLastTurn, setInput, setReminderStep, setReminders, endChat: handleEndChat, cv: () => setShowCvModal(true), narrative: () => setShowNarrativeModal(true), schools: () => setCandTab('schools'), finishReminder, answerReminder, closeReminder, moveReminder: id => { setReminders(list => moveReminder(list, id, tomorrowMorning())); setOpenReminderId?.(null); } }}
           parts={{ NumberAnswer, ToolStatusLine, openingLine, isAction: option => ACTION_OPTION.test(option), isUnsure: option => UNSURE_OPTION.test(option) }}
           bodyRef={bodyRef}
           inputRef={inputRef}

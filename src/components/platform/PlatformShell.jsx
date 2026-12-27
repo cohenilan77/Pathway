@@ -13,6 +13,9 @@ import PlanScreen from './PlanScreen.jsx';
 import SchoolsScreen from './SchoolsScreen.jsx';
 import ProfileScreen from './ProfileScreen.jsx';
 import { LockIcon } from './icons.jsx';
+import ScreenHint from './ScreenHint.jsx';
+import { answeredBySaved, profileHint, schoolsHint } from '../../../lib/platform-hints.js';
+import { visibleSchools } from '../../../lib/platform-view.js';
 import { LANGUAGES } from '../../constants.js';
 import { planName, planRequiredMessage } from '../../../lib/plan-catalog.js';
 import './platform.css';
@@ -32,7 +35,9 @@ function useFonts() {
 // A short cross-fade between screens, where the browser can and motion is wanted.
 function transition(update) {
   if (!document.startViewTransition || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return update();
-  document.startViewTransition(() => flushSync(update));
+  const change = document.startViewTransition(() => flushSync(update));
+  // A skipped animation (a hidden tab) is not an error; the screen still changes.
+  change.ready.catch(() => {});
   return undefined;
 }
 
@@ -78,6 +83,7 @@ export default function PlatformShell(props) {
     isPlanLocked, currentPlan, requiresOAuthDetails, showToast, name, initials, language, setLanguage,
     candidateAlerts, coachReminders, unreadReplies, openReminderId, setOpenReminderId, now, bellKey,
     onHelp, onSignOut, resetSession, sendIdleCheckin,
+    send, programs, essays, profile, scores, cvText, planner, setChosenSchools, confirmTargetSchools, busy, sessionLoading,
   } = props;
   useFonts();
   const [who, setWho] = useState('advisor');
@@ -129,10 +135,30 @@ export default function PlatformShell(props) {
     go('documents', 'editor');
   };
 
+  const rebuild = () => {
+    setWho('advisor');
+    setCandTab('advisor');
+    send('Build me a new school list');
+  };
+
+  // One observation about the screen beside the advisor, from saved data.
+  let hint = null;
+  if (!sessionLoading && work === 'schools') hint = schoolsHint({ programs, chosenSchools, essays, profile, planner });
+  else if (!sessionLoading && work === 'profile') hint = profileHint({ profile, scores, cvText, programs });
+  if (hint) hint = { label: { schools: 'Schools', profile: 'Profile' }[work], ...hint };
+  const runHint = (action) => {
+    if (action.type === 'add-school') setChosenSchools([...(chosenSchools || []), action.name]);
+    else if (action.type === 'confirm' && !busy) confirmTargetSchools([action.name]);
+    else if (action.type === 'essay') openEssay(action.name);
+    else if (action.type === 'gap') ask(`About my ${action.row.label.toLowerCase()}: `);
+    else if (action.type === 'cv') setShowCvModal(true);
+  };
+  const savedAnswers = text => answeredBySaved(text, { profile, programs, chosenSchools });
+
   const essaysTab = work === 'documents' && ESSAY_DOCS.has(docTab);
   const tabs = [
     { key: 'plan', label: 'Plan', current: work === 'plan', run: () => go('plan') },
-    { key: 'schools', label: 'Schools', current: work === 'schools', count: chosenSchools?.length || 0, run: () => go('schools') },
+    { key: 'schools', label: 'Schools', current: work === 'schools', count: visibleSchools({ programs, chosen: chosenSchools, profile }).chosen.length, run: () => go('schools') },
     { key: 'essays', label: 'Essays', current: essaysTab, run: () => go('documents', 'editor') },
     { key: 'profile', label: 'Profile', current: work === 'profile', run: () => go('profile') },
   ];
@@ -167,7 +193,7 @@ export default function PlatformShell(props) {
   const essaysLocked = work === 'documents' && isPlanLocked('documents');
   let screen;
   if (work === 'plan') screen = <PlanScreen {...props} onAsk={ask} />;
-  else if (work === 'schools') screen = <SchoolsScreen {...props} onAskAdvisor={() => ask('')} onOpenEssay={openEssay} />;
+  else if (work === 'schools') screen = <SchoolsScreen {...props} onAskAdvisor={() => ask('')} onOpenEssay={openEssay} onRebuild={rebuild} />;
   else if (work === 'profile') {
     screen = <ProfileScreen {...props} onAdd={row => ask(`About my ${row.label.toLowerCase()}: `)} onAddCv={() => setShowCvModal(true)} onSettings={() => go('settings')} />;
   } else if (essaysLocked) {
@@ -223,13 +249,15 @@ export default function PlatformShell(props) {
         <ErrorBoundary resetKey={who}>
           {/* Stays mounted so the thread, choices and drafts survive the switch. */}
           <div className="pp-pane" hidden={who !== 'advisor'}>
-            <Advisor {...props} column sendIdleCheckin={work === 'plan' && who === 'advisor' ? sendIdleCheckin : undefined} openReminderId={openReminderId} setOpenReminderId={setOpenReminderId} />
+            <Advisor {...props} column hint={hint} onHint={runHint} savedAnswers={savedAnswers} sendIdleCheckin={work === 'plan' && who === 'advisor' ? sendIdleCheckin : undefined} openReminderId={openReminderId} setOpenReminderId={setOpenReminderId} />
           </div>
           {who === 'strategist' && chatAllowed && <Chat {...props} column />}
         </ErrorBoundary>
       </aside>
 
       <main className="pp-main" id="pp-main">
+        {/* On a phone the advisor is a tab away, so its line is shown here too. */}
+        {hint && <div className="pp-phone-hint"><ScreenHint hint={hint} onAction={runHint} /></div>}
         <ErrorBoundary resetKey={work}>{screen}</ErrorBoundary>
       </main>
     </div>
