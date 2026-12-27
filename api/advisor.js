@@ -1,5 +1,7 @@
 import { allowedPrograms, excludedFrom, honourExclusions } from '../lib/exclusions.js';
-import { asksForPlaces } from '../lib/school-places.js';
+import { asksForPlaces, placesKey } from '../lib/school-places.js';
+import { rememberSearch, searchedBefore, searchedMessage } from '../lib/places-search.js';
+import { statedPlaces } from '../lib/exclusions.js';
 import { essayPlacement } from '../lib/essay-drafts.js';
 import { overDailyLimit, requireAiAccess } from '../lib/ai-access.js';
 import { statedExclusions } from '../lib/intake-reading.js';
@@ -497,8 +499,12 @@ async function persistStatePatch(candidateId, response, request = {}) {
   const current = (await getUserData(candidateId)) || {};
   const { conversationId } = request;
   if (conversationId && current.sessionId && conversationId !== current.sessionId) return;
-  const patch = response.statePatch;
   const message = request.message || [...(request.messages || [])].reverse().find(item => item?.role === 'user')?.text;
+  if (response.statePatch.programs?.length && asksForPlaces(message, current.programs, current.profile)) {
+    await rememberSearch(candidateId, [current.programs, response.statePatch.programs], current.profile);
+    response.statePatch.profile = { ...(response.statePatch.profile || current.profile), placesSearched: placesKey(response.statePatch.programs, statedPlaces(current.profile)) };
+  }
+  const patch = response.statePatch;
   // Feedback on a draft never overwrites it; the tab offers the new text instead.
   const essays = patch.essays && Object.fromEntries(Object.entries(patch.essays)
     .filter(([school, essay]) => essayPlacement({ school, ...essay }, current, message).kind !== 'suggestion'));
@@ -699,7 +705,7 @@ async function handler(req, res) {
   const note = req.body?.action === 'cv_notice';
   const aiUser = await requireAiAccess(req, res, {
     ...(note ? { name: 'cv-notice', limit: 5 } : {
-      name: 'chat', chat: String(latestMessage),
+      name: 'chat', chat: String(latestMessage), placesSearch: true,
       withoutModel: (user) => answeredByCode(user, String(latestMessage), req.body?.messages),
     }),
     reply: (raw, refused) => makeAdvisorResponse({ architecture: 'gate', agent: 'AccessGate', raw, ...(refused ? { metadata: { refused } } : {}) }),
@@ -724,6 +730,9 @@ async function handler(req, res) {
     }
     const computed = await computedReply(state, latestMessage, candidateId, req.body, { score: turnLimits(latestMessage).kind !== 'cv' });
     return res.status(200).json(computed);
+  }
+  if (await searchedBefore(candidateId, latestMessage, current.programs, current.profile)) {
+    return res.status(200).json(makeAdvisorResponse({ architecture: 'gate', agent: 'AccessGate', raw: searchedMessage(current.profile) }));
   }
   req.rebuildingList = rebuildsList(mergeCandidateState({ body: req.body, frontendState: req.body?.candidateState, storedState: current }), latestMessage);
   if (req.rebuildingList && await overDailyLimit(candidateId, await getUsageSettings().catch(() => null)).catch(() => false)) {

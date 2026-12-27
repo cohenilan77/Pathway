@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import { schoolRows, sharedReasons, shortNames, startingRows, visibleSchools, workOnLine } from '../../../lib/platform-view.js';
 import { excludedFrom, listMissesPlaces, placeOf, statedPlaces } from '../../../lib/exclusions.js';
-import { listForPlaces, placesLabel } from '../../../lib/school-places.js';
+import { listForPlaces, placesKey, placesLabel } from '../../../lib/school-places.js';
 import { MIN_GENERATED_PROGRAMS } from '../../../lib/program-validation.js';
 import { dateChange, dateReminder, followChoice, reminderForDate, schoolDates } from '../../../lib/planner.js';
 import { removeReminder } from '../../../lib/reminders.js';
@@ -48,6 +48,8 @@ export default function SchoolListCard({ programs, chosenSchools, profile, essay
   const listed = rows.filter(row => at(row) === 'inside');
   const elsewhere = rows.filter(row => at(row) !== 'inside');
   const missed = listMissesPlaces(visible.programs, profile);
+  // The server runs the search again once per list, so a used one is not offered.
+  const searched = places.length > 0 && profile?.placesSearched === placesKey(programs, places);
   const choosing = !confirmed || !!editing;
   const selected = editing || picks;
   const toggle = name => {
@@ -119,7 +121,7 @@ export default function SchoolListCard({ programs, chosenSchools, profile, essay
         <p className="pj-flag" role="status">This list was made before you changed your countries. <button type="button" className="pj-link" disabled={busy} onClick={() => onAsk('Regenerate my school list')}>Build a new list</button></p>
       )}
       {choosing && visible.hidden > 0 && <p className="pj-flag">{`${count(visible.hidden, 'school')} in a country you ruled out ${visible.hidden === 1 ? 'is' : 'are'} not shown.`}</p>}
-      {choosing && missed && <p className="pj-flag" role="status">{`None of the suggested schools is in ${where}.`}</p>}
+      {choosing && missed && <p className="pj-flag" role="status">{`None of the suggested schools is in ${where}.${searched ? ' I searched again and found none.' : ''}`}</p>}
       {choosing && !missed && elsewhere.length > 0 && (
         <p className="pj-flag">
           {`${count(elsewhere.length, 'suggested school')} ${elsewhere.length === 1 ? 'is' : 'are'} not in ${where}, so ${elsewhere.length === 1 ? 'it is' : 'they are'} left off.`}
@@ -145,8 +147,8 @@ export default function SchoolListCard({ programs, chosenSchools, profile, essay
         <>
           {missed && (
             <div className="pj-row">
-              {!profile?.listOutdated && <button type="button" className={`pj-btn${selected.length ? '' : ' pj-primary'}`} disabled={busy} onClick={() => onAsk(listForPlaces(places))}>{`Search for schools in ${where}`}</button>}
-              <button type="button" className="pj-link" aria-expanded={showOutside} onClick={() => setShowOutside(value => !value)}>{showOutside ? 'Hide the others' : 'Show the others'}</button>
+              {!profile?.listOutdated && !searched && <button type="button" className={`pj-btn${selected.length ? '' : ' pj-primary'}`} disabled={busy} onClick={() => onAsk(listForPlaces(places))}>{`Search for schools in ${where}`}</button>}
+              <button type="button" className={searched && !showOutside && !selected.length ? 'pj-btn pj-primary' : 'pj-link'} aria-expanded={showOutside} onClick={() => setShowOutside(value => !value)}>{showOutside ? 'Hide the others' : 'Show the others'}</button>
             </div>
           )}
           {(listed.length > 0 || showOutside || selected.length > 0) && <p className="pj-caveat">Pick 3 to 5. Fit compares your profile with each school; it is not your chance of admission.</p>}
