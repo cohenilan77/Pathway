@@ -46,8 +46,13 @@ export default function EssaySheet(props) {
   const notes = !locked && review ? essayNotes(review, essayText, [cvText, narrativeText, essays, (chat || []).filter(message => message?.role === 'user').map(message => message.text)]) : [];
   // The first note still waiting is open until another is chosen; -1 is none.
   const openIndex = noteIndex ?? notes.find(item => !item.done)?.index ?? -1;
-  // The open note's sentence is brought into view.
-  useEffect(() => { boxRef.current?.querySelector('mark.pp-picked')?.scrollIntoView({ block: 'nearest' }); }, [openIndex]);
+  // Beside the draft, the open note's sentence is brought into view. In one
+  // column the note sits at the top of the page, so the page goes there.
+  useEffect(() => {
+    if (openIndex < 0 || document.activeElement?.id === 'pp-essay') return;
+    if (window.matchMedia('(max-width:1100px)').matches) boxRef.current?.querySelector('.pp-page')?.scrollTo(0, 0);
+    else boxRef.current?.querySelector('mark.pp-picked')?.scrollIntoView({ block: 'nearest' });
+  }, [openIndex]);
 
   if (locked) {
     const ai = getPlan('ai');

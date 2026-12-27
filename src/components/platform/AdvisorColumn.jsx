@@ -140,7 +140,7 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
 
   return (
     <div className="pp-chat">
-      <div className="pp-log" ref={bodyRef} tabIndex={0} role="region" aria-label="Conversation with your AI advisor">
+      <div className="pp-log" {...(journey?.loading ? { inert: '' } : {})} ref={bodyRef} tabIndex={0} role="region" aria-label="Conversation with your AI advisor">
         {!visibleChat.length && !busy && <p>Ask a question, or add your CV to start.</p>}
         {visibleChat.map((message, index) => {
           const parsed = message.role === 'ai' ? parseOptions(message.text) : null;
@@ -211,7 +211,7 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
       </div>
       {journey && <input ref={fileRef} className="pp-vh" type="file" accept=".pdf,.docx,.txt,.rtf" tabIndex={-1} aria-label="Your CV file" onChange={event => { const file = event.target.files[0]; event.target.value = ''; journey.attach(file); }} />}
       {journey ? (
-        <form className="pj-compose" onSubmit={event => { event.preventDefault(); if (view.input.trim() && !busy) on.reply(view.input); }}>
+        <form className="pj-compose" {...(journey.loading ? { inert: '' } : {})} onSubmit={event => { event.preventDefault(); if (view.input.trim() && !busy) on.reply(view.input); }}>
           <button type="button" className="pj-clip" onClick={chooseFile} disabled={busy} title="Add your CV" aria-label="Add your CV"><ClipIcon /></button>
           <textarea ref={inputRef} id="pp-input" rows={1} value={view.input} onChange={event => on.setInput(event.target.value)}
             onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); if (view.input.trim() && !busy) on.reply(view.input); } }}
@@ -227,7 +227,9 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
         <input ref={inputRef} id="pp-input" value={view.input} onChange={event => on.setInput(event.target.value)} disabled={busy} dir="auto" autoComplete="off" placeholder={view.firstVisit ? 'Type your answer' : 'Ask, or tell me what changed'} aria-label="Answer in your own words" />
         <button type="submit" className="pp-send" disabled={busy || !view.input.trim()} aria-label="Send message"><SendIcon /></button>
       </form>}
-      <p className="pp-saved">Saved to your account. Your Pathway team can read this chat.</p>
+      {journey?.loading
+        ? <p className="pp-saved" role="status">Loading your account…</p>
+        : <p className="pp-saved">Saved to your account. Your Pathway team can read this chat.</p>}
       <p className="pp-vh" aria-live="polite">{busy ? '' : activeReminder ? `Reminder due: ${activeReminder.title}` : spoken(parseOptions(view.latestAiText)?.mainText || view.latestAiText)}</p>
     </div>
   );

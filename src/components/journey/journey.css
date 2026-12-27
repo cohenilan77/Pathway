@@ -220,7 +220,8 @@
 .pj-note[data-open] .pj-note-n { background:var(--go); color:#fff; }
 .pj-note-body { display:flex; flex-direction:column; gap:6px; padding:0 14px 14px; overflow-wrap:anywhere; }
 .pj .pj-note-body h4 { font-size:12px; font-weight:600; color:var(--mid); margin:6px 0 0; }
-.pj .pj-note-body p, .pj .pj-note-body blockquote { margin:0; }
+.pj .pj-note-body p, .pj .pj .pj-note-body blockquote.pj-quote-found { display:none; }
+.pj-note-body blockquote { margin:0; }
 .pj-note-body blockquote { border-inline-start:3px solid var(--line); padding-inline-start:10px; color:var(--mid); }
 .pj-note-wording { background:var(--gobg); border-radius:10px; padding:8px 10px; }
 .pj-note-quiet { font-size:13px; color:var(--mid); }
@@ -240,17 +241,22 @@
 
 @keyframes pj-in { from { opacity:0; transform:translateY(4px); } }
 @keyframes pj-spin { to { transform:rotate(360deg); } }
+/* Until the account has loaded nothing can be tapped: the same shapes, unlabelled. */
+.pj .pp-log[inert] * { color:transparent !important; }
+.pj .pp-log[inert] .pp-acts > button { box-shadow:none; }
+.pj .pj-compose[inert] { opacity:.45; }
+.pj-goal-wait { min-height:49px; }
+
 @media (prefers-reduced-motion:reduce) { .pj *, .pj-drawer * { animation:none !important; transition:none !important; } .pj-ring { border-color:var(--go); } }
 
 @media (max-width:1100px) {
-  .pj .pj-sheet .pp-page { display:flex; flex-direction:column; align-items:stretch; gap:12px; }
+  .pj .pj-sheet .pp-page { display:flex; flex-direction:column; justify-content:flex-start; align-items:stretch; gap:12px; }
   .pj .pj-sheet .pp-page > * { flex:none; }
-  /* The open note stays at the foot of the screen, with its sentence above it. */
+  /* The open note comes first, in the page's own scroll, with its sentence quoted. */
   .pj-essay-side, .pj-essay-side .pj-notes { display:contents; }
   .pj-note, .pj-notes h3, .pj-essay-side > * { flex:none; }
-  .pj-note[data-open] { position:sticky; bottom:-52px; z-index:3; max-height:48vh; overflow:auto; }
-  .pj-note[data-open] .pj-note-body { padding-bottom:0; }
-  .pj-note[data-open] .pj-note-body > .pj-row { position:sticky; bottom:0; background:#fff; padding:10px 0; }
+  .pj-note[data-open] { order:-1; }
+  .pj .pj-note-body blockquote.pj-quote-found { display:block; }
 }
 
 @media (max-width:860px) {

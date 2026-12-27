@@ -22,7 +22,7 @@ export default function NoteCards({ notes, openIndex, onOpen, actionsFor, onActi
         </button>
         {open && (
           <div className="pj-note-body">
-            {note.line && note.at == null && !note.done && <blockquote dir="auto">{note.line}</blockquote>}
+            {note.line && !note.done && <blockquote className={note.at != null ? 'pj-quote-found' : undefined} dir="auto">{note.line}</blockquote>}
             {note.why && <><h4>Why it matters to a reader</h4><p dir="auto">{note.why}</p></>}
             {wording && <><h4>Suggested wording</h4><p className="pj-note-wording" dir="auto">{wording}</p></>}
             {advice && !note.done && <><h4>What to do</h4><p dir="auto">{advice}</p></>}

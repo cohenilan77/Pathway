@@ -676,7 +676,8 @@ export default function App() {
     setSessionHydrated(false);
     (async () => {
       try {
-        const res = await fetch('/api/session', { headers: { Authorization: `Bearer ${auth.token}` } });
+        // A request that never answers ends as a failed one, with Try again.
+        const res = await fetch('/api/session', { headers: { Authorization: `Bearer ${auth.token}` }, signal: AbortSignal.timeout?.(20000) });
         // Only a refused login signs out. Anything else is offered again.
         if (res.status === 401 || res.status === 403) {
           if (!cancelled) { sessionSaver.cancel(); setAuth(null); setScreen('login'); }

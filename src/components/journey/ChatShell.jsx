@@ -161,7 +161,7 @@ export default function ChatShell(props) {
   };
 
   const journey = {
-    hasResult: !!summary, work, goal, nextAction, take, renderResult, askQuestions, attach: attachCv, stop: stopWork, retry: retryWork, restart: restartWork,
+    hasResult: !!summary, loading: sessionLoading, work, goal, nextAction, take, renderResult, askQuestions, attach: attachCv, stop: stopWork, retry: retryWork, restart: restartWork,
     progressOpen, closeProgress: () => setProgress(false), signIn: onSignOut, contact: () => setShowContactModal(true), openEssays, essaysLocked: locked, essayCard, essayStatus,
   };
 
@@ -234,6 +234,7 @@ export default function ChatShell(props) {
 
         {onAdvisor ? (
           <main className="pj-chat">
+            {sessionLoading && <div className="pj-goal pj-goal-wait" aria-hidden="true" />}
             {goal && (
               <div className="pj-goal">
                 <button type="button" aria-expanded={stepsOpen} onClick={() => setSteps(value => !value)}>
