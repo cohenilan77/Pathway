@@ -410,9 +410,12 @@ async function invokeAdvisor(req, bypassRuntimeConfig, candidateState = {}) {
   return { response: makeAdvisorResponse({ architecture: 'legacy', agent: 'LegacyAdvisor', raw }) };
 }
 
-async function persistStatePatch(candidateId, response) {
+// `conversationId` is the session the turn belongs to. A turn from a session
+// that "New session" has since replaced is answered but not saved.
+async function persistStatePatch(candidateId, response, conversationId) {
   if (!candidateId || !response?.statePatch || !Object.keys(response.statePatch).length) return;
   const current = (await getUserData(candidateId)) || {};
+  if (conversationId && current.sessionId && conversationId !== current.sessionId) return;
   const patch = response.statePatch;
   if (patch.programs) {
     console.info('[program-list]', {
@@ -556,7 +559,7 @@ export default async function handler(req, res) {
     if (output.error) return res.status(output.statusCode).json(output.error);
     let response = await finalizeKpiResponse(output.response, effectiveState, candidateId);
     response = enforceSchoolListResponseContract(response, effectiveState, latestMessage);
-    await persistStatePatch(candidateId, response);
+    await persistStatePatch(candidateId, response, req.body?.conversationId);
     await recordArchitectureEvent({ architecture: 'legacy', agent: response.agent, latencyMs: Date.now() - startedAt, fallbackUsed: false });
     return res.status(200).json(response);
   }
@@ -574,7 +577,7 @@ export default async function handler(req, res) {
     const question = await askBeforeSchoolList(effectiveState, message, candidateId)
       || await continueIntake(effectiveState, message, candidateId);
     if (question) {
-      await persistStatePatch(candidateId, question);
+      await persistStatePatch(candidateId, question, req.body?.conversationId);
       return res.status(200).json(question);
     }
     const result = await coordinator.execute({
@@ -623,7 +626,7 @@ export default async function handler(req, res) {
       });
       response = await finalizeKpiResponse(response, effectiveState, candidateId);
       response = enforceSchoolListResponseContract(response, effectiveState, message);
-      await persistStatePatch(candidateId, response);
+      await persistStatePatch(candidateId, response, req.body?.conversationId);
       await recordArchitectureEvent({ architecture: 'hybrid', agent: response.agent, latencyMs: Date.now() - startedAt, fallbackUsed: false, configVersion: response.metadata?.configVersion });
       return res.status(200).json(response);
     }
@@ -636,7 +639,7 @@ export default async function handler(req, res) {
         architecture: 'hybrid', agent: result.agent, raw: '',
         statePatch: result.statePatch, metadata: result.metadata,
       });
-      await persistStatePatch(candidateId, specialistResponse);
+      await persistStatePatch(candidateId, specialistResponse, req.body?.conversationId);
 
       const continuedState = mergeCandidateState({ storedState: effectiveState, frontendState: result.statePatch || {} });
       const continued = await invokeAdvisor(req, false, continuedState);
@@ -665,7 +668,7 @@ export default async function handler(req, res) {
       };
       response = await finalizeKpiResponse(response, continuedState, candidateId);
       response = enforceSchoolListResponseContract(response, continuedState, message);
-      await persistStatePatch(candidateId, response);
+      await persistStatePatch(candidateId, response, req.body?.conversationId);
       await recordArchitectureEvent({ architecture: 'hybrid', agent: response.agent, latencyMs: Date.now() - startedAt, fallbackUsed: false, configVersion: result.metadata?.configVersion });
       return res.status(200).json(response);
     }
@@ -686,7 +689,7 @@ export default async function handler(req, res) {
     };
     response = await finalizeKpiResponse(response, effectiveState, candidateId);
     response = enforceSchoolListResponseContract(response, effectiveState, message);
-    await persistStatePatch(candidateId, response);
+    await persistStatePatch(candidateId, response, req.body?.conversationId);
     await recordArchitectureEvent({ architecture: 'hybrid', agent: response.agent, latencyMs: Date.now() - startedAt, fallbackUsed: false });
     return res.status(200).json(response);
   } catch (error) {
@@ -717,7 +720,7 @@ export default async function handler(req, res) {
     };
     response = await finalizeKpiResponse(response, effectiveFallbackState, candidateId);
     response = enforceSchoolListResponseContract(response, effectiveFallbackState, latestMessage);
-    await persistStatePatch(candidateId, response);
+    await persistStatePatch(candidateId, response, req.body?.conversationId);
     await recordArchitectureEvent({ architecture: 'hybrid', agent: response.agent, latencyMs: Date.now() - startedAt, fallbackUsed: true, error: error.message });
     return res.status(200).json(response);
   }

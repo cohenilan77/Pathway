@@ -171,7 +171,7 @@ test('the browser hands staff changes from a save back to the page', async () =>
     fetchImpl: async () => ({ ok: true, json: async () => ({ ok: true, staffUpdates: { override: 80 } }) }),
     onSaved: (body, token) => seen.push([body.staffUpdates.override, token]),
   });
-  saver.schedule('token', {});
+  saver.schedule('token', { override: 70 });
   assert.equal(await saver.flush(), 'saved');
   assert.deepEqual(seen, [[80, 'token']]);
 });

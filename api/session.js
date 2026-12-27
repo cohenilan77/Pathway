@@ -2,6 +2,7 @@ import { createHash } from 'crypto';
 import { getUserIdByToken, getUserData, setUserData, getUserById, publicUser, touchActivity } from '../lib/db.js';
 import { toEnglish } from '../lib/translate.js';
 import { keepStaffEdits } from '../lib/staff-edits.js';
+import { mergeSession, mergeChat } from '../lib/session-merge.js';
 import { rememberFreeTrial } from '../lib/plans.js';
 import { normalizeProgramList } from '../lib/program-normalizer.js';
 import { getCandidateClock } from '../lib/candidate-clock.js';
@@ -75,7 +76,89 @@ async function translateNonChatFields(data, stored, userId) {
   return next;
 }
 
+// Stored translations of fields this save did not touch are still valid.
+function mergeTranslationSources(stored, changes, added) {
+  const touched = (key) => {
+    const [field, school] = key.split('.');
+    return field === 'essays' ? changes.essays && school in changes.essays : field in changes;
+  };
+  const kept = Object.entries(stored || {}).filter(([key]) => !touched(key));
+  return { ...Object.fromEntries(kept), ...(added || {}) };
+}
+
+// A "New session" elsewhere replaced the one this tab is working on.
+const isReplaced = (stored, sessionId) => !!stored.sessionId && !!sessionId && stored.sessionId !== sessionId;
+
+// A web tab cannot erase WhatsApp/system turns that arrived after it loaded.
+function keepRemoteChat(chat, stored) {
+  const signature = (message) => message?.sourceMessageId
+    || [message?.role, message?.channel, message?.timestamp, message?.text].join('|');
+  const incoming = new Set(chat.map(signature));
+  const remoteOnly = (Array.isArray(stored) ? stored : [])
+    .filter((message) => ['whatsapp', 'system'].includes(message?.channel))
+    .filter((message) => !incoming.has(signature(message)));
+  return [...chat, ...remoteOnly];
+}
+
+// `partial` saves carry only what the tab changed. A tab opened before that
+// sends the whole session and no `partial` flag.
+async function saveSession(user, userId, body) {
+  const { partial, reset, staffEdits, sessionId } = body;
+  const data = body.data || {};
+  const stored = (await getUserData(userId)) || {};
+  if (partial && !reset && isReplaced(stored, sessionId)) return { ok: true, stale: true };
+
+  const translated = await translateNonChatFields(partial ? { ...data, sessionId } : data, stored, userId);
+  if (translated.programs) translated.programs = normalizeProgramList(translated.programs);
+
+  // Read again: translating takes long enough for another save to land.
+  const current = (await getUserData(userId)) || {};
+  if (partial && !reset && isReplaced(current, sessionId)) return { ok: true, stale: true };
+
+  const merging = partial && !reset;
+  let next = translated;
+  if (merging) {
+    next = mergeSession(current, translated);
+    next.translationSources = mergeTranslationSources(current.translationSources, data, translated.translationSources);
+  }
+  const olderChat = Number(body.chatVersion || 0) < Number(current.chatVersion || 0);
+  const writesChat = !merging || 'chat' in data;
+  if (writesChat) {
+    let chat = Array.isArray(translated.chat) ? translated.chat : [];
+    if (merging && olderChat) chat = mergeChat(current.chat || [], chat);
+    next = { ...next, chat: keepRemoteChat(chat, current.chat) };
+  }
+  // Changes a consultant made after this tab loaded win over its older copy,
+  // and are sent back so the tab can show them.
+  if (partial) next = { ...next, staffEdits, sessionId: sessionId || next.sessionId };
+  const { data: merged, staffUpdates } = keepStaffEdits(next, current);
+  merged.stateVersion = Number(current.stateVersion || 0) + 1;
+  merged.chatVersion = Number(current.chatVersion || 0) + (writesChat ? 1 : 0);
+  await rememberFreeTrial(user, current, merged);
+  await setUserData(userId, merged);
+  await touchActivity(userId);
+
+  const behind = merging && (Number(body.stateVersion || 0) < Number(current.stateVersion || 0) || (writesChat && olderChat));
+  return {
+    ok: true,
+    stateVersion: merged.stateVersion,
+    chatVersion: merged.chatVersion,
+    ...(behind ? { latest: merged } : {}),
+    ...(staffUpdates ? { staffUpdates, staffEdits: merged.staffEdits } : {}),
+  };
+}
+
 export default async function handler(req, res) {
+  try {
+    await handleSession(req, res);
+  } catch (error) {
+    // Storage is unreachable: the login is still good, so this must not look like 401.
+    console.error('[session] Could not reach saved work:', error?.message);
+    res.status(503).json({ error: 'Your saved work could not be reached. Please try again.' });
+  }
+}
+
+async function handleSession(req, res) {
   const token = getToken(req);
   const userId = await getUserIdByToken(token);
   if (!userId) {
@@ -141,28 +224,7 @@ export default async function handler(req, res) {
       res.status(403).json({ error: 'This account has been suspended.' });
       return;
     }
-    const { data } = req.body || {};
-    const stored = (await getUserData(userId)) || {};
-    const translated = await translateNonChatFields(data || {}, stored, userId);
-    if (translated?.programs) translated.programs = normalizeProgramList(translated.programs);
-
-    // A web tab saves the whole session. Preserve WhatsApp/system turns that may have
-    // arrived after that tab loaded so one channel cannot erase the other.
-    const current = (await getUserData(userId)) || {};
-    const incomingChat = Array.isArray(translated.chat) ? translated.chat : [];
-    const signature = (message) => message?.sourceMessageId
-      || [message?.role, message?.channel, message?.timestamp, message?.text].join('|');
-    const incomingSignatures = new Set(incomingChat.map(signature));
-    const remoteOnly = (Array.isArray(current.chat) ? current.chat : [])
-      .filter((message) => ['whatsapp', 'system'].includes(message?.channel))
-      .filter((message) => !incomingSignatures.has(signature(message)));
-    // Changes a consultant made after this tab loaded win over its older copy,
-    // and are sent back so the tab can show them.
-    const { data: merged, staffUpdates } = keepStaffEdits({ ...translated, chat: [...incomingChat, ...remoteOnly] }, current);
-    await rememberFreeTrial(user, current, merged);
-    await setUserData(userId, merged);
-    await touchActivity(userId);
-    res.status(200).json({ ok: true, ...(staffUpdates ? { staffUpdates, staffEdits: merged.staffEdits } : {}) });
+    res.status(200).json(await saveSession(user, userId, req.body || {}));
     return;
   }
 

@@ -2,31 +2,69 @@
 // at a time so an older save can never land after a newer one, and reports and
 // retries failures instead of hiding them.
 //
-// onSaved receives the server's answer after each successful save.
+// Only what changed since the last save the server accepted is sent, so a tab
+// with an older copy cannot write it over newer work.
+//
+// onSaved receives the server's answer and the changes it accepted.
 // onStatus receives 'saved' | 'failed' | 'signed-out' | 'too-large'.
+// onStale is called when this tab belongs to a session that has been replaced.
+import { diffSession, mergeSession, same } from '../../lib/session-merge.js';
+
+// Browsers allow a request to outlive the page only up to 64 KB.
+const KEEPALIVE_LIMIT = 60_000;
+
+// Fields a newer server copy may refresh on screen.
+const SHARED_FIELDS = ['chat', 'profile', 'scores', 'strengths', 'weaknesses', 'tasks', 'programs', 'chosenSchools', 'essays', 'documents', 'interviews', 'insights', 'narrative', 'narrativeText', 'narrativeTextUpdatedAt', 'narrativeCoaching', 'strategy'];
+
 export function createSessionSaver({
   fetchImpl = (...args) => fetch(...args),
   onStatus = () => {},
   onSaved = () => {},
+  onStale = () => {},
   delayMs = 600,
   retryMs = 15_000,
 } = {}) {
   let pending = null;
+  let replacement = null; // A "New session" that the server has not accepted yet.
   let timer = null;
   let running = null;
   let current = null;
+  // What the server holds, as far as this tab knows.
+  let base = {};
+  let stateVersion = 0;
+  let chatVersion = 0;
 
   const clearTimer = () => { clearTimeout(timer); timer = null; };
 
-  async function post({ token, data }) {
+  async function post(job, { onlyIfSmall = false } = {}) {
+    const { token, data, reset } = job;
+    const { staffEdits, ...fields } = data;
+    const changes = reset ? fields : diffSession(base, fields);
+    if (!Object.keys(changes).length) return 'saved';
     try {
+      const body = JSON.stringify({
+        partial: true, data: changes, sessionId: fields.sessionId, staffEdits, stateVersion, chatVersion,
+        ...(reset ? { reset: true } : {}),
+      });
+      const small = new TextEncoder().encode(body).length < KEEPALIVE_LIMIT;
+      if (onlyIfSmall && !small) return 'failed';
       const res = await fetchImpl('/api/session', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ data }),
+        body,
+        ...(small ? { keepalive: true } : {}),
       });
       if (res.ok) {
-        onSaved(await res.json?.().catch(() => null), token);
+        const answer = await res.json?.().catch(() => null);
+        if (answer?.stale) { onStale(); return 'stale'; }
+        if (reset) base = { ...fields };
+        else for (const field of Object.keys(changes)) base[field] = fields[field];
+        if (!answer?.latest) {
+          if (answer?.stateVersion !== undefined) stateVersion = answer.stateVersion;
+          // Only a tab that just sent the chat knows it matches the server's.
+          if (answer?.chatVersion !== undefined && (reset || 'chat' in changes)) chatVersion = answer.chatVersion;
+        }
+        onSaved(answer, token, changes);
         return 'saved';
       }
       if (res.status === 401 || res.status === 403) return 'signed-out';
@@ -39,15 +77,19 @@ export function createSessionSaver({
 
   async function drain() {
     let status = 'saved';
-    while (pending) {
-      const job = pending;
+    while (replacement || pending) {
+      const job = replacement || pending;
       current = job;
-      pending = null;
+      if (job === pending) pending = null;
       status = await post(job);
-      if (status === 'saved') continue;
-      if (pending) continue; // A newer version is waiting; try that instead.
+      if (status === 'stale') { pending = null; replacement = null; return status; }
+      if (status === 'saved') {
+        if (replacement === job) replacement = null;
+        continue;
+      }
+      if (pending && !job.reset) continue; // A newer version is waiting; try that instead.
       if (job.cancelled) return status;
-      pending = job;
+      if (!job.reset) pending = job;
       if (status === 'failed') {
         clearTimer();
         timer = setTimeout(run, retryMs);
@@ -64,21 +106,69 @@ export function createSessionSaver({
     return running;
   }
 
+  function cancel() {
+    if (current) current.cancelled = true;
+    pending = null;
+    replacement = null;
+    clearTimer();
+  }
+
   return {
+    // The session as just loaded from the server.
+    setBase(data = {}) {
+      cancel();
+      base = { ...data };
+      stateVersion = Number(data.stateVersion || 0);
+      chatVersion = Number(data.chatVersion || 0);
+    },
+    stateVersion: () => stateVersion,
     schedule(token, data) {
       pending = { token, data };
       clearTimer();
       timer = setTimeout(run, delayMs);
     },
+    // Replace the saved session ("New session"). Retried until it is accepted.
+    reset(token, data) {
+      cancel();
+      replacement = { token, data, reset: true };
+      return run();
+    },
     // Save now. Resolves to the final status; 'saved' when nothing was waiting.
     flush() {
-      return pending || running ? run() : Promise.resolve('saved');
+      return pending || replacement || running ? run() : Promise.resolve('saved');
+    },
+    // The page is being hidden or closed: do not wait for the save in flight.
+    flushOnExit() {
+      if (!pending && !replacement) return;
+      if (!running) run();
+      else if (pending && !replacement) post(pending, { onlyIfSmall: true });
+    },
+    // Works out what a newer server copy changes on screen. Anything edited in
+    // this tab and not yet saved is left alone.
+    absorb(latest, local = {}, sent = {}) {
+      const mine = diffSession(base, local);
+      const updates = {};
+      let chatHeld = false;
+      for (const field of SHARED_FIELDS) {
+        if (latest?.[field] === undefined) continue;
+        if (field === 'chat') {
+          if ('chat' in mine && !same(local.chat, latest.chat)) { chatHeld = true; continue; }
+          if (!same(local.chat, latest.chat)) updates.chat = latest.chat;
+          base.chat = latest.chat;
+          continue;
+        }
+        // Keep what was just sent: the server may hold a translation of it.
+        let held = { [field]: latest[field] };
+        if (field in sent) held = mergeSession(held, { [field]: sent[field] });
+        base[field] = held[field];
+        const shown = field in mine ? mergeSession(held, { [field]: mine[field] }) : held;
+        if (!same(local[field], shown[field])) updates[field] = shown[field];
+      }
+      stateVersion = Number(latest?.stateVersion || 0);
+      if (!chatHeld) chatVersion = Number(latest?.chatVersion || 0);
+      return updates;
     },
     // Drop anything not yet sent.
-    cancel() {
-      if (current) current.cancelled = true;
-      pending = null;
-      clearTimer();
-    },
+    cancel,
   };
 }

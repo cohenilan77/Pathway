@@ -14,6 +14,8 @@ import { buildProfileSourceBundle } from '../lib/profile-source-bundle.js';
 import { calculateCandidateOverall } from '../lib/candidate-kpi-schemas.js';
 import { resolveOpeningPathChoice } from '../lib/onboarding.js';
 import { createSessionSaver } from './lib/sessionSaver.js';
+import ErrorPanel from './components/shared/ErrorPanel.jsx';
+import ErrorBoundary from './components/shared/ErrorBoundary.jsx';
 import { getPlan, PLAN_UPGRADE_MESSAGE } from '../lib/plan-catalog.js';
 import { undergradFreeExhausted, PLAN_UPGRADE_MESSAGE_UNDERGRAD } from '../lib/undergrad-free-tier.js';
 import {
@@ -49,6 +51,7 @@ const MAX_UPLOAD_BYTES = 3 * 1024 * 1024;
 const LIST_YES = /^(?:yes|yeah|yep|sure|ok(?:ay)?|please|go ahead|do it|(?:please )?try again|again|retry)\b.{0,25}$/i;
 const LIST_WAITING_PROMPT = 'Your free school list is ready to build. Should I start it now? → Recommend my portfolio | I have schools in mind | See plans';
 const NAME_SCHOOLS_PROMPT = 'Which schools do you have in mind? → Recommend my portfolio';
+const ANALYSIS_READY_MESSAGE = 'Your analysis is ready.';
 const PROGRAM_LIST_RECOVERY = /\b(?:show(?: me)? (?:the )?(?:programs?|schools?|school list|university list|list)|show\s+now|sho\s+wnow|list\s+(?:of\s+)?s?hc?ools?|where (?:is|are) (?:the )?(?:programs?|school list|university list|list)|i (?:do not|don't|cannot|can't) see (?:the )?(?:programs?|schools?|list|matches)|stop asking.*show)\b/i;
 
 const WELCOME_MESSAGE = {
@@ -432,6 +435,9 @@ export default function App() {
   // to another.
   const [hydratedToken, setHydratedToken] = useState(null);
   const [saveStatus, setSaveStatus] = useState('saved');
+  // The saved session could not be loaded; the login itself is still good.
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [docTab, setDocTab] = useState('editor');
   const [adminTab, setAdminTab] = useState('feed');
   const [sel, setSel] = useState(0);
@@ -501,8 +507,53 @@ export default function App() {
     }
     setStaffEdits(body.staffEdits || null);
   };
-  if (!sessionSaverRef.current) sessionSaverRef.current = createSessionSaver({ onStatus: setSaveStatus, onSaved: (body, token) => applyStaffUpdatesRef.current?.(body, token) });
+  // The server holds something this tab does not, such as a reply that arrived
+  // after the tab gave up on it, or work done in another tab.
+  const failedTurnRef = useRef(null);
+  failedTurnRef.current = failedTurn;
+  const busyRef = useRef(false);
+  busyRef.current = busy;
+  const retryingRef = useRef(false);
+  const applyLatestRef = useRef(null);
+  applyLatestRef.current = (latest, token, sent) => {
+    if (token !== auth?.token) return;
+    const local = snapshotRef.current || {};
+    const updates = sessionSaver.absorb(latest, local, sent);
+    const setters = { chat: setChat, profile: setProfile, scores: setScores, strengths: setStrengths, weaknesses: setWeaknesses, tasks: setTasks, programs: setPrograms, chosenSchools: setChosenSchools, essays: setEssays, documents: setDocuments, interviews: setInterviews, insights: setInsights, narrative: setNarrative, narrativeText: setNarrativeText, narrativeTextUpdatedAt: setNarrativeTextUpdatedAt, narrativeCoaching: setNarrativeCoaching, strategy: setStrategy };
+    for (const [field, value] of Object.entries(updates)) setters[field]?.(value);
+    if (updates.scores?.overall !== undefined) setOverride(latest.override || updates.scores.overall);
+    const failed = failedTurnRef.current;
+    if (!local.scores && updates.scores && failed && !busyRef.current) {
+      failedTurnRef.current = null;
+      setFailedTurn(null);
+      setChat(prev => [...prev.filter(m => !(m.role === 'ai' && m.text === failed.message)), { role: 'ai', channel: 'web', text: ANALYSIS_READY_MESSAGE }]);
+    }
+  };
+  if (!sessionSaverRef.current) {
+    sessionSaverRef.current = createSessionSaver({
+      onStatus: setSaveStatus,
+      onSaved: (body, token, sent) => {
+        applyStaffUpdatesRef.current?.(body, token);
+        if (body?.latest) applyLatestRef.current?.(body.latest, token, sent);
+      },
+      onStale: () => window.location.reload(),
+    });
+  }
   const sessionSaver = sessionSaverRef.current;
+
+  // Reads the saved session again and shows anything newer. Returns it, or null.
+  const refreshSession = useCallback(async () => {
+    if (!auth?.token) return null;
+    try {
+      const res = await fetch('/api/session', { headers: { Authorization: `Bearer ${auth.token}` } });
+      if (!res.ok) return null;
+      const { data } = await res.json();
+      if (!data || Number(data.stateVersion || 0) <= sessionSaver.stateVersion()) return null;
+      if (data.sessionId && snapshotRef.current && data.sessionId !== snapshotRef.current.sessionId) return null;
+      applyLatestRef.current?.(data, auth.token);
+      return data;
+    } catch { return null; }
+  }, [auth?.token, sessionSaver]);
 
   const setAiConfig = useCallback((next) => {
     setAiConfigState(next);
@@ -551,9 +602,15 @@ export default function App() {
     (async () => {
       try {
         const res = await fetch('/api/session', { headers: { Authorization: `Bearer ${auth.token}` } });
-        if (!res.ok) throw new Error('unauthorized');
+        // Only a refused login signs out. Anything else is offered again.
+        if (res.status === 401 || res.status === 403) {
+          if (!cancelled) { sessionSaver.cancel(); setAuth(null); setScreen('login'); }
+          return;
+        }
+        if (!res.ok) throw new Error('unavailable');
         const { data, user } = await res.json();
         if (cancelled) return;
+        setLoadFailed(false);
         if (user) {
           setAuth({ token: auth.token, user });
           setPlanState(user.plan || 'free');
@@ -625,16 +682,18 @@ export default function App() {
           : loadedUndergrad);
         setOverride(data?.override ?? data?.scores?.overall ?? 0);
         setStaffEdits(data?.staffEdits || null);
+        // What the server holds, so that only later changes are sent back.
+        sessionSaver.setBase({ ...(data || {}), stepIdx: loadedStepIdx, override: data?.override ?? data?.scores?.overall ?? 0 });
         setSessionHydrated(true);
         setHydratedToken(auth.token);
         setSaveStatus('saved');
 
       } catch {
-        if (!cancelled) { sessionSaver.cancel(); setAuth(null); setScreen('login'); }
+        if (!cancelled) setLoadFailed(true);
       }
     })();
     return () => { cancelled = true; };
-  }, [auth?.token, setAuth, resetToken]);
+  }, [auth?.token, setAuth, resetToken, loadAttempt]);
 
   // First-time candidates must confirm details only on their first login
   // For OAuth users: force Settings if they don't have firstLoginSetupComplete (false means not yet confirmed)
@@ -680,6 +739,27 @@ export default function App() {
     snapshotRef.current = { sessionId, chat, stepIdx, profile, scores, strengths, weaknesses, tasks, completedTasks, programs: normalizeProgramList(programs, { scores, scoreDetails: insights?.scoreDetails }) || programs, chosenSchools, cvText, cvFile, essayText, essaySchool, essayQuestion, essays, documents, scholarships, interviews, insights, narrative, narrativeText, narrativeTextUpdatedAt, narrativeCoaching, strategy, undergrad, reminders, override, staffEdits };
     if (chat.length > 1 || profile) sessionSaver.schedule(auth.token, snapshotRef.current);
   }, [auth?.token, sessionId, chat, stepIdx, profile, scores, strengths, weaknesses, tasks, completedTasks, programs, chosenSchools, cvText, cvFile, essayText, essaySchool, essayQuestion, essays, documents, scholarships, interviews, insights, narrative, narrativeText, narrativeTextUpdatedAt, narrativeCoaching, strategy, undergrad, reminders, override, staffEdits, hydratedToken, sessionSaver]);
+
+  // Send what is waiting when the page is hidden or closed.
+  useEffect(() => {
+    const flush = () => sessionSaver.flushOnExit();
+    const onVisibility = () => { if (document.visibilityState === 'hidden') flush(); };
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [sessionSaver]);
+
+  // A turn that got no reply may still have finished on the server.
+  useEffect(() => {
+    if (!failedTurn) return;
+    (async () => {
+      await sessionSaver.flush();
+      await refreshSession();
+    })();
+  }, [failedTurn, sessionSaver, refreshSession]);
 
   const showToast = useCallback((msg) => {
     setToast(msg);
@@ -816,9 +896,7 @@ export default function App() {
     setEssayQuestion(''); setEssays({}); setDocuments([]); setInterviews({});
     setInsights(null); setNarrative(null); setNarrativeText(null); setNarrativeTextUpdatedAt(null); setNarrativeCoaching(null); setStrategy(null); setUndergrad(null); setReminders([]); setFailedTurn(null); setOverride(0);
     if (auth?.token) {
-      sessionSaver.cancel();
-      sessionSaver.schedule(auth.token, { sessionId: nextSessionId, staffEdits });
-      sessionSaver.flush();
+      sessionSaver.reset(auth.token, { sessionId: nextSessionId, staffEdits });
     }
     showToast('Session cleared — starting fresh.');
   }, [auth?.token, showToast, language, sessionSaver, plan, scores, staffEdits]);
@@ -1133,6 +1211,11 @@ export default function App() {
       const data = await res.json().catch(() => {
         throw new Error('Advisor returned malformed JSON.');
       });
+      // A plan answer is wrong if the analysis already exists on the server.
+      if (data.agent === 'AccessGate' && !scores && (await refreshSession())?.scores) {
+        setChat(prev => [...prev, { role: 'ai', channel: 'web', text: ANALYSIS_READY_MESSAGE }]);
+        return;
+      }
       if (!res.ok) {
         const failure = new Error(data.error || 'Advisor request failed.');
         // These answers are written for the candidate; other errors are technical.
@@ -1348,8 +1431,8 @@ export default function App() {
         });
       } else {
         const message = 'Your message did not get a reply. Nothing is lost, please try again.';
-        setChat([...baseChat, userMsg, { role: 'ai', channel: 'web', text: message }]);
-        setFailedTurn({ text: t, extras: requestExtras, baseChat, message });
+        setChat(prev => [...prev, { role: 'ai', channel: 'web', text: message }]);
+        setFailedTurn({ text: t, extras: requestExtras, message });
       }
     } catch (error) {
       const message = buildAdvisorFallbackMessage({
@@ -1359,22 +1442,34 @@ export default function App() {
         isCvSubmission,
         requestedProgramList: requestsFirstProgramList || explicitRegenerateProgramList,
       });
-      setChat([...baseChat, userMsg, { role: 'ai', channel: 'web', text: message }]);
-      setFailedTurn({ text: t, extras: requestExtras, baseChat, message });
+      setChat(prev => [...prev, { role: 'ai', channel: 'web', text: message }]);
+      setFailedTurn({ text: t, extras: requestExtras, message });
     } finally {
       clearTimeout(timeoutId);
       setBusy(false);
     }
-  }, [input, chat, busy, aiConfig, plan, scores, profile, programs, chosenSchools, narrative, cvText, stepIdx, completedTasks, language, sessionId, saveDocument, candTab, showToast]);
+  }, [input, chat, busy, aiConfig, plan, scores, profile, programs, chosenSchools, narrative, cvText, stepIdx, completedTasks, language, sessionId, saveDocument, candTab, showToast, refreshSession]);
 
   // Sends the failed message again from the conversation as it was before it,
   // so neither the message nor the error text is repeated.
-  const retryLastTurn = useCallback(() => {
-    if (busy || !failedTurn) return;
-    setChat(failedTurn.baseChat);
+  const retryLastTurn = useCallback(async () => {
+    if (busy || !failedTurn || retryingRef.current) return;
+    // The reply may have arrived after all; then there is nothing to send again.
+    retryingRef.current = true;
+    await sessionSaver.flush();
+    await refreshSession();
+    retryingRef.current = false;
+    if (!failedTurnRef.current) return;
+    // Take out the failed message and its notice; sending adds the message again.
+    setChat(prev => {
+      const notice = prev.map(m => m.text).lastIndexOf(failedTurn.message);
+      if (notice < 0) return prev;
+      const own = prev[notice - 1]?.role === 'user' && prev[notice - 1].text === failedTurn.text ? 1 : 0;
+      return [...prev.slice(0, notice - own), ...prev.slice(notice + 1)];
+    });
     setRetryTurn(failedTurn);
     setFailedTurn(null);
-  }, [busy, failedTurn]);
+  }, [busy, failedTurn, sessionSaver, refreshSession]);
 
   useEffect(() => {
     if (!retryTurn || busy) return;
@@ -1650,6 +1745,9 @@ export default function App() {
     && !!auth?.user
     && !String(profile?.category || '').trim();
 
+  // Without the saved session the portals would show an empty account.
+  const needsSession = loadFailed && !!auth?.token && (screen === 'candidate' || screen === 'admin');
+
   const sharedProps = {
     screen, role, setRole, showOnboarding,
     showPw, setShowPw,
@@ -1699,7 +1797,7 @@ export default function App() {
         </div>
       )}
 
-      {screen === 'candidate' && saveStatus !== 'saved' && (
+      {screen === 'candidate' && !loadFailed && saveStatus !== 'saved' && (
         <div role="alert" style={{
           position: 'fixed', left: '50%', top: 12, transform: 'translateX(-50%)', zIndex: 9998, maxWidth: 'calc(100vw - 24px)',
           display: 'flex', alignItems: 'center', gap: 12, padding: '10px 16px', borderRadius: 10,
@@ -1813,8 +1911,15 @@ export default function App() {
       {screen === 'landing' && <Landing {...sharedProps} />}
       {screen === 'terms' && <LegalPage {...sharedProps} type="terms" />}
       {screen === 'privacy' && <LegalPage {...sharedProps} type="privacy" />}
-      {screen === 'candidate' && <CandidatePortal {...sharedProps} />}
-      {screen === 'admin' && <AdminPortal {...sharedProps} />}
+      {!needsSession && screen === 'candidate' && <ErrorBoundary><CandidatePortal {...sharedProps} /></ErrorBoundary>}
+      {!needsSession && screen === 'admin' && <ErrorBoundary><AdminPortal {...sharedProps} /></ErrorBoundary>}
+      {needsSession && (
+        <ErrorPanel
+          title="We could not load your work. Your login is safe."
+          action="Try again"
+          onAction={() => { setLoadFailed(false); setLoadAttempt(n => n + 1); }}
+        />
+      )}
     </div>
   );
 }
