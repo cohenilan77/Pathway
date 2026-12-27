@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { renderFormattedText } from '../../lib/formatText.jsx';
 import { visibleCandidateChat } from '../../lib/candidateChat.js';
+import { isOpenQuestion, parseOptions } from '../../../lib/advisor-turn.js';
 import NarrativeModal from './AdvisorNarrativeModal.jsx';
 import AdvisorChatFirst from './AdvisorChatFirst.jsx';
 import AdvisorConversational from './AdvisorConversational.jsx';
@@ -23,18 +24,6 @@ const LEGACY_ADVISOR_LAYOUT = import.meta.env?.VITE_LEGACY_ADVISOR_LAYOUT === 't
 // not a fallback.
 const ADAPTIVE_GRAD = true;
 
-const OPTIONS_PATTERN = /→\s*([\s\S]+)$/;
-const OPTIONS_TRAILING_PROMPT = /\s+(?:What should we work on next\??|Inquire about your strategy…?)\s*$/i;
-
-function parseOptions(text) {
-  const match = OPTIONS_PATTERN.exec(text || '');
-  if (!match) return null;
-  const optionText = match[1].replace(OPTIONS_TRAILING_PROMPT, '').trim();
-  const options = optionText.split('|').map(o => o.replace(OPTIONS_TRAILING_PROMPT, '').trim()).filter(Boolean);
-  if (options.length < 2) return null;
-  return { mainText: text.slice(0, match.index).trim(), options };
-}
-
 function undergradGradeNumber(profile) {
   const grade = String(profile?.grade || profile?.currentGrade || '').match(/\d{1,2}/)?.[0];
   return grade ? Number(grade) : null;
@@ -49,7 +38,7 @@ const AiAvatar = () => (
   </div>
 );
 
-export default function Advisor({ STEPS, stepIdx, chat, input, setInput, send, sendIdleCheckin, busy, scores, profile, setProfile, programs, setShowCvModal, setCandTab, narrative, setNarrative, tasks, completedTasks, setCompletedTasks, authUser, chosenSchools, setChosenSchools, reopenProgramSelection, confirmTargetSchools, cvText, signOut }) {
+export default function Advisor({ STEPS, stepIdx, chat, input, setInput, send, sendIdleCheckin, busy, scores, profile, setProfile, programs, setShowCvModal, setCandTab, narrative, setNarrative, tasks, completedTasks, setCompletedTasks, authUser, chosenSchools, setChosenSchools, reopenProgramSelection, confirmTargetSchools, cvText, essays, undergrad, setUndergradTaskStatus, reminders, setReminders, openReminderId, setOpenReminderId, failedTurn, retryLastTurn, resumedQuestion, signOut }) {
   const messagesEndRef = useRef(null);
   const chatScrollRef = useRef(null);
   const inputRef = useRef(null);
@@ -78,6 +67,9 @@ export default function Advisor({ STEPS, stepIdx, chat, input, setInput, send, s
     }
     if (visibleChat.length === 0) return;
     const lastMsg = visibleChat[visibleChat.length - 1];
+    // The student is still thinking about an open question. A check-in here
+    // would replace the question on screen, so leave it alone.
+    if (isOpenQuestion(lastMsg)) return;
     if (lastMsg?.role === 'user') {
       idleCountRef.current = 0;
     } else if (idleCountRef.current >= MAX_IDLE_FIRES) {
@@ -137,6 +129,11 @@ export default function Advisor({ STEPS, stepIdx, chat, input, setInput, send, s
         setCandTab={setCandTab}
         authUser={authUser}
         signOut={signOut}
+        essays={essays} tasks={tasks} completedTasks={completedTasks} setCompletedTasks={setCompletedTasks}
+        undergrad={undergrad} setUndergradTaskStatus={setUndergradTaskStatus}
+        reminders={reminders} setReminders={setReminders}
+        openReminderId={openReminderId} setOpenReminderId={setOpenReminderId}
+        failedTurn={failedTurn} retryLastTurn={retryLastTurn} resumedQuestion={resumedQuestion}
       />
     );
   }

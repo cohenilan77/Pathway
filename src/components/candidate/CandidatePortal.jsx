@@ -18,7 +18,9 @@ import OnboardingModal, { ConfirmDetailsStep } from './OnboardingModal.jsx';
 import { needsCandidateDetailsConfirm } from '../../../lib/onboarding.js';
 import { LANGUAGES } from '../../constants.js';
 import { downloadAsPdf, downloadAsDocx } from '../../lib/documentExport.js';
-import NotificationBell from '../NotificationBell.jsx';
+import CandidateBell from './CandidateBell.jsx';
+import { useNow } from '../../lib/useNow.js';
+import { activeReminders } from '../../../lib/undergrad/candidate-view.js';
 import { getTrackConfig } from '../../trackConfig.js';
 import { estimatePracticeScore } from '../../lib/testScoring.js';
 import { undergradProfileStage } from '../../../lib/undergrad-profile.js';
@@ -121,18 +123,9 @@ function navStyle(active) {
     : { position: 'relative', display: 'flex', alignItems: 'center', gap: 11, padding: '10px 12px', borderRadius: 12, fontSize: 14, fontWeight: 500, cursor: 'pointer', width: '100%', textAlign: 'left', border: 'none', fontFamily: 'inherit', color: '#5a6a8f', background: 'transparent' };
 }
 
-function buildCandidateAlerts({ documents = [], chat = [], tasks = [], completedTasks = [], plan }) {
+function buildCandidateAlerts({ documents = [], tasks = [], completedTasks = [], plan }) {
   const activeDocs = documents.filter(doc => doc.status !== 'Archived');
   const alerts = [];
-  const latestAdvisor = [...chat].reverse().find(m => m.role === 'ai' && !String(m.text || '').includes('Welcome'));
-  if (latestAdvisor) {
-    alerts.push({
-      id: `advisor-reply-${String(latestAdvisor.text || '').slice(0, 36)}`,
-      title: 'Advisor replied',
-      message: 'Open Advisor to continue the conversation.',
-      priority: 'medium',
-    });
-  }
   activeDocs.filter(doc => doc.status === 'Needs review').slice(0, 3).forEach(doc => alerts.push({
     id: `doc-review-${doc.id}`,
     title: 'Document needs review',
@@ -1233,6 +1226,8 @@ export default function CandidatePortal(props) {
   const [onboardingDismissed, setOnboardingDismissed] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [openReminderId, setOpenReminderId] = useState(null);
+  const now = useNow();
 
   const handleHelp = () => { setShowHelp(true); setMenuOpen(false); };
   const handleUpgrade = () => { setCandTab('settings'); setMenuOpen(false); };
@@ -1341,7 +1336,9 @@ export default function CandidatePortal(props) {
   ];
   const gradWorkspaceActiveKey = GRAD_WORKSPACE_TAB_KEYS.includes(candTab) ? candTab : GRAD_WORKSPACE_DEFAULT_TAB;
 
-  const candidateAlerts = buildCandidateAlerts({ documents, chat, tasks, completedTasks, plan: authUser?.plan || plan });
+  const coachReminders = (isUndergrad && activeReminders(props.undergrad).filter(item => item.status === 'sent').slice(0, 5)) || [];
+  const chatTab = (isUndergrad && 'studentProfile') || 'advisor';
+  const candidateAlerts = buildCandidateAlerts({ documents, tasks, completedTasks, plan: authUser?.plan || plan });
 
   // Sidebar plan/upgrade card. Grad/MBA/PhD/Personal Development render this
   // at the bottom of the sidebar (with the user info card, near marginTop:
@@ -1489,10 +1486,15 @@ export default function CandidatePortal(props) {
             <button onClick={handleHelp} title="Help" style={{ width: 36, height: 36, borderRadius: '50%', border: '1px solid #dbe4f7', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: '#5a6a8f' }}>
               <svg viewBox="0 0 24 24" width="17" height="17" style={{ fill: 'none', stroke: 'currentColor', strokeWidth: '1.9', strokeLinecap: 'round', strokeLinejoin: 'round' }}><circle cx="12" cy="12" r="9" /><path d="M9.5 9a2.5 2.5 0 0 1 4.9.5c0 1.7-2.4 2-2.4 3.5M12 17h.01" /></svg>
             </button>
-            <NotificationBell
+            <CandidateBell
               alerts={candidateAlerts}
               storageKey={`pathway_candidate_alerts_${authUser?.id || authUser?.email || name}`}
-              title="Candidate alerts"
+              reminders={props.reminders}
+              setReminders={props.setReminders}
+              coachReminders={coachReminders}
+              onAcknowledge={props.acknowledgeReminder}
+              onOpenReminder={(id) => { setOpenReminderId(id); handleNavClick(chatTab); }}
+              now={now}
             />
             {useConsolidatedLayout && (
               <button onClick={() => handleNavClick('settings')} title="Settings" aria-label="Settings" style={{ width: 36, height: 36, borderRadius: '50%', border: '1px solid #dbe4f7', background: candTab === 'settings' ? 'linear-gradient(135deg,#3a63ff,#6d8cff)' : '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: candTab === 'settings' ? '#fff' : '#5a6a8f' }}>
@@ -1536,7 +1538,7 @@ export default function CandidatePortal(props) {
         </header>
 
         {candTab === 'dashboard' && <Dashboard {...props} onTalkToHuman={() => handleNavClick('chat')} />}
-        {(candTab === 'advisor' || candTab === 'studentProfile') && <Advisor {...props} />}
+        {(candTab === 'advisor' || candTab === 'studentProfile') && <Advisor {...props} openReminderId={openReminderId} setOpenReminderId={setOpenReminderId} />}
         {candTab === 'analysis' && !isUndergrad && !useConsolidatedLayout && <Analysis {...props} />}
 
         {/* Workspace — the re-homed destination for every old Undergrad output

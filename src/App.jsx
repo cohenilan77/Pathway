@@ -27,13 +27,14 @@ import {
 } from '../lib/candidate-stage-flow.js';
 import { processUndergradInput, runScheduledNagger } from '../lib/undergrad/engine.js';
 import { normalizeUndergradAdvisorOutput } from '../lib/undergrad/advisor-output.js';
+import { normalizeReminders } from '../lib/reminders.js';
 import { ensureUndergradState, completeTask } from '../lib/undergrad/store.js';
 import { syncRoadmap } from '../lib/undergrad/agents/roadmap-agent.js';
 import { isSchoolListRequest } from '../lib/candidate-facts.js';
 import { gateProgramReadyReply } from '../lib/program-ready-gate.js';
 import { PROGRAM_GENERATION_FAILURE_REPLY, hasValidProgramList, validateProgramList } from '../lib/program-validation.js';
 import { buildAdvisorFallbackMessage, isCvSubmissionMessage } from '../lib/advisor-fallback-message.js';
-import { buildReturningCandidateMessage } from '../lib/returning-candidate.js';
+import { buildReturningCandidateMessage, hasPendingQuestion } from '../lib/returning-candidate.js';
 import { normalizeUndergradProfile, normalizeUndergradPrograms } from '../lib/undergrad-profile.js';
 import { upcomingTestDatesPromptLine } from './lib/testDates.js';
 import { DEFAULT_STEPS as STEPS, UNDERGRAD_STEPS, TRACK_CONFIG, getTrackConfig, resolveTrack } from './trackConfig.js';
@@ -464,6 +465,12 @@ export default function App() {
   // Undergrad Candidate-Building Engine state (roadmap/tasks/calendar/reminders/
   // alerts/progress/notes/log). Undergraduate candidates only.
   const [undergrad, setUndergrad] = useState(null);
+  const [reminders, setReminders] = useState([]);
+  // The turn that got no reply, so the candidate can send it again in one tap.
+  const [failedTurn, setFailedTurn] = useState(null);
+  const [retryTurn, setRetryTurn] = useState(null);
+  // Set when a returning candidate lands on a question they had not answered.
+  const [resumedQuestion, setResumedQuestion] = useState(false);
   const [override, setOverride] = useState(0);
   const [showCvModal, setShowCvModal] = useState(false);
   const [showContactModal, setShowContactModal] = useState(false);
@@ -579,7 +586,13 @@ export default function App() {
           undergrad: data?.undergrad,
         });
         setChat(returnMessage ? [...loadedChat, { role: 'ai', channel: 'web', text: returnMessage }] : loadedChat);
+        if (!sessionStorage.getItem(returnWelcomeKey) && loadedChat.length > 1 && hasPendingQuestion(loadedChat)) {
+          setResumedQuestion(true);
+          sessionStorage.setItem(returnWelcomeKey, '1');
+        }
         if (returnMessage) sessionStorage.setItem(returnWelcomeKey, '1');
+        setReminders(normalizeReminders(data?.reminders));
+        setFailedTurn(null);
         setSessionId(data?.sessionId || createSessionId());
         setStepIdx(loadedStepIdx);
         setProfile(loadedProfile);
@@ -659,9 +672,9 @@ export default function App() {
   // Persist the candidate's session to their account, debounced
   useEffect(() => {
     if (!auth?.token || hydratedToken !== auth.token) return;
-    snapshotRef.current = { sessionId, chat, stepIdx, profile, scores, strengths, weaknesses, tasks, completedTasks, programs: normalizeProgramList(programs, { scores, scoreDetails: insights?.scoreDetails }) || programs, chosenSchools, cvText, cvFile, essayText, essaySchool, essayQuestion, essays, documents, scholarships, interviews, insights, narrative, narrativeText, narrativeTextUpdatedAt, narrativeCoaching, strategy, undergrad, override, staffEdits };
+    snapshotRef.current = { sessionId, chat, stepIdx, profile, scores, strengths, weaknesses, tasks, completedTasks, programs: normalizeProgramList(programs, { scores, scoreDetails: insights?.scoreDetails }) || programs, chosenSchools, cvText, cvFile, essayText, essaySchool, essayQuestion, essays, documents, scholarships, interviews, insights, narrative, narrativeText, narrativeTextUpdatedAt, narrativeCoaching, strategy, undergrad, reminders, override, staffEdits };
     if (chat.length > 1 || profile) sessionSaver.schedule(auth.token, snapshotRef.current);
-  }, [auth?.token, sessionId, chat, stepIdx, profile, scores, strengths, weaknesses, tasks, completedTasks, programs, chosenSchools, cvText, cvFile, essayText, essaySchool, essayQuestion, essays, documents, scholarships, interviews, insights, narrative, narrativeText, narrativeTextUpdatedAt, narrativeCoaching, strategy, undergrad, override, staffEdits, hydratedToken, sessionSaver]);
+  }, [auth?.token, sessionId, chat, stepIdx, profile, scores, strengths, weaknesses, tasks, completedTasks, programs, chosenSchools, cvText, cvFile, essayText, essaySchool, essayQuestion, essays, documents, scholarships, interviews, insights, narrative, narrativeText, narrativeTextUpdatedAt, narrativeCoaching, strategy, undergrad, reminders, override, staffEdits, hydratedToken, sessionSaver]);
 
   const showToast = useCallback((msg) => {
     setToast(msg);
@@ -797,7 +810,7 @@ export default function App() {
     setTasks(null); setCompletedTasks({});
     setPrograms(null); setChosenSchools(null); setCvText(''); setCvFile(null); setEssayText(''); setEssaySchool('');
     setEssayQuestion(''); setEssays({}); setDocuments([]); setInterviews({});
-    setInsights(null); setNarrative(null); setNarrativeText(null); setNarrativeTextUpdatedAt(null); setNarrativeCoaching(null); setStrategy(null); setUndergrad(null); setOverride(0);
+    setInsights(null); setNarrative(null); setNarrativeText(null); setNarrativeTextUpdatedAt(null); setNarrativeCoaching(null); setStrategy(null); setUndergrad(null); setReminders([]); setFailedTurn(null); setOverride(0);
     if (auth?.token) {
       sessionSaver.cancel();
       sessionSaver.schedule(auth.token, { sessionId: nextSessionId, staffEdits });
@@ -1000,6 +1013,8 @@ export default function App() {
     const newChat = [...baseChat, userMsg];
     setChat(newChat);
     setInput('');
+    setFailedTurn(null);
+    setResumedQuestion(false);
     setBusy(true);
 
     // School-list requests run AdvisorAgent's up-to-4-attempt retry loop
@@ -1357,8 +1372,9 @@ export default function App() {
             : [...prev, { role: 'ai', channel: 'web', text: displayText }];
         });
       } else {
-        setChat(baseChat);
-        showToast('The Advisor is temporarily unavailable. Please try again.');
+        const message = 'Your message did not get a reply. Nothing is lost, please try again.';
+        setChat([...baseChat, userMsg, { role: 'ai', channel: 'web', text: message }]);
+        setFailedTurn({ text: t, extras: requestExtras, baseChat, message });
       }
     } catch (error) {
       const message = buildAdvisorFallbackMessage({
@@ -1369,12 +1385,27 @@ export default function App() {
         requestedProgramList: requestsFirstProgramList || explicitRegenerateProgramList,
       });
       setChat([...baseChat, userMsg, { role: 'ai', channel: 'web', text: message }]);
-      showToast(message);
+      setFailedTurn({ text: t, extras: requestExtras, baseChat, message });
     } finally {
       clearTimeout(timeoutId);
       setBusy(false);
     }
   }, [input, chat, busy, aiConfig, plan, scores, profile, programs, chosenSchools, narrative, cvText, completedTasks, language, sessionId, saveDocument, candTab, showToast]);
+
+  // Sends the failed message again from the conversation as it was before it,
+  // so neither the message nor the error text is repeated.
+  const retryLastTurn = useCallback(() => {
+    if (busy || !failedTurn) return;
+    setChat(failedTurn.baseChat);
+    setRetryTurn(failedTurn);
+    setFailedTurn(null);
+  }, [busy, failedTurn]);
+
+  useEffect(() => {
+    if (!retryTurn || busy) return;
+    setRetryTurn(null);
+    send(retryTurn.text, retryTurn.extras);
+  }, [retryTurn, busy, send]);
 
   // Sends a silent idle check-in to the AI without showing a user message in chat.
   // Only the AI response appears.
@@ -1654,6 +1685,7 @@ export default function App() {
     narrative, setNarrative,
     narrativeText, setNarrativeText, narrativeTextUpdatedAt, setNarrativeTextUpdatedAt, narrativeCoaching, strategy,
     undergrad, setUndergradTaskStatus, acknowledgeReminder, regenerateRoadmap,
+    reminders, setReminders, failedTurn, retryLastTurn, resumedQuestion,
     sessionId, chat, setChat, input, setInput, busy,
     STEPS: currentSteps, UNDERGRAD_STEPS, stepIdx,
     currentConfig, currentTrack,

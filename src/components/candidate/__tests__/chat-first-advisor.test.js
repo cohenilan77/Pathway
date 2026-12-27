@@ -148,8 +148,10 @@ test('deriveNarrativeProgress: complete once N1-N4 are all answered', () => {
 });
 
 test('production conversational advisor parses multiline fixed choices inline', () => {
-  assert.match(conversational, /const OPTIONS_PATTERN = \/→\\s\*\(\[\\s\\S\]\+\)\$\//);
-  assert.match(conversational, /OPTIONS_TRAILING_PROMPT/);
+  const turn = readFileSync(path.join(here, '../../../../lib/advisor-turn.js'), 'utf8');
+  assert.match(conversational, /parseOptions[\s\S]*lib\/advisor-turn\.js/);
+  assert.match(turn, /const OPTIONS_PATTERN = \/→\\s\*\(\[\\s\\S\]\+\)\$\//);
+  assert.match(turn, /OPTIONS_TRAILING_PROMPT/);
   assert.match(conversational, /parsed\.options\.map/);
 });
 
