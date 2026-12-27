@@ -876,7 +876,7 @@ export default function App() {
   const showToast = useCallback((msg) => {
     setToast(msg);
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = setTimeout(() => setToast(''), 2600);
+    toastTimerRef.current = setTimeout(() => setToast(''), Math.max(2600, String(msg || '').length * 70));
   }, []);
 
   const saveDocument = useCallback((doc) => {
@@ -2480,11 +2480,13 @@ export default function App() {
   return (
     <div style={{ fontFamily: screen === 'candidate' ? "'Albert Sans',system-ui,sans-serif" : "'Public Sans',system-ui,sans-serif", color: screen === 'candidate' ? '#33405e' : '#1c2433', minHeight: '100vh', background: screen === 'candidate' ? 'linear-gradient(180deg,#faf7f2 0%,#f6f1e8 100%)' : '#eef1fc' }}>
       {toast && (
-        <div className="pp-toast" style={{
+        <div className="pp-toast" role="status" style={{
           position: 'fixed', left: '50%', bottom: 28, transform: 'translateX(-50%)',
           background: screen === 'candidate' ? '#141b34' : '#16233f', color: '#fff', padding: '12px 22px', borderRadius: 10,
           fontSize: 14, fontWeight: 600, boxShadow: '0 12px 30px rgba(15,26,48,.32)',
-          zIndex: 9999, animation: 'pwFade .25s ease', whiteSpace: 'nowrap',
+          zIndex: 9999, animation: 'pwFade .25s ease',
+          // The candidate's message wraps on a narrow screen instead of running off it.
+          ...(screen === 'candidate' ? { width: 'max-content', maxWidth: 'calc(100vw - 32px)', boxSizing: 'border-box' } : { whiteSpace: 'nowrap' }),
         }}>
           {toast}
         </div>
