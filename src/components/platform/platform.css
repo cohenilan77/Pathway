@@ -168,6 +168,7 @@
 .pp .pp-editor textarea { position:relative; display:block; width:100%; min-height:320px; }
 .pp-notes { display:flex; flex-direction:column; gap:4px; border-top:1px solid var(--line); padding-top:14px; }
 .pp-notes h2 { font-size:15px; font-weight:600; margin:0 0 4px; }
+.pp-notes h3 { font-size:13px; font-weight:600; color:var(--mid); margin:10px 0 0; }
 .pp-notes button { text-align:start; padding:8px 10px; border-radius:8px; }
 .pp-notes button small { display:block; font-size:13px; color:var(--mid); }
 .pp-notes button:hover { background:var(--hov); }

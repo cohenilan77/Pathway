@@ -53,6 +53,12 @@ export default function EssaysScreen(props) {
   const notes = useMemo(() => essayNotes(review, essayText), [review, essayText]);
   const pieces = useMemo(() => markPieces(essayText, notes), [essayText, notes]);
   const openNotes = notes.filter(note => !note.done).length;
+  const noteRow = note => (
+    <button type="button" key={note.index} aria-pressed={note.index === noteIndex} onClick={() => onSelectNote(note.index)}>
+      <span dir="auto">{note.issue || note.suggestion}</span>
+      <small>{note.done ? (note.done.kind === 'accepted' ? 'Accepted' : 'Left as it is') : note.at != null ? '' : 'General note'}</small>
+    </button>
+  );
   const draft = !!essayText.trim();
   const versions = (documents || []).filter(doc => doc.type === 'essay' && (doc.linkedSchool || '') === (essaySchool || '') && doc.status !== 'Archived')
     .sort((a, b) => Number(b.updatedAt || b.createdAt || 0) - Number(a.updatedAt || a.createdAt || 0));
@@ -138,13 +144,15 @@ export default function EssaysScreen(props) {
 
         {notes.length > 0 && (
           <section className="pp-notes" aria-label="Notes on this draft">
+            {/* The heading counts only what is listed under it. */}
             <h2>{openNotes ? `${plural(openNotes, 'note')} to look at` : 'Every note looked at'}</h2>
-            {notes.map(note => (
-              <button type="button" key={note.index} aria-pressed={note.index === noteIndex} onClick={() => onSelectNote(note.index)}>
-                <span dir="auto">{note.issue || note.suggestion}</span>
-                <small>{note.done ? (note.done.kind === 'accepted' ? 'Accepted' : 'Left as it is') : note.at != null ? '' : 'General note'}</small>
-              </button>
-            ))}
+            {notes.filter(note => !note.done).map(noteRow)}
+            {openNotes < notes.length && (
+              <>
+                <h3>{`Done (${notes.length - openNotes})`}</h3>
+                {notes.filter(note => note.done).map(noteRow)}
+              </>
+            )}
           </section>
         )}
         {(review || saved.length > 0) && (
