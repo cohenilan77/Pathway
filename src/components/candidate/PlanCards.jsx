@@ -41,7 +41,8 @@ export default function PlanCards({ plan, setShowContactModal, planRequest }) {
                 ))}
               </ul>
               {item.limit && <p style={{ fontSize: 12.5, lineHeight: 1.45, color: '#5a6a8f', margin: '0 0 16px' }}>{item.limit}</p>}
-              <button onClick={() => setShowContactModal(item.key)} disabled={active} style={{
+              {/* There is nothing to request in the free plan once a paid one is on. */}
+              {!(item.key === 'free' && !active) && <button onClick={() => setShowContactModal(item.key)} disabled={active} style={{
                 marginTop: 'auto',
                 background: active ? 'none' : '#2f52e6',
                 color: active ? '#5a6a8f' : '#ffffff',
@@ -50,7 +51,7 @@ export default function PlanCards({ plan, setShowContactModal, planRequest }) {
                 cursor: active ? 'default' : 'pointer', fontFamily: 'inherit',
               }}>
                 {active ? 'Current plan' : `Request ${item.name}`}
-              </button>
+              </button>}
             </section>
           );
         })}

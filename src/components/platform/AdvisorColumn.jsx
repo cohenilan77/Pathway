@@ -10,6 +10,13 @@ import { SendIcon, ClipIcon, OkIcon } from './icons.jsx';
 import ScreenHint from './ScreenHint.jsx';
 import { PLAN_UPGRADE_MESSAGE } from '../../../lib/plan-catalog.js';
 
+// Sent and matched as they are; shown in plainer words.
+const PLAIN = { 'Recommend my portfolio': 'Recommend schools for me' };
+const CONFIRMED = 'I confirm these target schools: ';
+const plain = text => (String(text).startsWith(CONFIRMED)
+  ? `My schools: ${text.slice(CONFIRMED.length).replace(/\.$/, '').split(' | ').join(', ')}.`
+  : PLAIN[text] || text);
+
 export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
   const { NumberAnswer, ToolStatusLine, openingLine, isAction, isUnsure } = parts;
   const { visibleChat, lastIndex, busy, activeReminder, now, reminders } = view;
@@ -45,7 +52,7 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
         {failed && <div className="pp-acts"><button type="button" onClick={on.retry}>Try again</button></div>}
         {parsed && (
           <div className="pp-acts">
-            {parsed.options.map(option => <button type="button" key={option} onClick={() => on.option(option)} disabled={busy}><span dir="auto">{option}</span></button>)}
+            {parsed.options.map(option => <button type="button" key={option} onClick={() => on.option(option)} disabled={busy}><span dir="auto">{plain(option)}</span></button>)}
           </div>
         )}
         {number && <NumberAnswer key={asked} spec={number} question={asked} onAnswer={on.reply} />}
@@ -68,6 +75,9 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
     );
   };
 
+  // Read aloud as it is shown: the card stands in for the plan message.
+  const spoken = text => view.history(view.payment ? String(text || '').replace(PLAN_UPGRADE_MESSAGE, '') : text || '');
+
   const card = view.result && <div className="pp-phone-only">{view.result}</div>;
   const asksSchools = visibleChat.reduce((found, message, index) => (message.role === 'ai' && message.text.includes('Do you want me to recommend') ? index : found), -1);
 
@@ -83,7 +93,7 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
             <React.Fragment key={index}>
               {index === asksSchools && card}
               {message.role === 'user'
-                ? <div className="pp-you" dir="auto" data-latest={latest || undefined}>{openingLine(message)}</div>
+                ? <div className="pp-you" dir="auto" data-latest={latest || undefined}>{plain(openingLine(message))}</div>
                 : (
                   <div className="pp-say" data-latest={latest || undefined}>
                     {latest && !activeReminder
@@ -136,7 +146,7 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
         <button type="submit" className="pp-send" disabled={busy || !view.input.trim()} aria-label="Send message"><SendIcon /></button>
       </form>
       <p className="pp-saved">Saved to your account. Your Pathway team can read this chat.</p>
-      <p className="pp-vh" aria-live="polite">{busy ? '' : activeReminder ? `Reminder due: ${activeReminder.title}` : parseOptions(view.latestAiText)?.mainText || view.latestAiText}</p>
+      <p className="pp-vh" aria-live="polite">{busy ? '' : activeReminder ? `Reminder due: ${activeReminder.title}` : spoken(parseOptions(view.latestAiText)?.mainText || view.latestAiText)}</p>
     </div>
   );
 }

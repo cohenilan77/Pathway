@@ -1046,3 +1046,5 @@ input::placeholder, textarea::placeholder { color: #97a3c0; }
     grid-template-columns: minmax(0, 1fr) !important;
   }
 }
+
+.pw-file:focus-within { outline:2px solid #1747d1; outline-offset:2px; }

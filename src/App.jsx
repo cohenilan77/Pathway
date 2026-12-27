@@ -2078,14 +2078,14 @@ export default function App() {
             </p>
 
             {/* File upload row */}
-            <label style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#f4f6fb', border: '1.5px dashed #c5cde0', borderRadius: 10, padding: '11px 16px', cursor: 'pointer', marginBottom: 12, fontSize: 13, color: '#6b7280', fontWeight: 600, fontFamily: 'inherit' }}>
+            <label className="pw-file" style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 10, background: '#f4f6fb', border: '1.5px dashed #c5cde0', borderRadius: 10, padding: '11px 16px', cursor: 'pointer', marginBottom: 12, fontSize: 13, color: '#6b7280', fontWeight: 600, fontFamily: 'inherit' }}>
               <svg viewBox="0 0 24 24" width="17" height="17" style={{ fill: 'none', stroke: '#5b46e0', strokeWidth: '1.8', strokeLinecap: 'round', strokeLinejoin: 'round', flexShrink: 0 }}>
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" />
               </svg>
               {cvFileTextDraft
                 ? (cvFileDraft ? `File loaded: ${cvFileDraft.name}` : 'File text loaded')
                 : 'Upload PDF or Word (.docx) under 3 MB'}
-              <input type="file" accept=".txt,.rtf,.pdf,.docx" onChange={handleFileUpload} style={{ display: 'none' }} />
+              <input type="file" accept=".txt,.rtf,.pdf,.docx" onChange={handleFileUpload} aria-label="Upload your CV file" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, cursor: 'pointer' }} />
             </label>
 
             {/* Extracted file text — shown so the candidate can see and edit what
@@ -2127,7 +2127,7 @@ export default function App() {
             </div>
 
             <div style={{ borderTop: '1px dashed #d7ddec', margin: '14px 0 14px', padding: '14px 0 0' }}>
-              <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '.5px', color: '#9aa3b5', marginBottom: 4 }}>ADDITIONAL BACKGROUND DUMP <span style={{ color: '#b6bdcd', fontWeight: 400, textTransform: 'none', letterSpacing: 0 }}>(optional)</span></div>
+              <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '.5px', color: '#9aa3b5', marginBottom: 4 }}>ANYTHING ELSE TO ADD <span style={{ color: '#b6bdcd', fontWeight: 400, textTransform: 'none', letterSpacing: 0 }}>(optional)</span></div>
               <div style={{ fontSize: 12, color: '#8a93a3', marginBottom: 8, lineHeight: 1.5 }}>
                 Use this for honors, awards, major achievements, goals, recommenders, or context missing from the CV.
               </div>

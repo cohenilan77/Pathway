@@ -707,7 +707,7 @@ export default function Analysis({ setCandTab, scores, strengths, weaknesses, pr
             no scores yet should not show a wall of "incomplete" bars. */}
         {scores && (
           <>
-            <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: '1.4px', color: '#3a63ff', marginBottom: 10 }}>PROFILE BREAKDOWN · {scoreItems.length} KPIs</div>
+            <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: '1.4px', color: '#3a63ff', marginBottom: 10 }}>PROFILE BREAKDOWN · {scoreItems.length} areas</div>
             <div style={{ background: '#ffffff', borderRadius: 20, padding: '28px 26px', border: '1px solid #e3ebfa', boxShadow: '0 18px 40px rgba(30,45,90,.05)', marginBottom: 24 }}>
               {scoreItems.map((item, i) => (
                 <ScoreBar

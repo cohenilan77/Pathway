@@ -444,7 +444,7 @@ export default function AdvisorConversational({
   const prevChosen = useRef(chosenSchools?.length || 0);
   useEffect(() => {
     if (!!cvText && !prevCv.current && lastUserText.startsWith('Here is my CV')) {
-      setMilestones(m => [...m, { id: `cv-${Date.now()}`, anchor: visibleChat.length, text: 'CV saved — profile updated' }]);
+      setMilestones(m => [...m, { id: `cv-${Date.now()}`, anchor: visibleChat.length, text: column ? 'CV saved. Your profile is up to date.' : 'CV saved — profile updated' }]);
     }
     prevCv.current = !!cvText;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -452,7 +452,7 @@ export default function AdvisorConversational({
   useEffect(() => {
     const count = chosenSchools?.length || 0;
     if (count > 0 && prevChosen.current === 0 && lastUserText.startsWith('I confirm these target')) {
-      setMilestones(m => [...m, { id: `targets-${Date.now()}`, anchor: visibleChat.length, text: `Targets confirmed — ${count} school${count === 1 ? '' : 's'} in your portfolio` }]);
+      setMilestones(m => [...m, { id: `targets-${Date.now()}`, anchor: visibleChat.length, text: column ? `${count} school${count === 1 ? '' : 's'} added to your plan` : `Targets confirmed — ${count} school${count === 1 ? '' : 's'} in your portfolio` }]);
     }
     prevChosen.current = count;
     // eslint-disable-next-line react-hooks/exhaustive-deps
