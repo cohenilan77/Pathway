@@ -20,6 +20,8 @@ import { needsCandidateDetailsConfirm } from '../../../lib/onboarding.js';
 import { LANGUAGES } from '../../constants.js';
 import { downloadAsPdf, downloadAsDocx } from '../../lib/documentExport.js';
 import CandidateBell from './CandidateBell.jsx';
+import PlatformShell from '../platform/PlatformShell.jsx';
+import { usesPlatformShell } from '../../lib/platformShell.js';
 import { useNow } from '../../lib/useNow.js';
 import { activeReminders } from '../../../lib/undergrad/candidate-view.js';
 import { getTrackConfig } from '../../trackConfig.js';
@@ -1368,6 +1370,44 @@ export default function CandidatePortal(props) {
       </div>
     </div>
   );
+
+  // The platform shell shows the same screens in a new frame. See
+  // src/lib/platformShell.js for the switch.
+  if (usesPlatformShell(trackConfig.key)) {
+    const screens = (key) => ({
+      dashboard: <Dashboard {...props} onTalkToHuman={() => handleNavClick('chat')} />,
+      analysis: <Analysis {...props} />,
+      documents: <Documents {...props} />,
+      documentDepository: <DocumentDepositoryPage documents={documents} setCandTab={setCandTab} send={send} archiveDocument={archiveDocument} showToast={showToast} />,
+      scholarships: <Scholarships {...props} />,
+      community: <CommunityHub {...props} />,
+      settings: <Settings {...props} />,
+    })[key] || null;
+    return (
+      <>
+        {showOnboarding && !onboardingDismissed && <OnboardingModal send={send} busy={busy} onDismiss={() => setOnboardingDismissed(true)} />}
+        {needsCandidateDetailsConfirm(authUser, profile) && <ConfirmDetailsStep authUser={authUser} saveUserDetails={saveUserDetails} />}
+        <PlatformShell
+          {...props}
+          screens={screens}
+          isPlanLocked={isPlanLocked}
+          currentPlan={currentPlan}
+          name={name}
+          initials={initials}
+          candidateAlerts={candidateAlerts}
+          coachReminders={coachReminders}
+          unreadReplies={unreadReplies}
+          openReminderId={openReminderId}
+          setOpenReminderId={setOpenReminderId}
+          now={now}
+          bellKey={`pathway_candidate_alerts_${authUser?.id || authUser?.email || name}`}
+          onHelp={handleHelp}
+          onSignOut={handleSignOut}
+        />
+        {showHelp && <HelpModal authToken={authToken} sessionId={sessionId} onClose={() => setShowHelp(false)} />}
+      </>
+    );
+  }
 
   return (
     <div className="pw-shell" style={{ display: 'flex', height: '100vh', overflow: 'hidden', background: 'linear-gradient(180deg,#f2f6ff 0%,#eef4ff 100%)', fontFamily: "'Albert Sans',system-ui,sans-serif", color: '#38456b', WebkitFontSmoothing: 'antialiased' }}>

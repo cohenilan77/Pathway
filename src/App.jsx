@@ -1879,6 +1879,7 @@ export default function App() {
     undergrad, setUndergradTaskStatus, acknowledgeReminder, regenerateRoadmap,
     reminders, setReminders, failedTurn, retryLastTurn, resumedQuestion,
     sessionId, chat, setChat, input, setInput, busy,
+    sessionLoading: !!auth?.token && hydratedToken !== auth.token,
     STEPS: currentSteps, UNDERGRAD_STEPS, stepIdx,
     currentConfig, currentTrack,
     profile, scores, setScores, strengths, weaknesses, programs, chosenSchools, setChosenSchools, reopenProgramSelection, confirmTargetSchools, insights, essayReview,

@@ -18,6 +18,8 @@ import { needsProgramRecovery } from '../../../lib/program-ready-gate.js';
 import { deriveNarrativeProgress } from '../../lib/narrativeProgress.js';
 import { N1_QUESTION } from '../../../lib/selection-continuity.js';
 import NarrativeModal from './AdvisorNarrativeModal.jsx';
+import AdvisorColumn from '../platform/AdvisorColumn.jsx';
+import { stepActions } from '../../lib/stepActions.js';
 import AdvisorTracker from './AdvisorTracker.jsx';
 import Icon from './AdvisorIcon.jsx';
 import './advisor.css';
@@ -299,6 +301,7 @@ export default function AdvisorConversational({
   setShowCvModal, cvText, narrative, setNarrative, chosenSchools, setChosenSchools, confirmTargetSchools, setCandTab, authUser, signOut,
   essays, tasks, completedTasks, setCompletedTasks, undergrad, setUndergradTaskStatus, plan,
   reminders, setReminders, openReminderId, setOpenReminderId, failedTurn, retryLastTurn, resumedQuestion,
+  column = false,
 }) {
   const bodyRef = useRef(null);
   const focusRef = useRef(null);
@@ -352,7 +355,10 @@ export default function AdvisorConversational({
   useEffect(() => {
     const body = bodyRef.current;
     if (!body) return;
-    body.scrollTop = showHistory ? Math.max(0, (focusRef.current?.offsetTop || 0) - 12) : 0;
+    // The column keeps the whole thread and shows the latest message from its top.
+    const latest = column ? body.querySelector('[data-latest]') : null;
+    body.scrollTop = column ? Math.max(0, latest ? latest.offsetTop - 16 : body.scrollHeight)
+      : showHistory ? Math.max(0, (focusRef.current?.offsetTop || 0) - 12) : 0;
     // The button just pressed is gone. Keep keyboard users at the new question.
     if (!busy && document.activeElement === document.body && visibleChat.length > 1) focusRef.current?.focus({ preventScroll: true });
   }, [visibleChat.length, busy, showHistory]);
@@ -517,16 +523,7 @@ export default function AdvisorConversational({
       field?.setSelectionRange?.(prompt.length, prompt.length);
     }, 0);
   };
-  const setTaskDone = (source, ref, done) => {
-    if (source === 'engine') setUndergradTaskStatus?.(ref, done ? 'done' : 'todo');
-    else setCompletedTasks?.(prev => ({ ...(prev || {}), [ref]: done }));
-  };
-  const toggleStep = (step) => {
-    setTaskDone(step.source, step.ref, !step.done);
-    const linked = findReminder(reminders, 'task', step.ref);
-    if (!step.done && linked) setReminders(list => completeReminder(list, linked.id));
-  };
-  const remindStep = (step, dueAt) => setReminders(list => addReminder(list, { title: step.title, kind: step.kind, ref: step.ref || step.id, dueAt }));
+  const { setTaskDone, toggleStep, remindStep } = stepActions({ reminders, setReminders, setCompletedTasks, setUndergradTaskStatus });
 
   // Reminders inside the chat
   const { due } = splitReminders(reminders, now);
@@ -639,6 +636,29 @@ export default function AdvisorConversational({
   const latestAsks = isOpenQuestion(lastMessage);
   const showChips = chips.length > 0 && !latestAsks && !failedTurn && !showNarrativeCTA && !showProgramRecovery && lastMessage?.role === 'ai' && endState === 'idle';
 
+  const narrativeModal = (
+    <>
+      {showNarrativeModal && !isUndergrad && (
+        <NarrativeModal onClose={() => setShowNarrativeModal(false)} onChoose={handleNarrativeChoose} />
+      )}
+    </>
+  );
+
+  if (column) {
+    return (
+      <>
+        <AdvisorColumn
+          view={{ visibleChat, lastIndex, milestones, markNotes, activeReminder, showNarrativeCTA, showProgramRecovery, showChips, chips, busy, input, cvText, failedTurn, reminderStep, showEndForNow, isUndergrad, category: profile?.category, firstName, resumedQuestion, reminders, now, hasPrograms, isConfirmed, programCount: normalizedPrograms.length, latestAiText }}
+          on={{ option: handleInlineOption, reply, send, retry: retryLastTurn, setInput, setReminderStep, setReminders, endChat: handleEndChat, cv: () => setShowCvModal(true), narrative: () => setShowNarrativeModal(true), schools: () => setCandTab('schools'), finishReminder, answerReminder, closeReminder, moveReminder: id => { setReminders(list => moveReminder(list, id, tomorrowMorning())); setOpenReminderId?.(null); } }}
+          parts={{ NumberAnswer, ToolStatusLine, openingLine, isAction: option => ACTION_OPTION.test(option), isUnsure: option => UNSURE_OPTION.test(option) }}
+          bodyRef={bodyRef}
+          inputRef={inputRef}
+        />
+        {narrativeModal}
+      </>
+    );
+  }
+
   return (
     <>
       <div className="pa-root">
@@ -720,9 +740,7 @@ export default function AdvisorConversational({
       </div>
 
       {/* Outside the sized container so it can cover the whole window. */}
-      {showNarrativeModal && !isUndergrad && (
-        <NarrativeModal onClose={() => setShowNarrativeModal(false)} onChoose={handleNarrativeChoose} />
-      )}
+      {narrativeModal}
     </>
   );
 }

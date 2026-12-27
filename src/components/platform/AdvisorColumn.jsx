@@ -1,0 +1,119 @@
+/*
+ * The advisor as a column beside the work. Presentation only: every answer,
+ * reminder and choice goes through the handlers in AdvisorConversational.
+ */
+import React from 'react';
+import { renderFormattedText } from '../../lib/formatText.jsx';
+import { numberQuestion, parseOptions, splitQuestion } from '../../../lib/advisor-turn.js';
+import { findReminder, formatReminderTime, addReminder, reminderChoices } from '../../../lib/reminders.js';
+import { SendIcon, ClipIcon, OkIcon } from './icons.jsx';
+
+export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
+  const { NumberAnswer, ToolStatusLine, openingLine, isAction, isUnsure } = parts;
+  const { visibleChat, lastIndex, busy, activeReminder, now, reminders } = view;
+
+  const question = (message, parsed) => {
+    const text = parsed ? parsed.mainText : message.text;
+    const { lead, question: asked, after } = splitQuestion(text);
+    const failed = view.failedTurn && view.failedTurn.message === message.text;
+    const number = parsed ? null : numberQuestion(asked);
+    const aboutThem = !!asked && !!view.category && !failed && !parsed?.options.some(isAction);
+    const existing = asked ? findReminder(reminders, 'question', asked) : null;
+    return (
+      <>
+        {view.resumedQuestion && asked && <p>{`Welcome back${view.firstName ? `, ${view.firstName}` : ''}. This is where you stopped.`}</p>}
+        {lead && <div dir="auto">{renderFormattedText(lead)}</div>}
+        {asked && <p className="pp-ask" dir="auto">{asked}</p>}
+        {after && <div dir="auto">{renderFormattedText(after)}</div>}
+        {failed && <div className="pp-acts"><button type="button" onClick={on.retry}>Try again</button></div>}
+        {parsed && (
+          <div className="pp-acts">
+            {parsed.options.map(option => <button type="button" key={option} onClick={() => on.option(option)} disabled={busy}><span dir="auto">{option}</span></button>)}
+          </div>
+        )}
+        {number && <NumberAnswer key={asked} spec={number} question={asked} onAnswer={on.reply} />}
+        {view.reminderStep === 'choose' && (
+          <div className="pp-acts" role="group" aria-label="When should I ask you again?">
+            {reminderChoices(now, { student: view.isUndergrad }).map(choice => (
+              <button type="button" key={choice.label} onClick={() => { on.setReminders(items => addReminder(items, { title: asked, kind: 'question', ref: asked, dueAt: choice.dueAt })); on.setReminderStep(null); }}>{choice.label}</button>
+            ))}
+          </div>
+        )}
+        {existing && existing.dueAt > now && <p className="pp-note">{`Reminder set: ${formatReminderTime(existing.dueAt, now)}. You can turn it off in the bell.`}</p>}
+        {(aboutThem || (view.showEndForNow && parsed)) && (
+          <div className="pp-quiet-row">
+            {aboutThem && !parsed?.options.some(isUnsure) && <button type="button" onClick={() => on.send('I’m not sure yet.')}>Not sure yet</button>}
+            {aboutThem && !existing && view.reminderStep !== 'choose' && <button type="button" onClick={() => on.setReminderStep('choose')}>Remind me later</button>}
+            {view.showEndForNow && parsed && <button type="button" onClick={on.endChat}>End for now</button>}
+          </div>
+        )}
+      </>
+    );
+  };
+
+  return (
+    <div className="pp-chat">
+      <div className="pp-log" ref={bodyRef} tabIndex={0} role="region" aria-label="Conversation with your AI advisor">
+        {!visibleChat.length && !busy && <p>Ask a question, or add your CV to start.</p>}
+        {visibleChat.map((message, index) => {
+          const parsed = message.role === 'ai' ? parseOptions(message.text) : null;
+          const latest = index === lastIndex;
+          const milestone = view.milestones.find(item => item.anchor === index + 1);
+          return (
+            <React.Fragment key={index}>
+              {message.role === 'user'
+                ? <div className="pp-you" dir="auto" data-latest={latest || undefined}>{openingLine(message)}</div>
+                : (
+                  <div className="pp-say" data-latest={latest || undefined}>
+                    {latest && !activeReminder
+                      ? question(message, parsed)
+                      : <div dir="auto">{renderFormattedText(parsed ? parsed.mainText : message.text)}</div>}
+                  </div>
+                )}
+              {milestone && <p className="pp-mile">{milestone.text}</p>}
+              {view.markNotes.filter(note => note.anchor === index + 1).map(note => <p className="pp-say" key={note.id}>{note.text}</p>)}
+            </React.Fragment>
+          );
+        })}
+        {activeReminder && (
+          <div className="pp-say" data-latest>
+            <p className="pp-note pp-late">Reminder, due now</p>
+            <p className="pp-ask" dir="auto">{activeReminder.title}</p>
+            <div className="pp-acts">
+              {activeReminder.kind === 'task'
+                ? <button type="button" onClick={() => on.finishReminder(activeReminder)}>Done</button>
+                : <button type="button" onClick={() => on.answerReminder(activeReminder)}>Answer now</button>}
+              {activeReminder.kind !== 'question' && <button type="button" onClick={() => { on.closeReminder(activeReminder.id); on.send(`Help me with this step: ${activeReminder.title}. Give me one small thing I can do first.`); }}>Help me start</button>}
+              <button type="button" onClick={() => on.moveReminder(activeReminder.id)}>Remind me tomorrow</button>
+              <button type="button" onClick={() => on.closeReminder(activeReminder.id)}>Back to our chat</button>
+            </div>
+          </div>
+        )}
+        {!activeReminder && view.showNarrativeCTA && (
+          <div className="pp-acts"><button type="button" onClick={on.narrative}>Next: build your narrative strategy</button></div>
+        )}
+        {!activeReminder && view.showProgramRecovery && (
+          <div className="pp-acts"><button type="button" disabled={busy} onClick={() => on.send('Generate my complete school list now. I cannot see any schools in Chat or Analysis.')}>Generate my school list</button></div>
+        )}
+        {!activeReminder && view.hasPrograms && !view.isConfirmed && !busy && (
+          <div className="pp-acts"><button type="button" onClick={on.schools}>{`Choose from your school list (${view.programCount})`}</button></div>
+        )}
+        <ToolStatusLine busy={busy} message={visibleChat.filter(m => m.role === 'user').slice(-1)[0]?.text} />
+        {!activeReminder && view.showChips && (
+          <div className="pp-acts">
+            {view.chips.map(chip => <button type="button" key={chip.label} onClick={() => (chip.upload ? on.cv() : on.send(chip.msg))}>{chip.label}</button>)}
+          </div>
+        )}
+      </div>
+      <form className="pp-compose" onSubmit={event => { event.preventDefault(); if (view.input.trim() && !busy) on.reply(view.input); }}>
+        {view.cvText
+          ? <span className="pp-cv" role="img" aria-label="CV received" title="CV received"><OkIcon /></span>
+          : <button type="button" className="pp-cv" onClick={on.cv} title="Upload CV" aria-label="Upload CV"><ClipIcon /></button>}
+        <input ref={inputRef} id="pp-input" value={view.input} onChange={event => on.setInput(event.target.value)} disabled={busy} dir="auto" autoComplete="off" placeholder="Ask, or tell me what changed" aria-label="Answer in your own words" />
+        <button type="submit" className="pp-send" disabled={busy || !view.input.trim()} aria-label="Send message"><SendIcon /></button>
+      </form>
+      <p className="pp-saved">Saved to your account. Your Pathway team can read this chat.</p>
+      <p className="pp-vh" aria-live="polite">{busy ? '' : activeReminder ? `Reminder due: ${activeReminder.title}` : parseOptions(view.latestAiText)?.mainText || view.latestAiText}</p>
+    </div>
+  );
+}

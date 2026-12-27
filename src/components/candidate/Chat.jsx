@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { chatT, chatDir, formatChatDate } from '../../lib/chatI18n.js';
+import StrategistColumn from '../platform/StrategistColumn.jsx';
 
-export default function Chat({ authUser, authToken, showToast, language, setStrategistUnread }) {
+export default function Chat({ authUser, authToken, showToast, language, setStrategistUnread, column = false }) {
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
@@ -109,6 +110,17 @@ const OPTIONS_PATTERN = /→\s*(.+)$/;
     justifyContent: 'center',
     boxShadow: '0 8px 18px rgba(58,99,255,.36)',
   };
+
+  if (column) {
+    const thread = messages.filter(m => m.senderRole !== 'system' && m.senderRole !== 'ai' && m.channel !== 'advisor');
+    return (
+      <StrategistColumn
+        dir={dir} language={language} thread={thread} loading={loading} loadError={loadError}
+        input={input} setInput={setInput} sending={sending} send={send} onKey={handleKey}
+        endRef={messagesEndRef} parseOptions={parseOptions}
+      />
+    );
+  }
 
   return (
     <div dir={dir} className="pw-chat-page" style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '30px 36px' }}>

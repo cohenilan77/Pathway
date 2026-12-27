@@ -1,0 +1,231 @@
+/*
+ * The platform shell: the advisor on the left, the work on the right. It shows
+ * the existing screens and handlers in a new frame. CandidatePortal keeps the
+ * overlays and the rules about plans.
+ */
+import React, { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import Advisor from '../candidate/Advisor.jsx';
+import Chat from '../candidate/Chat.jsx';
+import CandidateBell from '../candidate/CandidateBell.jsx';
+import ErrorBoundary from '../shared/ErrorBoundary.jsx';
+import PlanScreen from './PlanScreen.jsx';
+import { AdvisorIcon, EssaysIcon, LockIcon, PlanIcon, ProfileIcon, SchoolsIcon } from './icons.jsx';
+import { LANGUAGES } from '../../constants.js';
+import { planName, planRequiredMessage } from '../../../lib/plan-catalog.js';
+import './platform.css';
+
+const FONTS = 'https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Literata:opsz,wght@7..72,400;7..72,500&display=swap';
+const ADVISOR_KEYS = new Set(['advisor', 'studentProfile', 'chat']);
+const ESSAY_DOCS = new Set(['editor', 'insights']);
+
+function useFonts() {
+  useEffect(() => {
+    if (document.querySelector(`link[href="${FONTS}"]`)) return;
+    const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: FONTS });
+    document.head.appendChild(link);
+  }, []);
+}
+
+// A short cross-fade between screens, where the browser can and motion is wanted.
+function transition(update) {
+  if (!document.startViewTransition || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return update();
+  document.startViewTransition(() => flushSync(update));
+  return undefined;
+}
+
+function AccountMenu({ items, name, initials, plan, language, setLanguage }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef(null);
+  const button = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const down = event => { if (!box.current?.contains(event.target)) setOpen(false); };
+    const key = event => { if (event.key === 'Escape') { setOpen(false); button.current?.focus(); } };
+    document.addEventListener('pointerdown', down);
+    document.addEventListener('keydown', key);
+    return () => { document.removeEventListener('pointerdown', down); document.removeEventListener('keydown', key); };
+  }, [open]);
+  return (
+    <div className="pp-account" ref={box}>
+      <button ref={button} type="button" className="pp-avatar" aria-label="Account menu" aria-expanded={open} aria-controls="pp-menu" onClick={() => setOpen(value => !value)}>{initials}</button>
+      {open && (
+        <div id="pp-menu" className="pp-menu">
+          <p><b>{name}</b><span>{`${planName(plan)} plan`}</span></p>
+          {items.map(item => (
+            <button type="button" key={item.label} className={item.end ? 'pp-sep' : ''} disabled={item.disabled} aria-current={item.current ? 'page' : undefined} onClick={() => { setOpen(false); item.run(); }}>
+              <span>{item.label}</span>
+              {item.needs && <small><LockIcon />{`${planName(item.needs)} plan`}</small>}
+              {item.badge > 0 && <b className="pp-badge" aria-label={`${item.badge} unread`}>{item.badge}</b>}
+            </button>
+          ))}
+          <label><span>Chat language</span>
+            <select value={language} onChange={event => setLanguage(event.target.value)}>
+              {LANGUAGES.map(item => <option key={item} value={item}>{item}</option>)}
+            </select>
+          </label>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function PlatformShell(props) {
+  const {
+    screens, candTab, setCandTab, docTab, setDocTab, chosenSchools, setInput,
+    isPlanLocked, currentPlan, requiresOAuthDetails, showToast, name, initials, language, setLanguage,
+    candidateAlerts, coachReminders, unreadReplies, openReminderId, setOpenReminderId, now, bellKey,
+    onHelp, onSignOut, resetSession, sendIdleCheckin,
+  } = props;
+  useFonts();
+  const [who, setWho] = useState('advisor');
+  const chatAllowed = !isPlanLocked('chat');
+
+  // The advisor is a column, not a screen: the work side keeps what it showed.
+  const lastWork = useRef('plan');
+  const work = ADVISOR_KEYS.has(candTab) ? lastWork.current : candTab;
+  lastWork.current = work;
+  const onAdvisor = ADVISOR_KEYS.has(candTab);
+
+  useEffect(() => {
+    if (candTab === 'chat' && chatAllowed) setWho('strategist');
+  }, [candTab, chatAllowed]);
+
+  const upgrade = (needs, label) => {
+    showToast(planRequiredMessage(needs, label));
+    setCandTab('settings');
+  };
+  const go = (key, doc) => {
+    if (requiresOAuthDetails && key !== 'settings') {
+      setCandTab('settings');
+      showToast('Please confirm your details before continuing.');
+      return;
+    }
+    transition(() => {
+      if (doc) setDocTab(doc);
+      setCandTab(key);
+    });
+  };
+  const talkTo = (kind) => {
+    if (kind === 'strategist' && !chatAllowed) return upgrade('ai_strategy', 'Live Chat');
+    setWho(kind);
+    setCandTab('advisor');
+    return undefined;
+  };
+  const ask = (prompt) => {
+    setWho('advisor');
+    setCandTab('advisor');
+    setInput(prompt || '');
+    setTimeout(() => {
+      const field = document.getElementById('pp-input');
+      field?.focus();
+      field?.setSelectionRange?.(field.value.length, field.value.length);
+    }, 0);
+  };
+  const essaysTab = work === 'documents' && ESSAY_DOCS.has(docTab);
+  const tabs = [
+    { key: 'plan', label: 'Plan', Icon: PlanIcon, current: work === 'plan', run: () => go('plan') },
+    { key: 'schools', label: 'Schools', Icon: SchoolsIcon, current: work === 'schools', count: chosenSchools?.length || 0, run: () => go('schools') },
+    { key: 'essays', label: 'Essays', Icon: EssaysIcon, current: essaysTab, run: () => go('documents', 'editor') },
+    { key: 'profile', label: 'Profile', Icon: ProfileIcon, current: work === 'profile', run: () => go('profile') },
+  ];
+
+  // Everything that is not a tab. `lock` is the plan key the screen sits behind.
+  const entry = (label, key, { doc, lock = key, needs = 'ai' } = {}) => {
+    const locked = isPlanLocked(lock);
+    return {
+      label,
+      needs: locked ? needs : null,
+      current: work === key && (!doc || docTab === doc),
+      run: () => (locked ? upgrade(needs, label) : go(key, doc)),
+    };
+  };
+  const menu = [
+    entry('Overview', 'dashboard'),
+    entry('Analysis', 'analysis'),
+    entry('CV', 'documents', { doc: 'documents' }),
+    entry('Documents', 'documentDepository'),
+    entry('Narrative', 'documents', { doc: 'narrative' }),
+    entry('Practice', 'documents', { doc: 'interview' }),
+    entry('Scholarships', 'scholarships', { lock: 'workspace' }),
+    entry('Community', 'community'),
+    { ...entry('Live Chat', 'chat', { needs: 'ai_strategy' }), run: () => talkTo('strategist'), badge: unreadReplies, current: false },
+    { label: 'Plans', run: () => go('settings'), end: true },
+    entry('Settings', 'settings'),
+    { label: 'Help', run: onHelp },
+    { label: 'New session', run: resetSession, disabled: requiresOAuthDetails, end: true },
+    { label: 'Sign out', run: onSignOut },
+  ];
+
+  const essaysLocked = work === 'documents' && isPlanLocked('documents');
+  let screen;
+  if (work === 'plan') screen = <PlanScreen {...props} onAsk={ask} />;
+  // Schools and Profile show the existing screens until their own stage.
+  else if (work === 'schools') screen = <div className="pp-old">{screens('analysis')}</div>;
+  else if (work === 'profile') screen = <div className="pp-old">{screens('settings')}</div>;
+  else if (essaysLocked) {
+    screen = (
+      <>
+        <div className="pp-head"><div><h1>Essays</h1></div></div>
+        <div className="pp-empty">
+          <p><LockIcon /> Essays, your CV and practice open with the AI plan.</p>
+          <div className="pp-row"><button type="button" className="pp-btn pp-primary" onClick={() => go('settings')}>See plans</button></div>
+        </div>
+      </>
+    );
+  } else screen = <div className="pp-old">{screens(work)}</div>;
+
+  return (
+    <div className={`pp${onAdvisor ? ' pp-asking' : ''}`}>
+      <header className="pp-top">
+        <b className="pp-brand">Pathway</b>
+        <nav aria-label="Main">
+          {tabs.map(tab => (
+            <button type="button" key={tab.key} aria-current={tab.current && !onAdvisor ? 'page' : undefined} data-current={tab.current || undefined} onClick={tab.run}>
+              <tab.Icon />
+              <span>{tab.label}{tab.count > 0 && <small>{tab.count}</small>}</span>
+            </button>
+          ))}
+          <button type="button" className="pp-phone" aria-current={onAdvisor ? 'page' : undefined} onClick={() => setCandTab('advisor')}>
+            <AdvisorIcon /><span>Advisor</span>
+          </button>
+        </nav>
+        <div className="pp-top-end">
+          <CandidateBell
+            alerts={candidateAlerts}
+            storageKey={bellKey}
+            reminders={props.reminders}
+            setReminders={props.setReminders}
+            coachReminders={coachReminders}
+            onAcknowledge={props.acknowledgeReminder}
+            onOpenReminder={(id) => { setOpenReminderId(id); setWho('advisor'); setCandTab('advisor'); }}
+            now={now}
+          />
+          <AccountMenu items={menu} name={name} initials={initials} plan={currentPlan} language={language} setLanguage={setLanguage} />
+        </div>
+      </header>
+
+      <aside className="pp-aside" aria-label="Advisor">
+        {chatAllowed && (
+          <div className="pp-switch" role="group" aria-label="Who you are talking to">
+            <button type="button" aria-pressed={who === 'advisor'} onClick={() => setWho('advisor')}>Advisor</button>
+            <button type="button" aria-pressed={who === 'strategist'} onClick={() => setWho('strategist')}>
+              Strategist{unreadReplies > 0 && <b className="pp-badge" aria-label={`${unreadReplies} unread`}>{unreadReplies}</b>}
+            </button>
+          </div>
+        )}
+        <ErrorBoundary resetKey={who}>
+          {/* Stays mounted so the thread, choices and drafts survive the switch. */}
+          <div className="pp-pane" hidden={who !== 'advisor'}>
+            <Advisor {...props} column sendIdleCheckin={work === 'plan' && who === 'advisor' ? sendIdleCheckin : undefined} openReminderId={openReminderId} setOpenReminderId={setOpenReminderId} />
+          </div>
+          {who === 'strategist' && chatAllowed && <Chat {...props} column />}
+        </ErrorBoundary>
+      </aside>
+
+      <main className="pp-main" id="pp-main">
+        <ErrorBoundary resetKey={work}>{screen}</ErrorBoundary>
+      </main>
+    </div>
+  );
+}
