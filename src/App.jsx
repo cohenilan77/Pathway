@@ -533,7 +533,8 @@ export default function App() {
     const oauthError = params.get('oauth_error');
     if (!oauthToken && !oauthError) return;
     if (oauthToken) { setAuth({ token: oauthToken, user: null }); setScreen('candidate'); }
-    if (oauthError) setToast(oauthError);
+    // Keep the reason on the sign-in page: a toast disappears before it is read.
+    else { setAuthError(oauthError); setScreen('login'); }
     params.delete('oauth_token');
     params.delete('oauth_error');
     const rest = params.toString();
@@ -720,7 +721,7 @@ export default function App() {
     showToast('Document archived.');
   }, [showToast]);
 
-  const go = useCallback((s) => { setScreen(s); window.scrollTo(0, 0); }, []);
+  const go = useCallback((s) => { setAuthError(''); setScreen(s); window.scrollTo(0, 0); }, []);
 
   const login = useCallback(async (email, password) => {
     setAuthBusy(true); setAuthError('');

@@ -49,7 +49,14 @@ export default async function handler(req, res) {
   }
   const { value: clientId, name: clientIdEnv } = readEnv(config.clientIdEnv);
   if (!clientId) {
-    res.status(500).json({ error: `${provider} sign-in is missing ${clientIdEnv}.` });
+    // Test versions have no Google settings. The browser is navigating here, so
+    // send the person back to the sign-in page instead of showing raw JSON.
+    console.warn(`[oauth] ${provider} sign-in is missing ${clientIdEnv}.`);
+    const label = provider === 'google' ? 'Google' : 'Microsoft';
+    const where = process.env.VERCEL_ENV === 'preview' ? 'on this test version' : 'right now';
+    const message = `${label} sign-in is not available ${where}. Use your email and password, or choose Sign up below.`;
+    res.writeHead(302, { Location: `/?oauth_error=${encodeURIComponent(message)}` });
+    res.end();
     return;
   }
 
