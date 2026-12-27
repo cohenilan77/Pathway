@@ -147,7 +147,6 @@ async function finalizeKpiResponse(response, candidateState, candidateId) {
       candidateState?.profileSources?.pastedText,
       candidateState?.profileSources?.additionalText,
       candidateState?.extraText,
-      candidateState?.systemContext,
     ].filter(Boolean).join('\n\n'),
     profileSources: candidateState?.profileSources || mergedProfile?.candidateFacts?.profileSources || {},
     messages: candidateState?.messages || [],

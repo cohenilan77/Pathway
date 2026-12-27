@@ -1017,7 +1017,7 @@ export default async function handler(req, res) {
     const kpiPromptSummary = await getKpiPromptSummary();
     const candidateFacts = buildCandidateFacts({
       cvExtraction: profileSources?.fileText || cvExtraction || suppliedCandidateFacts?.cvExtraction || profile?.candidateFacts?.cvExtraction || {},
-      extraText: [profileSources?.pastedText, profileSources?.additionalText, extraText, systemContext, suppliedCandidateFacts?.extraText].filter(Boolean).join('\n'),
+      extraText: [profileSources?.pastedText, profileSources?.additionalText, extraText, suppliedCandidateFacts?.extraText].filter(Boolean).join('\n'),
       profileSources: profileSources || suppliedCandidateFacts?.profileSources || profile?.candidateFacts?.profileSources || {},
       messages,
       profile: { ...(suppliedCandidateFacts || {}), ...(profile || {}) },
