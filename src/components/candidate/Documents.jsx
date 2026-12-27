@@ -23,7 +23,7 @@ function relativeTime(ts) {
   return `${days} day${days === 1 ? '' : 's'} ago`;
 }
 
-export default function Documents({ docTab, setDocTab, cvText, setCvText, cvFile, essayText, setEssayText, essaySchool, setEssaySchool, essayQuestion, setEssayQuestion, essays, interviews, selectEssaySchool, chosenSchools, insights, rewriteEssay, analyzeEssay, saveEssayToDocuments, saveCvToDocuments, busy, setShowCvModal, setCandTab, send, showToast, narrative, narrativeText, setNarrativeText, narrativeTextUpdatedAt, setNarrativeTextUpdatedAt, authToken, authUser, currentConfig, variant }) {
+export default function Documents({ docTab, setDocTab, cvText, setCvText, cvFile, essayText, setEssayText, essaySchool, setEssaySchool, essayQuestion, setEssayQuestion, essays, interviews, selectEssaySchool, chosenSchools, insights, rewriteEssay, analyzeEssay, saveEssayToDocuments, saveCvToDocuments, busy, setShowCvModal, setCandTab, send, showToast, narrative, narrativeText, setNarrativeText, narrativeTextUpdatedAt, setNarrativeTextUpdatedAt, authToken, authUser, currentConfig, variant, rewriteNote, undoRewrite, applySuggestion, dismissRewriteNote }) {
   // Undergraduate "Essays & Documents" reuses this workspace but hides the
   // graduate-only GMAT simulator. Default (graduate) behaviour is unchanged.
   const isUndergradVariant = variant === 'undergrad';
@@ -150,7 +150,7 @@ export default function Documents({ docTab, setDocTab, cvText, setCvText, cvFile
                 <span style={{ width: 8, height: 8, borderRadius: '50%', background: insights ? '#12b886' : '#c6d2ea', flexShrink: 0 }} />
                 <div>
                   <div style={{ fontSize: 13, fontWeight: 700, color: '#111a33' }}>AI Insights</div>
-                  <div style={{ fontSize: 12, color: '#8b97b8' }}>{insights ? `${insights.length} suggestions` : 'Submit essay to unlock'}</div>
+                  <div style={{ fontSize: 12, color: '#8b97b8' }}>{Array.isArray(insights) ? `${insights.length} suggestions` : insights ? 'Ready' : 'Submit essay to unlock'}</div>
                 </div>
               </div>
             </div>
@@ -168,7 +168,7 @@ export default function Documents({ docTab, setDocTab, cvText, setCvText, cvFile
           </div>
           <div className="pw-sim-mobile-stat">
             <span style={{ background: insights ? '#12b886' : '#c6d2ea' }} />
-            <div><strong>Insights</strong><small>{insights ? `${insights.length} items` : 'None'}</small></div>
+            <div><strong>Insights</strong><small>{Array.isArray(insights) ? `${insights.length} items` : insights ? 'Ready' : 'None'}</small></div>
           </div>
         </div>
 
@@ -229,6 +229,20 @@ export default function Documents({ docTab, setDocTab, cvText, setCvText, cvFile
                   </button>
                 )}
               </div>
+              {rewriteNote && rewriteNote.school === essaySchool && (
+                <div role="status" style={{ border: '1px solid #dbe4f7', borderRadius: 12, padding: '10px 14px', marginBottom: 14, fontSize: 13.5, color: '#12203f' }}>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
+                    <span style={{ flex: 1, fontWeight: 700 }}>{rewriteNote.suggestion ? 'Suggestion from the rewrite. Your draft is unchanged.' : 'Rewrite added.'}</span>
+                    {rewriteNote.suggestion ? (
+                      <>
+                        <button type="button" onClick={applySuggestion}>Use it</button>
+                        <button type="button" onClick={dismissRewriteNote}>Dismiss</button>
+                      </>
+                    ) : <button type="button" onClick={undoRewrite}>Undo</button>}
+                  </div>
+                  {rewriteNote.suggestion && <div style={{ whiteSpace: 'pre-wrap', marginTop: 8, lineHeight: 1.6 }}>{rewriteNote.suggestion}</div>}
+                </div>
+              )}
               {essayText && (
                 <div className="pw-sim-mobile-ai-actions">
                   <div>

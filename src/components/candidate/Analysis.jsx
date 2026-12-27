@@ -506,6 +506,11 @@ export default function Analysis({ setCandTab, scores, strengths, weaknesses, pr
     setSelected(chosenSchools || []);
   }, [chosenSchools]);
 
+  // The bar is only for picks that are not saved yet.
+  const saved = chosenSchools || [];
+  const unsaved = selected.length > 0
+    && (selected.length !== saved.length || selected.some(name => !saved.includes(name)));
+
   const toggleSchool = (name) => {
     setSelected(prev => prev.includes(name) ? prev.filter(n => n !== name) : [...prev, name]);
   };
@@ -650,8 +655,8 @@ export default function Analysis({ setCandTab, scores, strengths, weaknesses, pr
           <div style={{ position: 'absolute', top: -28, right: 24, width: 82, height: 82, borderRadius: '50%', background: 'rgba(255,255,255,.24)' }} />
           <div style={{ position: 'absolute', bottom: -34, left: -18, width: 90, height: 90, borderRadius: '50%', background: 'rgba(255,255,255,.16)' }} />
           <div style={{ position: 'relative', minWidth: 220 }}>
-            <div style={{ fontSize: 12, fontWeight: 900, letterSpacing: '1px', color: '#e08600', marginBottom: 5 }}>LATEST CHAT UPDATE</div>
-            <div style={{ fontSize: 14, fontWeight: 800, color: '#e08600' }}>Refresh scores and school matches with new info.</div>
+            <div style={{ fontSize: 12, fontWeight: 900, letterSpacing: '1px', color: '#12203f', marginBottom: 5 }}>LATEST CHAT UPDATE</div>
+            <div style={{ fontSize: 14, fontWeight: 800, color: '#12203f' }}>Refresh scores and school matches with new info.</div>
           </div>
           <button onClick={refreshAnalysis} disabled={busy}
             style={{
@@ -662,7 +667,7 @@ export default function Analysis({ setCandTab, scores, strengths, weaknesses, pr
               padding: '12px 20px',
               fontSize: 13.5,
               fontWeight: 900,
-              color: busy ? '#e08600' : '#e08600',
+              color: '#12203f',
               cursor: busy ? 'not-allowed' : 'pointer',
               fontFamily: 'inherit',
               display: 'flex',
@@ -910,7 +915,7 @@ export default function Analysis({ setCandTab, scores, strengths, weaknesses, pr
           </>
         )}
 
-        {selected.length > 0 && <div style={{ height: 88 }} />}
+        {unsaved && <div style={{ height: 88 }} />}
 
         {!displayPrograms.length && scores && (
           <div style={{ background: '#ffffff', border: '1px dashed #dbe4f7', borderRadius: 16, padding: 32, textAlign: 'center' }}>
@@ -927,7 +932,7 @@ export default function Analysis({ setCandTab, scores, strengths, weaknesses, pr
         </div>
       </div>
 
-      {selected.length > 0 && (
+      {unsaved && (
         <div style={{
           position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 30,
           display: 'flex', justifyContent: 'center',
@@ -944,12 +949,12 @@ export default function Analysis({ setCandTab, scores, strengths, weaknesses, pr
               {selected.length === 1 ? 'school selected' : 'schools selected'}
             </div>
             <div className="pw-analysis-sticky-actions" style={{ display: 'flex', gap: 10, flexShrink: 0 }}>
-              <button onClick={() => { setSelected([]); setChosenSchools && setChosenSchools([]); }}
+              <button onClick={() => setSelected(saved)}
                 style={{ background: 'transparent', border: '1px solid rgba(255,255,255,.3)', color: '#c6d2ea', borderRadius: 9, padding: '10px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
                 Clear
               </button>
               <button onClick={confirmSelection} disabled={busy}
-                style={{ background: '#f2a63b', border: 'none', color: '#e08600', borderRadius: 9, padding: '10px 18px', fontSize: 13, fontWeight: 700, cursor: busy ? 'not-allowed' : 'pointer', opacity: busy ? .6 : 1, fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
+                style={{ background: '#f2a63b', border: 'none', color: '#12203f', borderRadius: 9, padding: '10px 18px', fontSize: 13, fontWeight: 700, cursor: busy ? 'not-allowed' : 'pointer', opacity: busy ? .6 : 1, fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
                 {busy ? 'Confirming…' : 'Back to Chat with Picks →'}
               </button>
             </div>

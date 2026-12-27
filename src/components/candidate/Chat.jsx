@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { chatT, chatDir, formatChatDate } from '../../lib/chatI18n.js';
 
-export default function Chat({ authUser, authToken, showToast, language }) {
+export default function Chat({ authUser, authToken, showToast, language, setStrategistUnread }) {
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
@@ -34,6 +34,18 @@ export default function Chat({ authUser, authToken, showToast, language }) {
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
+
+  // Seeing the thread marks the strategist's messages as read.
+  const staffMessages = messages.filter(m => !['candidate', 'ai', 'system'].includes(m.senderRole) && m.channel !== 'advisor').length;
+  useEffect(() => {
+    if (!candidateId || !authToken || loading) return;
+    setStrategistUnread?.({ count: 0, latestAt: 0 });
+    fetch('/api/chat/read', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
+      body: JSON.stringify({ candidateId }),
+    }).catch(() => {});
+  }, [candidateId, authToken, loading, staffMessages, setStrategistUnread]);
 
   useEffect(() => {
     const el = chatScrollRef.current;

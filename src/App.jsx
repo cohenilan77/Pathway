@@ -32,7 +32,7 @@ import { normalizeUndergradAdvisorOutput } from '../lib/undergrad/advisor-output
 import { normalizeReminders } from '../lib/reminders.js';
 import { ensureUndergradState, completeTask } from '../lib/undergrad/store.js';
 import { syncRoadmap } from '../lib/undergrad/agents/roadmap-agent.js';
-import { isSchoolListRequest } from '../lib/candidate-facts.js';
+import { isRequestText, isSchoolListRequest } from '../lib/candidate-facts.js';
 import { gateProgramReadyReply } from '../lib/program-ready-gate.js';
 import { PROGRAM_GENERATION_FAILURE_REPLY, hasValidProgramList, validateProgramList } from '../lib/program-validation.js';
 import { buildAdvisorFallbackMessage, isCvSubmissionMessage } from '../lib/advisor-fallback-message.js';
@@ -48,7 +48,7 @@ const SAVE_PROBLEM = {
   'too-large': 'Your latest changes are not saved because there is too much text. Try removing an old document.',
 };
 const MAX_UPLOAD_BYTES = 3 * 1024 * 1024;
-const LIST_YES = /^(?:yes|yeah|yep|sure|ok(?:ay)?|please|go ahead|do it|(?:please )?try again|again|retry)\b.{0,25}$/i;
+const LIST_YES = /^(?:yes|yeah|yep|sure|ok(?:ay)?|yes,? please|go ahead|do it|(?:please )?try again|retry)[\s.!]*$/i;
 const LIST_WAITING_PROMPT = 'Your free school list is ready to build. Should I start it now? → Recommend my portfolio | I have schools in mind | See plans';
 const NAME_SCHOOLS_PROMPT = 'Which schools do you have in mind? → Recommend my portfolio';
 const ANALYSIS_READY_MESSAGE = 'Your analysis is ready.';
@@ -462,6 +462,10 @@ export default function App() {
   const [cvText, setCvText] = useState('');
   const [cvFile, setCvFile] = useState(null);
   const [essayText, setEssayText] = useState('');
+  // The last rewrite: the draft it replaced, or a suggestion not applied.
+  const [rewriteNote, setRewriteNote] = useState(null);
+  // Strategist replies not yet opened in Live Chat.
+  const [strategistUnread, setStrategistUnread] = useState({ count: 0, latestAt: 0 });
   const [essaySchool, setEssaySchool] = useState('');
   const [essayQuestion, setEssayQuestion] = useState('');
   const [essays, setEssays] = useState({});
@@ -712,7 +716,10 @@ export default function App() {
     const heartbeat = () => fetch('/api/activity', {
       method: 'POST',
       headers: { Authorization: `Bearer ${auth.token}` },
-    }).catch(() => {});
+    })
+      .then(res => (res.ok ? res.json() : null))
+      .then(body => { if (body?.unread) setStrategistUnread(body.unread); })
+      .catch(() => {});
     heartbeat();
     const interval = setInterval(heartbeat, 60_000);
     return () => clearInterval(interval);
@@ -894,7 +901,7 @@ export default function App() {
     setProfile(null); setScores(null); setStrengths(null); setWeaknesses(null);
     setTasks(null); setCompletedTasks({});
     setPrograms(null); setChosenSchools(null); setCvText(''); setCvFile(null); setEssayText(''); setEssaySchool('');
-    setEssayQuestion(''); setEssays({}); setDocuments([]); setInterviews({});
+    setEssayQuestion(''); setRewriteNote(null); setEssays({}); setDocuments([]); setInterviews({});
     setInsights(null); setNarrative(null); setNarrativeText(null); setNarrativeTextUpdatedAt(null); setNarrativeCoaching(null); setStrategy(null); setUndergrad(null); setReminders([]); setFailedTurn(null); setOverride(0);
     if (auth?.token) {
       sessionSaver.reset(auth.token, { sessionId: nextSessionId, staffEdits });
@@ -945,8 +952,10 @@ export default function App() {
     if (/recommend a school portfolio|Build my school list now|Recommend my portfolio/i.test(lastAdvisorText) && LIST_YES.test(raw_t) && !hasValidProgramList(programs)) {
       raw_t = 'Recommend my portfolio';
     }
-    if (lastAdvisorText === NAME_SCHOOLS_PROMPT && raw_t.length <= 250 && !raw_t.includes('?') && !isSchoolListRequest(raw_t)) {
-      raw_t = `Build my school list. Include these schools: ${raw_t}. Add similar ones that fit me.`;
+    // School names, not a request for something else and not "not these".
+    const named = raw_t.replace(/^please\s+|[\s,]+please[.!]*$/gi, '');
+    if (lastAdvisorText === NAME_SCHOOLS_PROMPT && raw_t.length <= 250 && !isRequestText(named) && !/\bnot\b|n['’]t\b/i.test(named) && !isSchoolListRequest(raw_t)) {
+      raw_t = `Build my school list. Include these schools: ${named}. Add similar ones that fit me.`;
     }
 
     // Graduate degree sub-choice. Once the candidate has picked the Graduate
@@ -1557,6 +1566,12 @@ export default function App() {
       return;
     }
 
+    if (!['pdf', 'docx', 'txt', 'rtf'].includes(ext)) {
+      showToast('Upload a PDF, Word or text file.');
+      e.target.value = '';
+      return;
+    }
+
     if (ext === 'pdf' || ext === 'docx') {
       const mediaType = ext === 'pdf'
         ? 'application/pdf'
@@ -1593,9 +1608,20 @@ export default function App() {
     e.target.value = '';
   }, [auth?.token, sessionId, showToast]);
 
+  // Replaces the draft, keeping the old one in Documents and one tap away.
+  const applyRewrite = useCallback((text, previous) => {
+    const name = essaySchool ? `Essay - ${essaySchool}` : titleFromText(previous, 'Essay Draft');
+    saveDocument({ name: `Before rewrite - ${name}`, type: 'essay', source: 'Your draft', status: 'Ready', text: previous, linkedSchool: essaySchool, linkedWorkflow: 'essay_editor' });
+    setEssayText(text);
+    if (essaySchool) setEssays(prev => ({ ...prev, [essaySchool]: { question: essayQuestion, text } }));
+    saveDocument({ name, type: 'essay', source: 'AI Rewrite', status: 'Generated', text, linkedSchool: essaySchool, linkedWorkflow: 'essay_editor' });
+    setRewriteNote({ school: essaySchool, previous });
+  }, [essaySchool, essayQuestion, saveDocument]);
+
   const rewriteEssay = useCallback(async () => {
     if (!essayText.trim()) { showToast('Paste your essay text in the editor first.'); return; }
     setBusy(true);
+    setRewriteNote(null);
     try {
       const res = await fetch('/api/rewrite', {
         method: 'POST',
@@ -1604,23 +1630,32 @@ export default function App() {
       });
       const data = await res.json();
       if (data.result) {
-        setEssayText(data.result);
-        if (essaySchool) setEssays(prev => ({ ...prev, [essaySchool]: { question: essayQuestion, text: data.result } }));
-        saveDocument({
-          name: essaySchool ? `Essay - ${essaySchool}` : titleFromText(data.result, 'Essay Draft'),
-          type: 'essay',
-          source: 'AI Rewrite',
-          status: 'Generated',
-          text: data.result,
-          linkedSchool: essaySchool,
-          linkedWorkflow: 'essay_editor',
-        });
-        showToast('Essay rewritten by AI.');
+        // Much shorter, or a question back, is probably not a full draft.
+        const result = String(data.result).trim();
+        if (result.length < essayText.trim().length / 2 || result.endsWith('?')) {
+          setRewriteNote({ school: essaySchool, suggestion: data.result });
+          showToast('Your draft was kept. See the suggestion beside it.');
+        } else {
+          applyRewrite(data.result, essayText);
+        }
       }
       else showToast(res.status < 500 && data.error ? data.error : 'Rewrite failed. Please try again.');
     } catch { showToast('Rewrite failed. Please try again.'); }
     finally { setBusy(false); }
-  }, [essayText, essaySchool, essayQuestion, narrative, narrativeText, showToast, saveDocument]);
+  }, [essayText, essaySchool, narrative, narrativeText, showToast, applyRewrite]);
+
+  const undoRewrite = useCallback(() => {
+    if (!rewriteNote) return;
+    setEssayText(rewriteNote.previous);
+    if (essaySchool) setEssays(prev => ({ ...prev, [essaySchool]: { question: essayQuestion, text: rewriteNote.previous } }));
+    setRewriteNote(null);
+  }, [rewriteNote, essaySchool, essayQuestion]);
+
+  const applySuggestion = useCallback(() => {
+    if (rewriteNote?.suggestion) applyRewrite(rewriteNote.suggestion, essayText);
+  }, [rewriteNote, essayText, applyRewrite]);
+
+  const dismissRewriteNote = useCallback(() => setRewriteNote(null), []);
 
   const analyzeEssay = useCallback(() => {
     if (!essayText.trim()) { showToast('Paste your essay text first.'); return; }
@@ -1780,7 +1815,7 @@ export default function App() {
     authUser: auth?.user || null, authToken: auth?.token || null, authError, authBusy, adminSecret,
     requiresOAuthDetails, saveUserDetails, saveProfileFields, updateAuthUser, setProfile,
     login, register, adminAuth,
-    go, signOut, send, sendIdleCheckin, submitCv, handleFileUpload, rewriteEssay, analyzeEssay, selectEssaySchool, resetSession, showToast,
+    go, signOut, send, sendIdleCheckin, submitCv, handleFileUpload, rewriteEssay, analyzeEssay, rewriteNote, undoRewrite, applySuggestion, dismissRewriteNote, strategistUnread, setStrategistUnread, selectEssaySchool, resetSession, showToast,
     noop: () => showToast('This section is coming soon.'),
     forgot: () => { setAuthError(''); setScreen('password-reset'); },
   };
