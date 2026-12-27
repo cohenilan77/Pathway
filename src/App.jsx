@@ -1027,16 +1027,18 @@ export default function App() {
     const SCHOOL_LIST_TIMEOUT_MS = 290000;
     const ADVISOR_TIMEOUT_MS = 90000;
     const isSchoolListTimeoutPhase = requestsFirstProgramList || explicitRegenerateProgramList;
+    // Reading a CV is two model steps on the server, so it gets the same limit.
+    const allowsLongWait = isSchoolListTimeoutPhase || isCvSubmission;
 
     const controller = new AbortController();
     const timeoutId = setTimeout(() => {
       console.warn('[program-list]', {
         event: 'frontend_request_timeout',
-        requestKind: isSchoolListTimeoutPhase ? 'school_list' : 'advisor',
+        requestKind: isSchoolListTimeoutPhase ? 'school_list' : isCvSubmission ? 'cv' : 'advisor',
         phase: isSchoolListTimeoutPhase ? (requestsFirstProgramList ? 'first_request' : 'explicit_regenerate') : 'continuation',
       });
       controller.abort();
-    }, isSchoolListTimeoutPhase ? SCHOOL_LIST_TIMEOUT_MS : ADVISOR_TIMEOUT_MS);
+    }, allowsLongWait ? SCHOOL_LIST_TIMEOUT_MS : ADVISOR_TIMEOUT_MS);
 
     try {
       const stage = buildStageContext(stepIdx, requestProfile, scores, programs, essays, tasks, strengths, chat[0]?.timestamp, weaknesses);
