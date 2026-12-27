@@ -330,3 +330,9 @@
 .pj-other blockquote { margin:8px 0; max-height:96px; overflow:auto; white-space:pre-wrap; color:var(--mid); }
 .pj-other .pp-row { display:flex; gap:10px; flex-wrap:wrap; }
 .pj-other .pj-btn { min-height:44px; }
+
+/* The Workspace tabs stay on one line and scroll. */
+@media (max-width: 640px) {
+  .pj .pw-workspace-tabs { flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; }
+  .pj .pw-workspace-tabs > button { flex: none; }
+}

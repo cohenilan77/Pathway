@@ -576,7 +576,7 @@ export default function Analysis({ setCandTab, scores, strengths, weaknesses, pr
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 24, flexWrap: 'wrap', marginBottom: 20, padding: '18px 22px', borderRadius: 20, background: 'linear-gradient(135deg,#ffffff,#ffffff)', border: '1px solid #e3ebfa', boxShadow: '0 16px 32px rgba(30,45,90,.06)' }}>
           <div>
             <div className="pj-eyebrow" style={{ fontSize: 12, fontWeight: 800, letterSpacing: '1.4px', color: '#3a63ff', marginBottom: 10 }}>CANDIDATE OVERVIEW</div>
-            <h1 style={{ fontFamily: "'Bricolage Grotesque',serif", fontSize: 40, lineHeight: 1.08, fontWeight: 800, color: '#111a33', margin: 0 }}>
+            <h1 style={{ fontFamily: "'Bricolage Grotesque',serif", fontSize: 'clamp(26px, 7.5vw, 40px)', lineHeight: 1.08, fontWeight: 800, color: '#111a33', margin: 0, overflowWrap: 'anywhere' }}>
               {profile?.name ? `${profile.name}'s` : 'Your'} Competitiveness
             </h1>
             {profile && (
