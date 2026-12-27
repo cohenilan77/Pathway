@@ -1,0 +1,56 @@
+// Asking for the AI plan from inside the chat, and what there is to do until it
+// is switched on. Asking charges nothing.
+import React, { useRef, useState } from 'react';
+import PaymentCard from '../platform/PaymentCard.jsx';
+import { requestLine } from '../../../lib/next-step.js';
+import { sendPlanRequest } from '../../../lib/send-plan-request.js';
+
+export default function PlanRequest({ schools, mba, request, token, name, email, program, missingDates, onSent, onDates, onCompare, onLater, startOpen }) {
+  const [step, setStep] = useState(startOpen ? 'confirm' : 'offer');
+  const sending = useRef(false);
+
+  const send = async () => {
+    if (sending.current) return;
+    sending.current = true;
+    setStep('sending');
+    const stored = await sendPlanRequest({ token, name, email, program });
+    sending.current = false;
+    if (stored) onSent({ plan: 'ai', createdAt: Date.now() });
+    else setStep('failed');
+  };
+
+  if (request) {
+    return (
+      <section className="pp-card pj-plan-card" aria-label="Plan request">
+        <p className="pj-card-title" role="status">Request sent</p>
+        <p>{`${requestLine(request)} Nothing has been charged.`}</p>
+        {missingDates > 0
+          ? <p>While you wait, add the date each application is due. It is free, and you get a reminder a week before.</p>
+          : <p>Your dates are in. There is nothing else you need to do until the plan is switched on; your work is saved.</p>}
+        <div className="pp-row">
+          {missingDates > 0 && <button type="button" className="pp-btn pp-primary" onClick={onDates}>Add application dates</button>}
+          <button type="button" className="pp-link" onClick={onCompare}>Compare plans</button>
+        </div>
+      </section>
+    );
+  }
+  const offer = step === 'offer';
+  return (
+    <PaymentCard schools={schools} mba={mba} footer={(
+      <>
+        {!offer && <p>{`We’ll send this with ${email}.`}</p>}
+        <p className="pp-note">Sending a request does not charge you.</p>
+        {step === 'failed' && <p className="pj-failed" role="alert">Not sent. Try again.</p>}
+        <div className="pp-row">
+          {offer
+            ? <button type="button" className="pp-btn pp-primary" onClick={() => setStep('confirm')}>Request AI plan</button>
+            : <button type="button" className="pp-btn pp-primary" autoFocus disabled={step === 'sending'} onClick={send}>{step === 'sending' ? 'Sending…' : step === 'failed' ? 'Try again' : 'Send request'}</button>}
+          {offer
+            ? <button type="button" className="pp-btn" onClick={onCompare}>Compare plans</button>
+            : <button type="button" className="pp-btn" disabled={step === 'sending'} onClick={() => setStep('offer')}>Cancel</button>}
+          {offer && <button type="button" className="pp-link" onClick={onLater}>Not now</button>}
+        </div>
+      </>
+    )} />
+  );
+}

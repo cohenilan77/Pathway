@@ -140,6 +140,13 @@
 .pj-drawer .pa-track { flex:1; min-height:0; overflow-y:auto; padding:16px 20px; container:pt/inline-size; }
 .pj-drawer .pa-path, .pj-drawer .pa-main { display:none; }
 
+.pj-plan b span { display:block; font-weight:500; font-size:13px; color:var(--mid); }
+.pj .pj-card-title { font:600 18px/24px 'Bricolage Grotesque',serif; color:var(--ink); }
+.pj .pp-card p + p { margin-top:8px; }
+.pj .pp-card .pp-link { min-height:44px; font-weight:600; color:var(--mid); text-decoration:underline; text-underline-offset:3px; }
+.pj-failed { color:var(--late); font-weight:600; }
+.pj-later { display:flex; flex-wrap:wrap; align-items:center; gap:0 16px; }
+
 /* The school list card. */
 .pj-schools { border:1px solid var(--line); border-radius:16px; padding:18px 20px; font-size:14px; line-height:22px; box-shadow:0 6px 20px #1e2d5a0f; animation:pj-in .16s ease; }
 .pj .pj-schools h2 { font-size:18px; line-height:24px; font-weight:600; }

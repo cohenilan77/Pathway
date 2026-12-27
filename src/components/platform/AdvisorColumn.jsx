@@ -136,7 +136,7 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
   const answering = last?.role === 'ai' && /[?]/.test(last.text) && (waiting || !!workField(last.text));
   const next = journey && !busy && !work && !activeReminder && !view.failedTurn && last?.role === 'ai'
     && !parseOptions(last.text) && !answering && !view.payment && !offered && !listOpen
-    && !view.showNarrativeCTA && !view.showProgramRecovery ? journey.goal?.action : null;
+    && !view.showNarrativeCTA && !view.showProgramRecovery ? journey.nextAction : null;
 
   return (
     <div className="pp-chat">
@@ -189,6 +189,8 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
           <div className="pp-acts"><button type="button" disabled={busy} onClick={() => on.send('Generate my complete school list now. I cannot see any schools in Chat or Analysis.')}>Generate my school list</button></div>
         )}
         {savedAt < 0 && list}
+        {/* The plan card stands in the plan message; without one it comes last. */}
+        {journey && view.payment && !visibleChat.some((message, index) => index === lastIndex && message.role === 'ai' && message.text.includes(PLAN_UPGRADE_MESSAGE)) && view.payment}
         {!journey && !activeReminder && !hint && view.hasPrograms && !view.isConfirmed && !busy && (
           <div className="pp-acts"><button type="button" onClick={on.schools}>{`Choose from your school list (${view.programCount})`}</button></div>
         )}

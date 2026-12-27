@@ -2100,7 +2100,11 @@ export default function App() {
     if (!usesNewJourney(getTrackConfig(profile).key) || profile.lastSeenPlan === plan) return;
     const seen = profile.lastSeenPlan;
     setProfile(prev => ({ ...(prev || {}), lastSeenPlan: plan }));
-    if (seen && planRank(plan) > planRank(seen)) setChat(prev => [...prev, { role: 'ai', channel: 'web', text: firstPaidMessage(plan, profile, strategist) }]);
+    if (seen && planRank(plan) > planRank(seen)) {
+      setChat(prev => [...prev, { role: 'ai', channel: 'web', text: firstPaidMessage(plan, profile, strategist) }]);
+      // They land on the question, ready to answer it.
+      setTimeout(() => document.querySelector('.pj #pp-input')?.focus(), 600);
+    }
   }, [sessionHydrated, hydratedToken, auth?.token, profile, plan, strategist]);
 
   const startStory = useCallback(() => {

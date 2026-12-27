@@ -7,11 +7,13 @@ import React, { useEffect, useState } from 'react';
 import Advisor from '../candidate/Advisor.jsx';
 import CandidateBell from '../candidate/CandidateBell.jsx';
 import ErrorBoundary from '../shared/ErrorBoundary.jsx';
-import PaymentCard from '../platform/PaymentCard.jsx';
+import PlanRequest from './PlanRequest.jsx';
 import ResultCard from './ResultCard.jsx';
 import { LockIcon } from '../platform/icons.jsx';
 import { analysisSummary } from '../../../lib/analysis-summary.js';
 import { GOAL_STEPS, goalState } from '../../../lib/goal.js';
+import { requestLine, storyOpening } from '../../../lib/next-step.js';
+import { schoolDates } from '../../../lib/planner.js';
 import { firstWorkQuestion } from '../../../lib/first-visit.js';
 import { answeredBySaved } from '../../../lib/platform-hints.js';
 import { PLAN_UPGRADE_MESSAGE, planName } from '../../../lib/plan-catalog.js';
@@ -30,12 +32,13 @@ const Logo = () => (
 export default function ChatShell(props) {
   const { candTab, navItems, isPlanLocked, onNav, currentPlan, name, initials, greeting, title, children, onHelp, onSignOut,
     send, setInput, chat, setChat, profile, setProfile, scores, programs, chosenSchools, cvText, insights, sessionLoading, busy,
-    work, setWork, attachCv, stopWork, retryWork, restartWork, startStory, setShowContactModal, setCandTab, planRequest, language, setLanguage, resetSession } = props;
+    work, setWork, attachCv, stopWork, retryWork, restartWork, startStory, setShowContactModal, setCandTab, planRequest, setPlanRequest, authUser, authToken, planner, language, setLanguage, resetSession } = props;
   const [drawer, setDrawer] = useState(false);
   const [menu, setMenu] = useState(false);
   const [confirmNew, setConfirmNew] = useState(false);
   const [progressOpen, setProgress] = useState(false);
   const [stepsOpen, setSteps] = useState(false);
+  const [askPlan, setAskPlan] = useState(0);
   const onAdvisor = candTab === 'advisor' || candTab === 'studentProfile';
 
   useEffect(() => {
@@ -52,6 +55,7 @@ export default function ChatShell(props) {
   // The one next action, done the way the rest of the product does it.
   const take = (step) => {
     setSteps(false);
+    if (step.request === 'ai') { openPlan(); return; }
     if (step.request) { setShowContactModal(step.request); return; }
     if (step.story) { startStory(); focusInput(); return; }
     if (step.message) { send(step.message); return; }
@@ -63,6 +67,14 @@ export default function ChatShell(props) {
   };
 
   const lastAi = [...(chat || [])].reverse().find(message => message.role === 'ai')?.text;
+  const openPlan = () => {
+    setProfile(prev => ({ ...(prev || {}), paymentDismissed: null }));
+    setAskPlan(value => value + 1);
+    setTimeout(() => document.querySelector('.pj-plan-card, [aria-label="AI plan"]')?.scrollIntoView({ block: 'nearest' }), 60);
+  };
+  // The first date field still empty on the school card.
+  const addDates = () => { showList(); document.querySelector('.pj-date button[data-adddate]')?.click(); };
+
   const summary = analysisSummary({ scores, scoreDetails: insights?.scoreDetails, profile, cvText, chat, plan: currentPlan });
   // While the list is being built, or has just failed, that card has the only button.
   const listBusy = (work && isSchoolListRequest(work.text || '')) || lastAi?.includes(PROGRAM_GENERATION_FAILURE_REPLY);
@@ -73,15 +85,21 @@ export default function ChatShell(props) {
       onWrong={() => { setInput('Correct this: '); focusInput(); }} />
   ) : null);
 
-  // A free candidate who has chosen schools sees what comes next and its price.
+  // A free candidate who has chosen schools sees what comes next and its price,
+  // and after asking, that the request is in.
   const paywall = lastAi?.includes(PLAN_UPGRADE_MESSAGE);
-  const payment = !sessionLoading && currentPlan === 'free' && chosenSchools?.length && paywall
-    ? profile?.paymentDismissed === chat.length
-      ? <p className="pp-note">Your work is saved.</p>
-      : <PaymentCard schools={chosenSchools} mba={String(profile?.degree || '').toUpperCase() === 'MBA'} request={planRequest}
-          onRequest={() => setShowContactModal('ai')} onCompare={() => onNav('settings')}
-          onLater={() => setProfile(prev => ({ ...(prev || {}), paymentDismissed: chat.length }))} />
-    : null;
+  const offer = !sessionLoading && currentPlan === 'free' && chosenSchools?.length && (paywall || planRequest || askPlan);
+  const dates = schoolDates(planner);
+  const payment = !offer ? null
+    : !planRequest && profile?.paymentDismissed === chat.length
+      ? <div className="pj-later"><p className="pp-note">Your work is saved.</p><button type="button" className="pj-link" onClick={openPlan}>See the AI plan</button></div>
+      : <PlanRequest key={askPlan} startOpen={askPlan > 0} schools={chosenSchools} mba={String(profile?.degree || '').toUpperCase() === 'MBA'} request={planRequest}
+          token={authToken} name={profile?.name || authUser?.name} email={authUser?.email || profile?.email} program={profile?.degree}
+          missingDates={chosenSchools.filter(school => !dates[school]).length} onSent={setPlanRequest} onDates={addDates} onCompare={() => onNav('settings')}
+          onLater={() => setProfile(prev => ({ ...(prev || {}), paymentDismissed: chat.length }))} />;
+
+  // Once the story has been asked for, a button for it would only repeat the message.
+  const nextAction = goal?.action?.story && !storyOpening(chat, profile) ? null : goal?.action;
 
   const askQuestions = () => {
     stopWork();
@@ -91,7 +109,7 @@ export default function ChatShell(props) {
   };
 
   const journey = {
-    hasResult: !!summary, work, goal, take, renderResult, askQuestions, attach: attachCv, stop: stopWork, retry: retryWork, restart: restartWork,
+    hasResult: !!summary, work, goal, nextAction, take, renderResult, askQuestions, attach: attachCv, stop: stopWork, retry: retryWork, restart: restartWork,
     progressOpen, closeProgress: () => setProgress(false),
   };
 
@@ -100,6 +118,7 @@ export default function ChatShell(props) {
   const pastText = text => (currentPlan === 'free' ? text : String(text || '').replace(PLAN_UPGRADE_MESSAGE, '').replace(PLAN_UPGRADE_MESSAGE.split(' → ')[0], '').trim());
 
   const go = (key) => { setDrawer(false); setMenu(false); onNav(key); };
+  const requested = currentPlan === 'free' && !!planRequest;
   const lockName = key => (key === 'chat' ? 'AI + Strategy' : 'AI plan');
 
   return (
@@ -124,7 +143,7 @@ export default function ChatShell(props) {
           })}
         </ul>
         <div className="pj-plan">
-          <b>{planName(currentPlan)} plan</b>
+          <b>{planName(currentPlan)} plan{requested && <span>Request sent</span>}</b>
           {currentPlan !== 'ai_strategy' && <button type="button" className="pj-link" onClick={() => go('settings')}>See plans</button>}
         </div>
       </nav>
@@ -137,7 +156,7 @@ export default function ChatShell(props) {
           <h1>{onAdvisor ? <><span className="pj-desk">{greeting}</span><span className="pj-phone">Advisor</span></> : title}</h1>
           {onAdvisor && profile?.category && <button type="button" className="pj-btn" onClick={() => setProgress(true)}>Progress</button>}
           <CandidateBell
-            alerts={props.candidateAlerts} storageKey={props.bellKey} reminders={props.reminders} setReminders={props.setReminders}
+            alerts={requested ? [{ id: `plan-request-${planRequest.createdAt}`, title: 'Plan request sent', message: requestLine(planRequest) }, ...(props.candidateAlerts || [])] : props.candidateAlerts} storageKey={props.bellKey} reminders={props.reminders} setReminders={props.setReminders}
             coachReminders={props.coachReminders} onAcknowledge={props.acknowledgeReminder}
             onOpenReminder={(id) => { props.setOpenReminderId(id); onNav('advisor'); }} now={props.now}
           />
