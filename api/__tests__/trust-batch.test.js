@@ -86,7 +86,8 @@ test('a free account gets no more AI turns after its analysis, even after starti
   assert.equal((await ask(chat, '__idle_checkin__')).body.raw, '');
 
   await save(who, { sessionId: 'two' });
-  assert.equal((await getUserData(who.id)).scores, undefined);
+  // The used analysis stays with the account.
+  assert.ok((await getUserData(who.id)).scores);
   assert.match((await ask(chat, 'start again')).body.raw, /free analysis is complete/);
 });
 

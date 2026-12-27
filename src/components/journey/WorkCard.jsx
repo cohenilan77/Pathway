@@ -1,6 +1,7 @@
 // What is being waited for, shown where the answer will appear, and what to do
 // when it did not work. Only true things are ticked.
 import React, { useEffect, useState } from 'react';
+import { refusedCard } from '../../lib/refusal.js';
 import { OkIcon } from '../platform/icons.jsx';
 import { isSchoolListRequest } from '../../../lib/candidate-facts.js';
 
@@ -26,7 +27,7 @@ const Card = ({ title, elapsed, children, tone }) => (
   </section>
 );
 
-export default function WorkCard({ work, onRetry, onRestart, onQuestions, onChoose, onRest, onStop }) {
+export default function WorkCard({ work, onRetry, onRestart, onQuestions, onChoose, onRest, onStop, onSignIn, onContact }) {
   const [patient, setPatient] = useState(0);
   const running = work?.status === 'running' || work?.status === 'reading';
   const elapsed = useElapsed(work?.startedAt, running);
@@ -67,6 +68,18 @@ export default function WorkCard({ work, onRetry, onRestart, onQuestions, onChoo
   if (work.status === 'cut') {
     return <Card title="This answer was cut short."><div className="pj-row"><button type="button" className="pj-btn" onClick={onRest}>Ask for the rest</button></div></Card>;
   }
+  if (work.status === 'refused') {
+    const kind = work.kind === 'message' && list ? 'list' : work.kind;
+    const { title, text, action } = refusedCard({ ...work, kind });
+    const offers = { sign_in: ['Sign in again', onSignIn], contact: ['Contact us', onContact], retry: ['Try again', () => onRetry()], choose: ['Choose your file again', onChoose] };
+    const [label, run] = offers[action] || offers.retry;
+    return (
+      <Card title={title} tone="problem">
+        {text && <p>{text}</p>}
+        <div className="pj-row"><button type="button" className="pj-btn pj-primary" onClick={run}>{label}</button></div>
+      </Card>
+    );
+  }
   if (work.status === 'unread') {
     return (
       <Card title={work.problem} tone="problem">
@@ -86,7 +99,7 @@ export default function WorkCard({ work, onRetry, onRestart, onQuestions, onChoo
     );
   }
   const title = work.status === 'stopped' ? 'Stopped. Your message is kept.'
-    : cv ? 'I couldn’t finish reading your CV. It is saved.' : list ? 'I couldn’t build your school list. Your profile is saved.' : work.problem || 'Your message did not get a reply. It is kept.';
+    : cv ? `I couldn’t finish reading your CV.${work.saved ? ' It is saved.' : ''}` : list ? 'I couldn’t build your school list. Your profile is saved.' : work.problem || 'Your message did not get a reply. It is kept.';
   return (
     <Card title={title} tone="problem">
       {list && work.problem && <p>{work.problem}</p>}

@@ -95,7 +95,7 @@ export default function EssaySheet(props) {
       {head}
       <EssaysScreen {...props} setEssayText={setDraft} sheet busy={false} analyzeEssay={reviewInChat} reviewError={null} noteIndex={noteIndex} onSelectNote={setNoteIndex} noteCard={null}
         work={waiting && (
-          <WorkCard work={{ kind: 'essay', ...waiting }} onRetry={reviewInChat} onRestart={() => reviewInChat({ again: true })} onStop={stopReview} />
+          <WorkCard work={{ kind: 'essay', ...waiting }} onRetry={reviewInChat} onRestart={() => reviewInChat({ again: true })} onStop={stopReview} onSignIn={props.signOut} onContact={() => props.setShowContactModal(true)} />
         )}
         opened={hint && { ...hint, label: name, actions: actionsFor(note, hint) }} onNoteAction={act} />
     </section>

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import sessionHandler from '../session.js';
-import { createManagedUser, createSessionToken, deleteUser, getUserData, setUserData } from '../../lib/db.js';
+import { createManagedUser, createSessionToken, deleteUser, getUserData, setUserData, updateManagedUser } from '../../lib/db.js';
 import { markStaffEdit } from '../../lib/staff-edits.js';
 import { mergeChat } from '../../lib/session-merge.js';
 import { createSessionSaver } from '../../src/lib/sessionSaver.js';
@@ -113,6 +113,8 @@ test('a second, older tab adds its message and removes nothing', async (t) => {
 
 test('a tab left open across "New session" cannot write the old one back', async (t) => {
   const me = await person(t, { ...start(), scores: { overall: 50 }, essays: { A: { text: 'old' } } });
+  // A paid account's "New session" empties everything.
+  await updateManagedUser(me.user.id, { plan: 'ai' });
   const old = await openTab(me);
   const fresh = await openTab(me);
   assert.equal(await fresh.saver.reset('t', { sessionId: 's2' }), 'saved');

@@ -23,9 +23,10 @@ import { turnLimits } from '../lib/turn-limits.js';
 import { createAnthropicClient } from '../lib/anthropic-client.js';
 import { checkNotice, NOTICE_SYSTEM } from '../lib/notice.js';
 import { goalState } from '../lib/goal.js';
-import { firstWorkQuestion } from '../lib/first-visit.js';
+import { firstWorkQuestion, nextWorkQuestion, workField } from '../lib/first-visit.js';
+import { freeAnalysisUsed, freeTrialBlock, hasPlan, journeyOn } from '../lib/plans.js';
 import { recordUsage } from '../lib/usage.js';
-import { buildCandidateFacts, buildComplementaryQuestion, isCvText, isIntakeQuestion, isIntakeDetour, goalCorrection, askAgain, isAskingSomething, timesAsked, isAdvanceRequest, isSchoolListRequest, wantsNewList, stripStructuredBlocks } from '../lib/candidate-facts.js';
+import { buildCandidateFacts, buildComplementaryQuestion, isCvText, isIntakeQuestion, isIntakeDetour, goalCorrection, askAgain, isAskingSomething, timesAsked, isAdvanceRequest, isSchoolListRequest, wantsNewList, stripStructuredBlocks, workAnswer } from '../lib/candidate-facts.js';
 import { mergeCandidateState, shouldRequestProfileUpload } from '../lib/candidate-state.js';
 import { responseAttemptsScoring } from '../lib/onboarding.js';
 import { normalizeProfileFacts } from '../lib/profile-facts.js';
@@ -139,12 +140,13 @@ export function answerFirst(raw, message, asked = String(message).includes('?'))
   return text ? `${text}\n\n` : '';
 }
 
-async function finalizeKpiResponse(response, candidateState, candidateId) {
+// `score` asks for the result, or the question still missing for it, without a model reply.
+async function finalizeKpiResponse(response, candidateState, candidateId, { score } = {}) {
   const isUndergradCandidate = isUndergradProfile(candidateState?.profile) || isUndergradProfile(response?.statePatch?.profile);
   if (isUndergradCandidate) return finalizeUndergradKpiResponse(response, candidateState);
 
   const modelRaw = response?.raw || '';
-  let attemptsScoring = responseAttemptsScoring(response);
+  let attemptsScoring = score || responseAttemptsScoring(response);
   let finalized = applyDeterministicKpiToResponse(response, { candidateState });
   const mergedProfile = { ...(candidateState?.profile || {}), ...(finalized?.statePatch?.profile || {}) };
   // Only the candidate's own words set or lift an exclusion, never the model's.
@@ -623,12 +625,33 @@ function enforceSchoolListResponseContract(response, effectiveState = {}, messag
 // next question, and a plain question about work when the file gave nothing.
 async function computedCvReply(state, message, candidateId, request) {
   if (turnLimits(message).kind !== 'cv' || isUndergradProfile(state.profile)) return null;
+  return computedReply(state, message, candidateId, request);
+}
+
+const lastSaid = (messages) => [...(messages || [])].reverse().find(item => item?.role === 'ai' || item?.role === 'assistant')?.text;
+
+// A used free account still gets what code can work out alone: its CV scored
+// again, and the answers to the questions that follow it. Never a model call.
+async function answeredByCode(user, message, messages) {
+  if (!journeyOn() || hasPlan(user, 'ai')) return false;
+  const data = (await getUserData(user.id)) || {};
+  if (isUndergradProfile(data.profile) || !(await freeAnalysisUsed(user, data))) return false;
+  if (turnLimits(message).kind === 'cv') return true;
+  const asked = lastSaid(messages);
+  if (message.includes('?') || message.length > 300 || isSchoolListRequest(message, asked)) return false;
+  return !!workField(asked) || isIntakeQuestion(asked);
+}
+
+async function computedReply(state, message, candidateId, request, options) {
   let response = await finalizeKpiResponse(makeAdvisorResponse({
     architecture: 'hybrid', agent: 'AdvisorAgent', raw: '', statePatch: { profile: state.profile || {} },
-  }), state, candidateId);
+  }), state, candidateId, options);
   const scored = response.statePatch?.scores || /<SCORES>/.test(response.raw || '');
   if (!scored && !/[?→]/.test(response.message || '')) {
-    const question = `I read your CV, and I need one more thing. ${firstWorkQuestion()}`;
+    // Never the first question again once the last one has been answered.
+    const question = workField(lastSaid(state.messages))
+      ? 'I could not work out a result from that. Add a fuller CV with the paperclip and I will try again.'
+      : `I read your CV, and I need one more thing. ${firstWorkQuestion()}`;
     response = { ...response, raw: question, message: question };
   }
   await persistStatePatch(candidateId, response, request);
@@ -641,9 +664,12 @@ async function computedCvReply(state, message, candidateId, request) {
 
 // The second request after a CV result: a few personal sentences for the card.
 // Silence is a fine answer; the card is complete without them.
-async function cvNotice(candidateId, body) {
+async function cvNotice(user, body) {
+  const candidateId = user.id;
   try {
     const stored = (await getUserData(candidateId)) || {};
+    // A result worked out without a model gets no model-written note either.
+    if (stored.profile?.computedOnly && !hasPlan(user, 'ai')) return '';
     const profile = stored.profile || body.profile || {};
     if (profile.notice) return profile.notice;
     const cv = String(body.cvText || stored.cvText || '').slice(0, 20000);
@@ -672,14 +698,33 @@ async function handler(req, res) {
   // free chat does not block it. It has its own small limit instead.
   const note = req.body?.action === 'cv_notice';
   const aiUser = await requireAiAccess(req, res, {
-    ...(note ? { name: 'cv-notice', limit: 5 } : { name: 'chat', chat: String(latestMessage) }),
-    reply: (raw) => makeAdvisorResponse({ architecture: 'gate', agent: 'AccessGate', raw }),
+    ...(note ? { name: 'cv-notice', limit: 5 } : {
+      name: 'chat', chat: String(latestMessage),
+      withoutModel: (user) => answeredByCode(user, String(latestMessage), req.body?.messages),
+    }),
+    reply: (raw, refused) => makeAdvisorResponse({ architecture: 'gate', agent: 'AccessGate', raw, ...(refused ? { metadata: { refused } } : {}) }),
   });
   if (!aiUser) return;
   const candidateId = aiUser.id;
   req.turnUser = candidateId;
-  if (req.body?.action === 'cv_notice') return res.status(200).json({ notice: await cvNotice(candidateId, req.body) });
+  if (req.body?.action === 'cv_notice') return res.status(200).json({ notice: await cvNotice(aiUser, req.body) });
   const current = (await getUserData(candidateId).catch(() => null)) || {};
+  if (req.withoutModel) {
+    const merged = mergeCandidateState({ body: req.body, frontendState: req.body?.candidateState, storedState: current });
+    // Scored afresh from what is known now. A list already made stays as it is.
+    const state = { ...merged, message: latestMessage, scores: {}, profile: { ...merged.profile, computedOnly: true, ...(turnLimits(latestMessage).kind === 'cv' ? { notice: null } : {}) } };
+    // The three work questions are asked one at a time, as on the first visit.
+    const asked = lastSaid(req.body.messages);
+    const answer = workAnswer(asked, latestMessage);
+    const next = answer && nextWorkQuestion(asked);
+    if (next) {
+      const response = makeAdvisorResponse({ architecture: 'hybrid', agent: 'AdvisorAgent', raw: next, statePatch: { profile: { ...state.profile, ...answer } } });
+      await persistStatePatch(candidateId, response, req.body);
+      return res.status(200).json(response);
+    }
+    const computed = await computedReply(state, latestMessage, candidateId, req.body, { score: turnLimits(latestMessage).kind !== 'cv' });
+    return res.status(200).json(computed);
+  }
   req.rebuildingList = rebuildsList(mergeCandidateState({ body: req.body, frontendState: req.body?.candidateState, storedState: current }), latestMessage);
   if (req.rebuildingList && await overDailyLimit(candidateId, await getUsageSettings().catch(() => null)).catch(() => false)) {
     const kept = current.profile?.listOutdated ? LIMIT_KEEPS_LIST : LIMIT_NO_SEARCH;

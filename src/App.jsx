@@ -44,6 +44,8 @@ import { keepChosen, savedListTab } from '../lib/platform-view.js';
 import { followChoice } from '../lib/planner.js';
 import { CV_OPTION, CV_QUESTION, firstWorkQuestion, isCvQuestion, isOpeningQuestion, nextWorkQuestion, openingChoice, openingQuestion, saysNoCv, workField } from '../lib/first-visit.js';
 import { workAnswer } from '../lib/candidate-facts.js';
+import { refusalOf } from './lib/refusal.js';
+import { newSessionKeeps, newSessionText } from './lib/new-session.js';
 import { ANALYSIS_READY_QUESTION } from '../lib/analysis-summary.js';
 import { firstPaidMessage, justSwitchedOn, nextStep, planRank, storyOpening } from '../lib/next-step.js';
 import { useDialog } from './lib/useDialog.js';
@@ -528,6 +530,7 @@ export default function App() {
   const [failedTurn, setFailedTurn] = useState(null);
   const [retryTurn, setRetryTurn] = useState(null);
   const [work, setWork] = useState(null); // What is being waited for, or what went wrong with it.
+  const sessionEpoch = useRef(0); // Moves on "New session"; late answers to the old one are dropped.
   const abortRef = useRef(null);
   const stoppedRef = useRef(false);
   // Set when a returning candidate lands on a question they had not answered.
@@ -978,23 +981,43 @@ export default function App() {
     window.location.reload();
   }, [auth?.token, auth?.user?.id, setAuth, sessionSaver]);
 
-  const resetSession = useCallback(() => {
+  const resetSession = useCallback(async (options) => {
+    const trackKey = getTrackConfig(profile || {}).key;
+    const journey = usesNewJourney(trackKey);
+    // A used free analysis keeps its work: only the chat is new.
+    const keeps = journey && newSessionKeeps({ plan, scores, trackKey });
     const trialNote = plan === 'free' && scores ? ' Your free analysis has been used, so a new one needs a paid plan.' : '';
-    const confirmed = window.confirm(`Start a new session? This will clear your chat, profile, scores, school matches, documents, tasks, essays, and saved analysis.${trialNote}`);
+    // The new menu asks in its own words before it calls this.
+    const confirmed = options?.confirmed === true || window.confirm(journey ? newSessionText(keeps)
+      : `Start a new session? This will clear your chat, profile, scores, school matches, documents, tasks, essays, and saved analysis.${trialNote}`);
     if (!confirmed) return;
+    // Anything still on its way belongs to the session being left.
+    sessionEpoch.current += 1;
+    abortRef.current?.abort();
+    // What has not been saved yet is kept too, so it goes first.
+    if (keeps) await sessionSaver.flush();
     const nextSessionId = createSessionId();
+    const opening = keeps
+      ? [{ role: 'ai', channel: 'web', text: 'This is a new chat. Your CV, result, school list and essays are kept.' },
+        ...(programs?.length ? [] : [{ role: 'ai', channel: 'web', text: ANALYSIS_READY_QUESTION }])]
+      : buildInitialChat(language, auth?.user?.name);
     setSessionId(nextSessionId);
-    setChat(buildInitialChat(language, auth?.user?.name));
-    setProfile(null); setScores(null); setStrengths(null); setWeaknesses(null);
-    setTasks(null); setCompletedTasks({});
-    setPrograms(null); setChosenSchools(null); setCvText(''); setCvFile(null); setEssayText(''); setEssaySchool('');
-    setEssayQuestion(''); setRewriteNote(null); setEssays({}); setDocuments([]); setInterviews({});
-    setInsights(null); setEssayReviews({}); setReviewError(null); setPlanner({}); setNarrative(null); setNarrativeText(null); setNarrativeTextUpdatedAt(null); setNarrativeCoaching(null); setStrategy(null); setUndergrad(null); setReminders([]); setFailedTurn(null); setWork(null); setEssayWork(null); essayCallRef.current?.abort(); essayCallRef.current = null; setOverride(0);
-    if (auth?.token) {
-      sessionSaver.reset(auth.token, { sessionId: nextSessionId, staffEdits });
+    setChat(opening);
+    setFailedTurn(null); setWork(null); setEssayWork(null); essayCallRef.current?.abort(); essayCallRef.current = null; setRewriteNote(null); setReviewError(null);
+    if (!keeps) {
+      setProfile(null); setScores(null); setStrengths(null); setWeaknesses(null);
+      setTasks(null); setCompletedTasks({});
+      setPrograms(null); setChosenSchools(null); setCvText(''); setCvFile(null); setEssayText(''); setEssaySchool('');
+      setEssayQuestion(''); setEssays({}); setDocuments([]); setInterviews({});
+      setInsights(null); setEssayReviews({}); setPlanner({}); setNarrative(null); setNarrativeText(null); setNarrativeTextUpdatedAt(null); setNarrativeCoaching(null); setStrategy(null); setUndergrad(null); setReminders([]); setOverride(0);
     }
-    showToast('Session cleared — starting fresh.');
-  }, [auth?.token, showToast, language, sessionSaver, plan, scores, staffEdits]);
+    if (auth?.token) {
+      sessionSaver.reset(auth.token, keeps
+        ? { ...(snapshotRef.current || {}), sessionId: nextSessionId, chat: opening, staffEdits }
+        : { sessionId: nextSessionId, staffEdits });
+    }
+    showToast(keeps ? 'New chat started. Your work is kept.' : 'Session cleared — starting fresh.');
+  }, [auth?.token, showToast, language, sessionSaver, plan, scores, staffEdits, profile, programs]);
 
   // Used by Settings: resolves only once the server has the new values.
   const saveProfileFields = useCallback(async (fields) => {
@@ -1036,7 +1059,11 @@ export default function App() {
 
   const send = useCallback(async (text, requestExtras = {}) => {
     let raw_t = (text != null ? text : input).trim();
-    if (!raw_t || busy) return;
+    // Nothing is sent, so no card may go on saying that a file is being read.
+    if (!raw_t || busy) { setWork(prev => (prev?.status === 'reading' ? null : prev)); return; }
+    // A CV is never taken as an answer to whatever was last asked, and is always
+    // sent: the server answers it, for a used free account without any model.
+    const cvTurn = usesNewJourney(getTrackConfig(profile || {}).key) && isCvSubmissionMessage(raw_t);
 
     // Ruling a country out, or letting one back, is saved at once, also when the
     // reply never reaches the advisor. A list made before it is out of date.
@@ -1054,13 +1081,14 @@ export default function App() {
       if (patch) setProfile(prev => ({ ...(prev || {}), ...patch }));
       setChat(prev => [...prev, { role: 'user', channel: 'web', text: raw_t }, { role: 'ai', channel: 'web', text: reply }]);
       setInput('');
+      setWork(null);
     };
     // A possible removal that is not plain gets one short question first.
     if (profile && !exclusion && !isCvSubmissionMessage(raw_t) && !isIntakeQuestion(lastSaid)) {
       const reply = keepReply(raw_t, lastSaid) || removalQuestion(raw_t, excludedFrom(profile));
       if (reply) { answerLocally(reply); return; }
     }
-    const atOpening = guided && !profile?.category && isOpeningQuestion(lastSaid);
+    const atOpening = !cvTurn && guided && !profile?.category && isOpeningQuestion(lastSaid);
     if (atOpening) {
       const choice = openingChoice(raw_t);
       if (choice && (choice.category === 'Graduate' || choice.category === 'Postgraduate / Doctoral')) {
@@ -1069,12 +1097,12 @@ export default function App() {
         return;
       }
     }
-    if (guided && isCvQuestion(lastSaid)) {
+    if (!cvTurn && guided && isCvQuestion(lastSaid)) {
       if (raw_t === CV_OPTION) { setShowCvModal(true); return; }
       if (saysNoCv(raw_t)) { answerLocally(firstWorkQuestion(), { noCv: true }); return; }
     }
     let workPatch = null;
-    if (guided && profile?.firstVisit && workField(lastSaid) && !raw_t.includes('?')) {
+    if (!cvTurn && guided && profile?.firstVisit && workField(lastSaid) && !raw_t.includes('?')) {
       workPatch = workAnswer(lastSaid, raw_t);
       const next = nextWorkQuestion(lastSaid);
       if (workPatch && next) { answerLocally(next, workPatch); return; }
@@ -1088,6 +1116,7 @@ export default function App() {
     if (/^i have schools in mind[.!]?$/i.test(raw_t) && !hasValidProgramList(programs)) {
       setChat(prev => [...prev, { role: 'user', channel: 'web', text: raw_t }, { role: 'ai', channel: 'web', text: NAME_SCHOOLS_PROMPT }]);
       setInput('');
+      setWork(null);
       return;
     }
     // "Yes" to the list, or "try again" after it failed, means: build it.
@@ -1109,7 +1138,8 @@ export default function App() {
     // swallow unrelated answers like a narrative reply.
     const lastAiText = [...chat].reverse().find(m => m.role === 'ai')?.text || '';
     const awaitingGraduateDegree = needsGraduateDegree(profile)
-      && (lastAiText === GRADUATE_DEGREE_PROMPT || lastAiText === GRADUATE_DEGREE_OTHER_PROMPT);
+      && (lastAiText === GRADUATE_DEGREE_PROMPT || lastAiText === GRADUATE_DEGREE_OTHER_PROMPT)
+      && !cvTurn;
     let graduateDegreeProfile = null;
     if (awaitingGraduateDegree) {
       const choice = resolveGraduateDegreeChoice(raw_t);
@@ -1121,6 +1151,7 @@ export default function App() {
           { role: 'ai', channel: 'web', text: GRADUATE_DEGREE_OTHER_PROMPT },
         ]);
         setInput('');
+        setWork(null);
         return;
       }
       if (choice) {
@@ -1133,10 +1164,11 @@ export default function App() {
     const isProgramRecovery = PROGRAM_LIST_RECOVERY.test(raw_t);
     const hasSavedPrograms = hasValidProgramList(programs);
     // A new list asked for after the countries changed is built again.
-    const rebuild = !!currentProfile?.listOutdated && hasSavedPrograms && wantsNewList(raw_t);
+    const rebuild = !cvTurn && !!currentProfile?.listOutdated && hasSavedPrograms && wantsNewList(raw_t);
     if (rebuild && plan === 'free') {
       setChat(prev => [...prev, { role: 'user', channel: 'web', text: raw_t }, { role: 'ai', channel: 'web', text: OUTDATED_FREE_LIST_REPLY }]);
       setInput('');
+      setWork(null);
       return;
     }
     const explicitRegenerateProgramList = rebuild || /\bregenerate\b[\s\S]{0,80}(?:programs?|portfolio|schools?|school\s+list|matches|list)\b/i.test(raw_t);
@@ -1163,6 +1195,7 @@ export default function App() {
         : `Your targets are already locked in. Now let's continue your Narrative & Strategy. ${N1_QUESTION}`;
       setChat(prev => [...prev, { role: 'user', channel: 'web', text: raw_t }, { role: 'ai', channel: 'web', text: aiText }]);
       setInput('');
+      setWork(null);
       setCandTab('advisor');
       return;
     }
@@ -1177,6 +1210,7 @@ export default function App() {
         { role: 'ai', channel: 'web', text: 'Here’s your list again. Pick the 3 to 5 schools that excite you most, then confirm them.' },
       ]);
       setInput('');
+      setWork(null);
       return;
     }
 
@@ -1203,7 +1237,7 @@ export default function App() {
     // Persist the four-way opening choice before the request leaves the browser.
     // The request must carry this same profile immediately; React state updates
     // alone would arrive one render too late and derail the server-side cycle.
-    const openingPath = awaitingGraduateDegree ? null : atOpening ? openingChoice(raw_t) : resolveOpeningPathChoice(raw_t);
+    const openingPath = cvTurn || awaitingGraduateDegree ? null : atOpening ? openingChoice(raw_t) : resolveOpeningPathChoice(raw_t);
     let requestProfile = workPatch ? { ...(currentProfile || {}), ...workPatch } : currentProfile;
     if (graduateDegreeProfile) {
       requestProfile = graduateDegreeProfile;
@@ -1221,9 +1255,13 @@ export default function App() {
           { role: 'ai', channel: 'web', text: GRADUATE_DEGREE_PROMPT },
         ]);
         setInput('');
+        setWork(null);
         return;
       }
     }
+
+    // What was written about an earlier CV does not describe this one.
+    if (cvTurn && requestProfile?.notice) requestProfile = { ...requestProfile, notice: null };
 
     // Saving selected targets is a deterministic workspace action and must not
     // be swallowed by plan gating. The server completes this handoff without
@@ -1240,10 +1278,13 @@ export default function App() {
     const upgradeMessage = isUndergradCandidate ? PLAN_UPGRADE_MESSAGE_UNDERGRAD
       : validateProgramList(programs).count ? PLAN_UPGRADE_MESSAGE : LIST_WAITING_PROMPT;
     const isCorrection = guided && /^correct this:/i.test(raw_t);
-    if (plan === 'free' && freeExhausted && !isTargetSelection && !requestsFirstProgramList && !searchAgain && !isCorrection) {
+    // The answers to the questions after a new CV are the server's to take too.
+    const afterCv = cvTurn || (guided && (isIntakeQuestion(lastSaid) || !!workField(lastSaid)));
+    if (plan === 'free' && freeExhausted && !afterCv && !isTargetSelection && !requestsFirstProgramList && !searchAgain && !isCorrection) {
       const reply = exclusion ? exclusionReply(exclusion, { hasList: !!programs?.length }) : upgradeMessage;
       setChat(prev => [...prev, { role: 'user', channel: 'web', text: raw_t }, { role: 'ai', channel: 'web', text: reply }]);
       setInput('');
+      setWork(null);
       return;
     }
 
@@ -1277,6 +1318,7 @@ export default function App() {
     setBusy(true);
 
     stoppedRef.current = false;
+    const epoch = sessionEpoch.current;
     // The message is marked so that a reload shows the same failed or stopped card.
     const markAsked = state => setChat(prev => prev.map(m => (m.sourceMessageId === userMsg.sourceMessageId ? { ...m, state } : m)));
     if (journey) {
@@ -1409,15 +1451,20 @@ export default function App() {
       const data = await res.json().catch(() => {
         throw new Error('Advisor returned malformed JSON.');
       });
+      if (epoch !== sessionEpoch.current) return;
+      const refused = journey ? refusalOf(res.status, data) : null;
+      const kind = isCvSubmission ? 'cv' : isSchoolListRequest(t) ? 'list' : 'message';
       // A plan answer is wrong if the analysis already exists on the server.
       if (data.agent === 'AccessGate' && !scores && (await refreshSession())?.scores) {
         setChat(prev => [...prev, { role: 'ai', channel: 'web', text: ANALYSIS_READY_QUESTION }]);
+        setWork(null);
         return;
       }
       if (!res.ok) {
         const failure = new Error(data.error || 'Advisor request failed.');
         // These answers are written for the candidate; other errors are technical.
         if ([401, 403, 429, 503].includes(res.status)) failure.userMessage = data.error;
+        failure.refused = refused;
         throw failure;
       }
       // /api/agents/orchestrate returns { text }, not { raw }/{ reply } — adapt
@@ -1656,7 +1703,9 @@ export default function App() {
 
         if (journey) {
           // A list that was cut short keeps what arrived, and its card says what is missing.
-          setWork(data.metadata?.cutOff && !isCvSubmission && !parsed.programs?.length ? { kind: 'message', status: 'cut' } : null);
+          // A turn the server refused keeps a card that offers what still works.
+          setWork(refused ? { kind, status: 'refused', refused, told: true, rid: requestId, text: t, extras: requestExtras }
+            : data.metadata?.cutOff && !isCvSubmission && !parsed.programs?.length ? { kind: 'message', status: 'cut' } : null);
         }
         setChat(prev => {
           // Every message gets a visible reply, even when it repeats the last one.
@@ -1679,6 +1728,12 @@ export default function App() {
         setFailedTurn({ text: t, extras: requestExtras, message });
       }
     } catch (error) {
+      if (epoch !== sessionEpoch.current) return;
+      if (journey && error?.refused) {
+        markAsked('failed');
+        setWork(prev => ({ ...prev, status: 'refused', refused: error.refused, problem: error.userMessage }));
+        return;
+      }
       if (journey) {
         // A lost connection says nothing about the server, which may still answer.
         const lost = !stoppedRef.current && (error?.name === 'AbortError' || error?.name === 'TypeError');
@@ -1799,6 +1854,7 @@ export default function App() {
     if (file.size > MAX_UPLOAD_BYTES) { fail('That file is over 3 MB. Choose a smaller PDF or Word file.'); return; }
     if (!['pdf', 'docx', 'txt', 'rtf'].includes(ext)) { fail('Choose a PDF or a Word (.docx) file.'); return; }
     stoppedRef.current = false;
+    const epoch = sessionEpoch.current;
     setWork({ ...card, status: 'reading', startedAt: Date.now() });
     setBusy(true);
     let text = '';
@@ -1822,6 +1878,12 @@ export default function App() {
           body: JSON.stringify({ base64, mediaType, fileName: file.name, conversationId: sessionId }),
         }).finally(() => clearTimeout(timer));
         const data = await res.json();
+        const refused = !res.ok && refusalOf(res.status, data);
+        if (refused) {
+          setBusy(false);
+          setWork({ ...card, status: 'refused', refused, unsent: true, problem: data.error });
+          return;
+        }
         if (!res.ok) throw new Error(data.error || 'unreadable');
         text = String(data.text || '');
         stored = data.file || { name: file.name, size: file.size, type: mediaType };
@@ -1829,11 +1891,14 @@ export default function App() {
       } else text = await file.text();
     } catch {
       setBusy(false);
+      // "New session" while the file was being read: it belongs to the old one.
+      if (epoch !== sessionEpoch.current) return;
       if (stoppedRef.current) setWork({ ...card, status: 'unread', problem: 'Stopped. Your file was not sent.' });
       else fail(`We could not read ${file.name}. Choose it again, or another file.`);
       return;
     }
     setBusy(false);
+    if (epoch !== sessionEpoch.current) return;
     if (text.trim().length < 200) { fail(`There was too little text in ${file.name} to read. It may be a scanned picture.`); return; }
     const bundle = buildProfileSourceBundle({ fileText: text });
     setCvText(bundle.combinedOriginal);
@@ -1891,7 +1956,7 @@ export default function App() {
 
   // A reply that arrives after Stop, or through another tab, closes the card.
   useEffect(() => {
-    if (work?.rid && work.status !== 'running' && chat.some(m => m.sourceMessageId === `a-${work.rid}`)) setWork(null);
+    if (work?.rid && work.status !== 'running' && work.status !== 'refused' && chat.some(m => m.sourceMessageId === `a-${work.rid}`)) setWork(null);
   }, [chat, work]);
 
   // Leaving while a file is being read loses it, so the browser asks first.
@@ -1915,6 +1980,7 @@ export default function App() {
   const noticeAsked = useRef('');
   useEffect(() => {
     if (!auth?.token || !sessionHydrated || !scores || !cvText || profile?.notice || busy) return;
+    if (profile?.computedOnly && plan === 'free') return;
     if (!usesNewJourney(getTrackConfig(profile || {}).key) || noticeAsked.current === cvText) return;
     noticeAsked.current = cvText;
     (async () => {
@@ -2103,9 +2169,9 @@ export default function App() {
     setChat(prev => (prev.some(message => message.sourceMessageId === id) ? prev
       : [...prev, { role: 'ai', channel: 'web', sourceMessageId: id, text: school ? `Feedback on your ${school} essay is ready.` : 'Feedback on your essay is ready.' }]));
   }, [waitFor]);
-  const reviewFailed = useCallback((school, at, status, problem) => {
+  const reviewFailed = useCallback((school, at, status, problem, refused) => {
     essayCallRef.current = null;
-    setEssayWork({ school, startedAt: at, status, problem });
+    setEssayWork(refused ? { school, startedAt: at, status: 'refused', refused, problem } : { school, startedAt: at, status, problem });
     waitFor({ school, at, status });
   }, [waitFor]);
 
@@ -2130,7 +2196,7 @@ export default function App() {
       });
       const data = await res.json().catch(() => ({}));
       if (essayCallRef.current !== call || snapshotRef.current?.sessionId !== askedIn) return;
-      if (!res.ok || !data.review) { reviewFailed(school, at, 'failed', data.error && res.status !== 502 ? data.error : ''); return; }
+      if (!res.ok || !data.review) { reviewFailed(school, at, 'failed', data.error && res.status !== 502 ? data.error : '', refusalOf(res.status, data)); return; }
       reviewArrived(school, data.review);
     } catch {
       if (essayCallRef.current === call) reviewFailed(school, at, 'failed', '');

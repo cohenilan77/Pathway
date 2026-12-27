@@ -46,6 +46,8 @@
 .pj .pj-btn:hover:not(:disabled) { background:var(--fill); }
 .pj .pj-btn.pj-primary { background:var(--go); color:#fff; box-shadow:none; }
 .pj .pj-btn.pj-primary:hover:not(:disabled) { background:var(--go2); }
+/* While a card says something went wrong, its button is the one filled one. */
+.pj .pp-log:has(.pj-work[data-tone=problem]) .pj-btn.pj-primary:not(.pj-work *) { background:#fff; color:var(--ink); box-shadow:inset 0 0 0 1px #cfd8ee; }
 .pj .pj-link { min-height:44px; font-size:15px; font-weight:600; color:var(--mid); text-decoration:underline; text-underline-offset:3px; }
 .pj-row { display:flex; flex-wrap:wrap; align-items:center; gap:4px 20px; margin-top:12px; }
 

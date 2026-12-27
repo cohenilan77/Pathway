@@ -3,7 +3,7 @@ import { getUserIdByToken, getUserData, setUserData, getUserById, publicUser, to
 import { toEnglish } from '../lib/translate.js';
 import { keepStaffEdits } from '../lib/staff-edits.js';
 import { mergeSession, mergeChat } from '../lib/session-merge.js';
-import { rememberFreeTrial } from '../lib/plans.js';
+import { keepsWork, rememberFreeTrial } from '../lib/plans.js';
 import { withSessionLock } from '../lib/session-lock.js';
 import { normalizeProgramList } from '../lib/program-normalizer.js';
 import { getCandidateClock } from '../lib/candidate-clock.js';
@@ -103,6 +103,14 @@ function keepRemoteChat(chat, stored) {
   return [...chat, ...remoteOnly];
 }
 
+const WORK = ['profile', 'scores', 'strengths', 'weaknesses', 'tasks', 'completedTasks', 'programs', 'chosenSchools', 'cvText', 'cvFile', 'essays', 'essayReviews', 'documents', 'insights', 'interviews', 'planner', 'reminders', 'scholarships'];
+const empty = (value) => !value || (typeof value === 'object' && !Object.keys(value).length);
+
+function keptWork(current, next, reset) {
+  if (reset) return { ...current, sessionId: next.sessionId, chat: next.chat || [], ...('staffEdits' in next ? { staffEdits: next.staffEdits } : {}) };
+  return { ...next, ...Object.fromEntries(WORK.filter((field) => empty(next[field]) && !empty(current[field])).map((field) => [field, current[field]])) };
+}
+
 // Never roll this file or lib/session-merge.js back alone: open tabs send only what changed.
 // `partial` saves carry only what the tab changed. A tab opened before that
 // sends the whole session and no `partial` flag.
@@ -142,6 +150,9 @@ async function writeSession(user, userId, body, translated) {
   // Changes a consultant made after this tab loaded win over its older copy,
   // and are sent back so the tab can show them.
   if (partial) next = { ...next, staffEdits, sessionId: sessionId || next.sessionId };
+  // "New session" on a used free account clears the chat and nothing else, and
+  // a whole-session save cannot empty the work either.
+  if (!merging && keepsWork(user, current)) next = keptWork(current, next, reset);
   const { data: merged, staffUpdates } = keepStaffEdits(next, current);
   merged.stateVersion = Number(current.stateVersion || 0) + 1;
   merged.chatVersion = Number(current.chatVersion || 0) + (writesChat ? 1 : 0);

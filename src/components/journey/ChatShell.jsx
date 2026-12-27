@@ -24,6 +24,8 @@ import { PLAN_UPGRADE_MESSAGE, planName } from '../../../lib/plan-catalog.js';
 import { LANGUAGES } from '../../constants.js';
 import { isSchoolListRequest } from '../../../lib/candidate-facts.js';
 import { PROGRAM_GENERATION_FAILURE_REPLY } from '../../../lib/program-validation.js';
+import { getTrackConfig } from '../../trackConfig.js';
+import { newSessionKeeps, newSessionText } from '../../lib/new-session.js';
 import './journey.css';
 
 const Logo = () => (
@@ -117,7 +119,7 @@ export default function ChatShell(props) {
     );
   };
   const essayStatus = essayWork && !sheet
-    ? <div className="pj-essay-wait"><WorkCard work={{ kind: 'essay', ...essayWork }} onRetry={reviewInChat} onRestart={() => reviewInChat({ again: true })} onStop={stopReview} />
+    ? <div className="pj-essay-wait"><WorkCard work={{ kind: 'essay', ...essayWork }} onRetry={reviewInChat} onRestart={() => reviewInChat({ again: true })} onStop={stopReview} onSignIn={onSignOut} onContact={() => setShowContactModal(true)} />
       <button type="button" className="pj-link" onClick={() => openEssays(essayWork.school)}>Open draft</button></div>
     : null;
 
@@ -159,7 +161,7 @@ export default function ChatShell(props) {
 
   const journey = {
     hasResult: !!summary, work, goal, nextAction, take, renderResult, askQuestions, attach: attachCv, stop: stopWork, retry: retryWork, restart: restartWork,
-    progressOpen, closeProgress: () => setProgress(false), openEssays, essaysLocked: locked, essayCard, essayStatus,
+    progressOpen, closeProgress: () => setProgress(false), signIn: onSignOut, contact: () => setShowContactModal(true), openEssays, essaysLocked: locked, essayCard, essayStatus,
   };
 
   const savedAnswers = text => answeredBySaved(text, { profile, programs, chosenSchools });
@@ -220,7 +222,7 @@ export default function ChatShell(props) {
                   <button type="button" onClick={() => { setMenu(false); onHelp(); }}>Help</button>
                   <label>Language<select value={language} onChange={event => setLanguage(event.target.value)}>{LANGUAGES.map(item => <option key={item}>{item}</option>)}</select></label>
                   {confirmNew
-                    ? <div className="pj-confirm"><span>Start a new session? This chat is cleared.</span><div className="pj-row"><button type="button" className="pj-btn pj-primary" onClick={() => { setMenu(false); resetSession(); }}>Start new</button><button type="button" className="pj-link" onClick={() => setConfirmNew(false)}>Cancel</button></div></div>
+                    ? <div className="pj-confirm"><span>{newSessionText(newSessionKeeps({ plan: currentPlan, scores: props.scores, trackKey: getTrackConfig(profile || {}).key }))}</span><div className="pj-row"><button type="button" className="pj-btn pj-primary" onClick={() => { setMenu(false); resetSession({ confirmed: true }); }}>Start new</button><button type="button" className="pj-link" onClick={() => setConfirmNew(false)}>Cancel</button></div></div>
                     : <button type="button" onClick={() => setConfirmNew(true)}>New session</button>}
                   <button type="button" onClick={() => { setMenu(false); onSignOut(); }}>Sign out</button>
                 </div>
