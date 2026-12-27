@@ -485,6 +485,8 @@ export default function App() {
   const [scholarships, setScholarships] = useState([]);
   const [interviews, setInterviews] = useState({});
   const [insights, setInsights] = useState(null);
+  // The last feedback on a draft, shown in AI Insights.
+  const [essayReview, setEssayReview] = useState(null);
   // Undergrad Candidate-Building Engine state (roadmap/tasks/calendar/reminders/
   // alerts/progress/notes/log). Undergraduate candidates only.
   const [undergrad, setUndergrad] = useState(null);
@@ -535,7 +537,7 @@ export default function App() {
     if (token !== auth?.token) return;
     const local = snapshotRef.current || {};
     const updates = sessionSaver.absorb(latest, local, sent);
-    const setters = { chat: setChat, profile: setProfile, scores: setScores, strengths: setStrengths, weaknesses: setWeaknesses, tasks: setTasks, programs: setPrograms, chosenSchools: setChosenSchools, essays: setEssays, documents: setDocuments, interviews: setInterviews, insights: setInsights, narrative: setNarrative, narrativeText: setNarrativeText, narrativeTextUpdatedAt: setNarrativeTextUpdatedAt, narrativeCoaching: setNarrativeCoaching, strategy: setStrategy };
+    const setters = { chat: setChat, profile: setProfile, scores: setScores, strengths: setStrengths, weaknesses: setWeaknesses, tasks: setTasks, programs: setPrograms, chosenSchools: setChosenSchools, essays: setEssays, documents: setDocuments, interviews: setInterviews, insights: setInsights, essayReview: setEssayReview, narrative: setNarrative, narrativeText: setNarrativeText, narrativeTextUpdatedAt: setNarrativeTextUpdatedAt, narrativeCoaching: setNarrativeCoaching, strategy: setStrategy };
     for (const [field, value] of Object.entries(updates)) setters[field]?.(value);
     if (updates.editor) {
       setEssayText(updates.editor.text);
@@ -700,6 +702,7 @@ export default function App() {
         setScholarships(Array.isArray(data?.scholarships) ? data.scholarships : []);
         setInterviews(data?.interviews || {});
         setInsights(data?.insights || null);
+        setEssayReview(data?.essayReview || null);
         setNarrative(data?.narrative || null);
         setNarrativeText(data?.narrativeText || null);
         setNarrativeTextUpdatedAt(data?.narrativeTextUpdatedAt || null);
@@ -770,9 +773,9 @@ export default function App() {
 
   useEffect(() => {
     if (!auth?.token || hydratedToken !== auth.token) return;
-    snapshotRef.current = { sessionId, chat, stepIdx, profile, scores, strengths, weaknesses, tasks, completedTasks, programs: normalizeProgramList(programs, { scores, scoreDetails: insights?.scoreDetails }) || programs, chosenSchools, cvText, cvFile, essayText, essaySchool, essayQuestion, essays, documents, scholarships, interviews, insights, narrative, narrativeText, narrativeTextUpdatedAt, narrativeCoaching, strategy, undergrad, reminders, override, staffEdits };
+    snapshotRef.current = { sessionId, chat, stepIdx, profile, scores, strengths, weaknesses, tasks, completedTasks, programs: normalizeProgramList(programs, { scores, scoreDetails: insights?.scoreDetails }) || programs, chosenSchools, cvText, cvFile, essayText, essaySchool, essayQuestion, essays, documents, scholarships, interviews, insights, essayReview, narrative, narrativeText, narrativeTextUpdatedAt, narrativeCoaching, strategy, undergrad, reminders, override, staffEdits };
     if (chat.length > 1 || profile) sessionSaver.schedule(auth.token, snapshotRef.current);
-  }, [auth?.token, sessionId, chat, stepIdx, profile, scores, strengths, weaknesses, tasks, completedTasks, programs, chosenSchools, cvText, cvFile, essayText, essaySchool, essayQuestion, essays, documents, scholarships, interviews, insights, narrative, narrativeText, narrativeTextUpdatedAt, narrativeCoaching, strategy, undergrad, reminders, override, staffEdits, hydratedToken, sessionSaver]);
+  }, [auth?.token, sessionId, chat, stepIdx, profile, scores, strengths, weaknesses, tasks, completedTasks, programs, chosenSchools, cvText, cvFile, essayText, essaySchool, essayQuestion, essays, documents, scholarships, interviews, insights, essayReview, narrative, narrativeText, narrativeTextUpdatedAt, narrativeCoaching, strategy, undergrad, reminders, override, staffEdits, hydratedToken, sessionSaver]);
 
   // Send what is waiting when the page is hidden or closed.
   useEffect(() => {
@@ -928,7 +931,7 @@ export default function App() {
     setTasks(null); setCompletedTasks({});
     setPrograms(null); setChosenSchools(null); setCvText(''); setCvFile(null); setEssayText(''); setEssaySchool('');
     setEssayQuestion(''); setRewriteNote(null); setEssays({}); setDocuments([]); setInterviews({});
-    setInsights(null); setNarrative(null); setNarrativeText(null); setNarrativeTextUpdatedAt(null); setNarrativeCoaching(null); setStrategy(null); setUndergrad(null); setReminders([]); setFailedTurn(null); setOverride(0);
+    setInsights(null); setEssayReview(null); setNarrative(null); setNarrativeText(null); setNarrativeTextUpdatedAt(null); setNarrativeCoaching(null); setStrategy(null); setUndergrad(null); setReminders([]); setFailedTurn(null); setOverride(0);
     if (auth?.token) {
       sessionSaver.reset(auth.token, { sessionId: nextSessionId, staffEdits });
     }
@@ -1712,12 +1715,32 @@ export default function App() {
 
   const dismissRewriteNote = useCallback(() => setRewriteNote(null), []);
 
-  const analyzeEssay = useCallback(() => {
+  // Feedback only: the draft is read, never changed.
+  const analyzeEssay = useCallback(async () => {
     if (!essayText.trim()) { showToast('Paste your essay text first.'); return; }
-    const msg = `Please analyze this essay draft${essaySchool ? ` for ${essaySchool}` : ''}${essayQuestion ? ` (prompt: "${essayQuestion}")` : ''} and give me specific, actionable feedback:\n\n${essayText}`;
-    setCandTab('advisor');
-    send(msg);
-  }, [essayText, essaySchool, essayQuestion, send, showToast]);
+    if (busy) return;
+    const askedIn = sessionId;
+    setBusy(true);
+    try {
+      const res = await fetch('/api/essay-review', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${auth?.token}` },
+        body: JSON.stringify({ text: essayText, school: essaySchool, question: essayQuestion, narrativeText: strategy || narrativeText, conversationId: sessionId }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.review) throw new Error(data.error);
+      if (snapshotRef.current?.sessionId !== askedIn) return;
+      setEssayReview({ ...data.review, school: essaySchool, reviewedAt: Date.now() });
+      setDocTab('insights');
+      setChat(prev => [...prev,
+        { role: 'user', channel: 'web', text: `Analyze my essay${essaySchool ? ` for ${essaySchool}` : ''}.` },
+        { role: 'ai', channel: 'web', text: 'Your essay feedback is ready in Workspace > Simulation > AI Insights.' }]);
+    } catch (error) {
+      showToast(error.message || 'The feedback did not come through. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  }, [essayText, essaySchool, essayQuestion, strategy, narrativeText, busy, sessionId, auth?.token, showToast]);
 
   const saveEssayToDocuments = useCallback(() => {
     if (!essayText.trim()) { showToast('Paste your essay text first.'); return; }
@@ -1854,7 +1877,7 @@ export default function App() {
     sessionId, chat, setChat, input, setInput, busy,
     STEPS: currentSteps, UNDERGRAD_STEPS, stepIdx,
     currentConfig, currentTrack,
-    profile, scores, setScores, strengths, weaknesses, programs, chosenSchools, setChosenSchools, reopenProgramSelection, confirmTargetSchools, insights,
+    profile, scores, setScores, strengths, weaknesses, programs, chosenSchools, setChosenSchools, reopenProgramSelection, confirmTargetSchools, insights, essayReview,
     tasks, completedTasks, setCompletedTasks,
     cvText, setCvText, cvFile, setCvFile,
     essayText, setEssayText,

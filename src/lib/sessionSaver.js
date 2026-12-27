@@ -15,7 +15,7 @@ import { diffSession, mergeSession, same } from '../../lib/session-merge.js';
 const KEEPALIVE_LIMIT = 60_000;
 
 // Fields a newer server copy may refresh on screen.
-const SHARED_FIELDS = ['chat', 'profile', 'scores', 'strengths', 'weaknesses', 'tasks', 'programs', 'chosenSchools', 'essays', 'documents', 'interviews', 'insights', 'narrative', 'narrativeText', 'narrativeTextUpdatedAt', 'narrativeCoaching', 'strategy'];
+const SHARED_FIELDS = ['chat', 'profile', 'scores', 'strengths', 'weaknesses', 'tasks', 'programs', 'chosenSchools', 'essays', 'documents', 'interviews', 'insights', 'essayReview', 'narrative', 'narrativeText', 'narrativeTextUpdatedAt', 'narrativeCoaching', 'strategy'];
 
 export function createSessionSaver({
   fetchImpl = (...args) => fetch(...args),

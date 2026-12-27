@@ -25,11 +25,45 @@ function relativeTime(ts) {
 
 const noteButton = { background: '#ffffff', border: '1.5px solid #e3ebfa', borderRadius: 12, padding: '9px 14px', fontSize: 12.5, fontWeight: 700, color: '#3a63ff', cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' };
 
-export default function Documents({ docTab, setDocTab, cvText, setCvText, cvFile, essayText, setEssayText, essaySchool, setEssaySchool, essayQuestion, setEssayQuestion, essays, interviews, selectEssaySchool, chosenSchools, insights, rewriteEssay, analyzeEssay, saveEssayToDocuments, saveCvToDocuments, busy, setShowCvModal, setCandTab, send, showToast, narrative, narrativeText, setNarrativeText, narrativeTextUpdatedAt, setNarrativeTextUpdatedAt, authToken, authUser, currentConfig, variant, rewriteNote, undoRewrite, applySuggestion, dismissRewriteNote }) {
+const reviewCard = { background: '#ffffff', border: '1px solid #e3ebfa', borderRadius: 14, padding: '16px 18px', fontSize: 13.5, lineHeight: 1.6, color: '#38456b' };
+const reviewHeading = { fontSize: 12, fontWeight: 800, letterSpacing: '.5px', textTransform: 'uppercase', color: '#8b97b8', marginBottom: 6 };
+const SCORE_LABELS = { structure: 'Structure', storytelling: 'Storytelling', authenticity: 'Authenticity', promptFit: 'Prompt fit' };
+
+function EssayReview({ review }) {
+  return (
+    <div dir="auto" style={{ display: 'flex', flexDirection: 'column', gap: 14, marginBottom: 14 }}>
+      <div style={reviewCard}>
+        <div style={reviewHeading}>Essay feedback{review.school ? ` - ${review.school}` : ''}</div>
+        {review.overallScore !== null && <div style={{ fontSize: 22, fontWeight: 800, color: '#111a33' }}>{review.overallScore} / 10</div>}
+        {Object.entries(review.scores).map(([key, value]) => (
+          <div key={key} style={{ display: 'flex', justifyContent: 'space-between' }}><span>{SCORE_LABELS[key]}</span><strong>{value} / 10</strong></div>
+        ))}
+        {review.verdict && <p style={{ margin: '10px 0 0' }}>{review.verdict}</p>}
+      </div>
+      {[['Strengths', review.strengths], ['To improve', review.weaknesses]].filter(([, items]) => items.length).map(([title, items]) => (
+        <div key={title} style={reviewCard}>
+          <div style={reviewHeading}>{title}</div>
+          <ul style={{ margin: 0, paddingInlineStart: 18 }}>{items.map((item, i) => <li key={i}>{item}</li>)}</ul>
+        </div>
+      ))}
+      {review.specificFeedback.map((item, i) => (
+        <div key={i} style={reviewCard}>
+          {item.line && <div style={{ fontStyle: 'italic', color: '#8b97b8' }}>"{item.line}"</div>}
+          {item.issue && <div style={{ fontWeight: 700, color: '#111a33' }}>{item.issue}</div>}
+          {item.suggestion && <div>{item.suggestion}</div>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export default function Documents({ docTab, setDocTab, cvText, setCvText, cvFile, essayText, setEssayText, essaySchool, setEssaySchool, essayQuestion, setEssayQuestion, essays, interviews, selectEssaySchool, chosenSchools, insights, essayReview, rewriteEssay, analyzeEssay, saveEssayToDocuments, saveCvToDocuments, busy, setShowCvModal, setCandTab, send, showToast, narrative, narrativeText, setNarrativeText, narrativeTextUpdatedAt, setNarrativeTextUpdatedAt, authToken, authUser, currentConfig, variant, rewriteNote, undoRewrite, applySuggestion, dismissRewriteNote }) {
   // Undergraduate "Essays & Documents" reuses this workspace but hides the
   // graduate-only GMAT simulator. Default (graduate) behaviour is unchanged.
   const isUndergradVariant = variant === 'undergrad';
-  const insightCount = Array.isArray(insights) ? insights.length : 0;
+  // What AI Insights actually holds: comments on a draft and any suggestions.
+  const insightCount = (Array.isArray(insights) ? insights.length : 0)
+    + (essayReview ? essayReview.specificFeedback.length || 1 : 0);
   const [editingCv, setEditingCv] = useState(false);
   const [cvEdit, setCvEdit] = useState('');
   const [editingNarrative, setEditingNarrative] = useState(false);
@@ -459,9 +493,10 @@ export default function Documents({ docTab, setDocTab, cvText, setCvText, cvFile
           {docTab === 'insights' && (
             <div style={{ width: '100%', maxWidth: 580 }}>
               <h2 style={{ fontSize: 24, fontWeight: 800, color: '#111a33', margin: '0 0 24px', letterSpacing: '-.4px' }}>AI Insights</h2>
-              {insights && insights.length > 0 ? (
+              {essayReview && <EssayReview review={essayReview} />}
+              {insights?.length > 0 || essayReview ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                  {insights.map((item, i) => (
+                  {(Array.isArray(insights) ? insights : []).map((item, i) => (
                     <div key={i} style={{
                       background: item.type === 'strength' ? '#e6faf3' : '#ffffff',
                       border: `1px solid ${item.type === 'strength' ? '#b7ecd8' : '#fff4e2'}`,
@@ -481,7 +516,7 @@ export default function Documents({ docTab, setDocTab, cvText, setCvText, cvFile
               ) : (
                 <div style={{ background: '#ffffff', borderRadius: 16, border: '2px dashed #e3ebfa', padding: 48, textAlign: 'center' }}>
                   <div style={{ fontSize: 14.5, color: '#8b97b8', marginBottom: 18, lineHeight: 1.6 }}>
-                    Paste your essay in the Essay Editor, then click "Analyze with AI" to get specific, actionable feedback.
+                    Paste your essay in the Essay Editor, then click "Analyze" to get specific, actionable feedback.
                   </div>
                   <button onClick={() => setDocTab('editor')}
                     style={{ background: 'linear-gradient(135deg,#3a63ff,#6d8cff)', color: '#f2f6ff', border: 'none', borderRadius: 13, padding: '13px 26px', fontSize: 14, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', boxShadow: '0 10px 20px rgba(58,99,255,.32)' }}>
