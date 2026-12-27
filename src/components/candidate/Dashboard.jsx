@@ -294,7 +294,7 @@ function CandidateSummaryCard({ profile, scores, scoreLabel, chosenSchools, auth
   );
 }
 
-function UndergradJourneyDashboard({ steps, currentIdx, scores, scoreLabel, move, setCandTab, profile, strengths, weaknesses, tasks, undergrad, chosenSchools, authUser, currentTrack }) {
+function UndergradJourneyDashboard({ steps, currentIdx, scores, scoreLabel, move, setCandTab, profile, strengths, weaknesses, tasks, undergrad, chosenSchools, authUser, currentTrack, onTalkToHuman }) {
   const overall = scores?.overall;
   return (
     <div className="pw-dashboard-page" style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '8px 28px 36px' }}>
@@ -314,7 +314,7 @@ function UndergradJourneyDashboard({ steps, currentIdx, scores, scoreLabel, move
           <div style={{ fontFamily: "'Bricolage Grotesque',serif", fontSize: 20, fontWeight: 700, color: '#111a33', margin: '8px 0 14px', lineHeight: 1.3 }}>{move.text}</div>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <button onClick={() => setCandTab(move.tab)} style={{ background: 'linear-gradient(135deg,#3a63ff,#6d8cff)', color: '#fff', border: 'none', borderRadius: 999, padding: '11px 20px', fontSize: 13.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', boxShadow: '0 3px 10px rgba(58,99,255,.4)' }}>{move.cta} →</button>
-            <button onClick={() => setCandTab('chat')} title="Talk to a human strategist" style={{ background: '#fff', color: '#3a63ff', border: '1px solid #dbe4f7', borderRadius: 999, padding: '11px 18px', fontSize: 13.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>Talk to Human</button>
+            <button onClick={onTalkToHuman} title="Talk to a human strategist" style={{ background: '#fff', color: '#3a63ff', border: '1px solid #dbe4f7', borderRadius: 999, padding: '11px 18px', fontSize: 13.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>Talk to Human</button>
           </div>
         </Card>
 
@@ -344,7 +344,7 @@ function UndergradJourneyDashboard({ steps, currentIdx, scores, scoreLabel, move
   );
 }
 
-export default function Dashboard({ scores, currentConfig, STEPS, stepIdx, tasks, setCandTab, resetSession, requiresOAuthDetails, profile, strengths, weaknesses, undergrad, currentTrack, chosenSchools, authUser }) {
+export default function Dashboard({ scores, currentConfig, STEPS, stepIdx, tasks, setCandTab, resetSession, requiresOAuthDetails, profile, strengths, weaknesses, undergrad, currentTrack, chosenSchools, authUser, onTalkToHuman }) {
   const overall = scores?.overall;
   const isUndergrad = currentTrack === 'Undergraduate' || profile?.category === 'Undergraduate';
   const scoreLabel = isUndergrad ? (scores?.label || undergradScoreLabel(profile || {})) : (currentConfig?.scoreLabel || 'Competitiveness Score');
@@ -357,7 +357,7 @@ export default function Dashboard({ scores, currentConfig, STEPS, stepIdx, tasks
   // through to the score-ring layout below, which stays completely untouched.
   if (isUndergrad) {
     return (
-      <UndergradJourneyDashboard
+      <UndergradJourneyDashboard onTalkToHuman={onTalkToHuman}
         steps={steps} currentIdx={safeStepIdx} scores={scores} scoreLabel={scoreLabel}
         move={move} setCandTab={setCandTab} profile={profile}
         strengths={strengths} weaknesses={weaknesses} tasks={tasks} undergrad={undergrad}

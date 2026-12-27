@@ -1,3 +1,4 @@
+import { hasPlan, planRequiredMessage } from '../lib/plans.js';
 import {
   getUserIdByToken, getUserById, getUserData,
   sendFriendRequest, acceptFriendRequest, declineFriendRequest,
@@ -30,6 +31,10 @@ export default async function handler(req, res) {
     const user = await getUserById(userId);
     if (!user) {
       res.status(401).json({ error: 'User not found' });
+      return;
+    }
+    if (!hasPlan(user, 'ai')) {
+      res.status(403).json({ error: planRequiredMessage('ai') });
       return;
     }
 

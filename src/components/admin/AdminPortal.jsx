@@ -96,35 +96,7 @@ function SortHeader({ label, column, sort, onSort }) {
   );
 }
 
-const marketingKpis = [
-  { label: 'ORGANIC VISITS', value: '18.4K', color: '#141b34' },
-  { label: 'PAID CLICKS', value: '4,920', color: '#5b46e0' },
-  { label: 'CTR', value: '4.8%', color: '#19c08a' },
-  { label: 'LEADS', value: '642', color: '#141b34' },
-  { label: 'CPA', value: '$41', color: '#eaa129' },
-  { label: 'SPEND', value: '$26.3K', color: '#e0457a' },
-];
-
-const marketingCampaigns = [
-  { campaign: 'MBA Profile Review', platform: 'Google', budget: '$12,000', spend: '$8,840', clicks: '1,920', leads: 188, cpa: '$47', status: 'Active' },
-  { campaign: 'Undergrad Journey', platform: 'Meta', budget: '$7,500', spend: '$4,910', clicks: '2,140', leads: 246, cpa: '$20', status: 'Scaling' },
-  { campaign: 'LLM Admissions', platform: 'LinkedIn', budget: '$6,000', spend: '$3,720', clicks: 520, leads: 74, cpa: '$50', status: 'Active' },
-  { campaign: 'Consultant Webinar', platform: 'Google', budget: '$4,000', spend: '$2,180', clicks: 340, leads: 54, cpa: '$40', status: 'Testing' },
-];
-
-const seoKeywords = [
-  { keyword: 'mba admissions consultant', rank: 4, traffic: '3,420', page: '/mba-admissions' },
-  { keyword: 'undergraduate application roadmap', rank: 7, traffic: '2,180', page: '/undergraduate' },
-  { keyword: 'llm application strategy', rank: 9, traffic: '940', page: '/law' },
-  { keyword: 'college essay review', rank: 12, traffic: '1,260', page: '/essays' },
-];
-
-const paidChannels = [
-  { name: 'Google', spend: 8840, budget: 12000, color: '#5b46e0' },
-  { name: 'Meta', spend: 4910, budget: 7500, color: '#19c08a' },
-  { name: 'LinkedIn', spend: 3720, budget: 6000, color: '#eaa129' },
-];
-
+const withinDays = (at, days) => !!at && Date.now() - at <= days * 24 * 60 * 60 * 1000;
 
 function AdminMetricCard({ label, value, color = '#141b34', detail }) {
   return (
@@ -703,6 +675,7 @@ export default function AdminPortal({ adminTab, setAdminTab, signOut, showToast,
     }
   };
 
+  const joinedWithin = (days) => candidateUsers.filter(u => withinDays(u.createdAt, days)).length;
   const userDetail = users.find(u => u.id === userDetailId) || null;
 
   const patchSelected = useCallback((patch) => {
@@ -712,7 +685,8 @@ export default function AdminPortal({ adminTab, setAdminTab, signOut, showToast,
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...adminHeaders },
       body: JSON.stringify({ userId: selectedUserId, patch }),
-    }).catch(() => showToast('Failed to save change.'));
+    }).then((r) => { if (!r.ok) throw new Error('save failed'); })
+      .catch(() => showToast('This change was not saved. Reopen the candidate and try again.'));
   }, [selectedUserId, adminSecret, showToast]);
 
   // Derived view of the currently selected candidate's session
@@ -956,12 +930,6 @@ export default function AdminPortal({ adminTab, setAdminTab, signOut, showToast,
             Control Tower
           </button>
           {canManageUsers && (
-            <button onClick={() => setAdminView('marketing')} style={sideStyle(adminView === 'marketing')}>
-              <NavIcon><path d="M3 11l18-7-7 18-3-8-8-3Z" /><path d="M11 14 21 4" /></NavIcon>
-              Marketing
-            </button>
-          )}
-          {canManageUsers && (
             <button onClick={() => setAdminView('engagement')} style={sideStyle(adminView === 'engagement')}>
               <NavIcon><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M19 8v6" /><path d="M22 11h-6" /></NavIcon>
               Engagement
@@ -1041,7 +1009,6 @@ export default function AdminPortal({ adminTab, setAdminTab, signOut, showToast,
             {adminView === 'liveChat' && chatT(chatLanguage, 'liveChat')}
             {adminView === 'dashboard' && 'Dashboard'}
             {adminView === 'controlTower' && 'Candidate Control Tower'}
-            {adminView === 'marketing' && 'Marketing'}
             {adminView === 'engagement' && 'Engagement'}
             {adminView === 'agents' && 'Agents'}
             {adminView === 'usageCost' && 'Usage & Cost'}
@@ -1081,7 +1048,7 @@ export default function AdminPortal({ adminTab, setAdminTab, signOut, showToast,
           {adminView === 'dashboard' && (
             <div style={{ maxWidth: 1180, display: 'flex', flexDirection: 'column', gap: 24 }}>
               <div style={{ fontSize: 14, color: '#6b7392', marginTop: -8, marginBottom: 20 }}>
-                Overview of candidate progress, acquisition and consultant momentum.
+                Overview of candidate progress and consultant activity.
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 14 }}>
                 {[
@@ -1096,23 +1063,19 @@ export default function AdminPortal({ adminTab, setAdminTab, signOut, showToast,
 
               <div style={{ display: 'grid', gridTemplateColumns: 'minmax(280px,1fr) minmax(280px,1fr)', gap: 18 }}>
                 <div style={{ ...cardShell, padding: 24 }}>
-                  <SectionTitle
-                    eyebrow="ACQUISITION"
-                    title="Marketing Snapshot"
-                    action={<button onClick={() => setAdminView('marketing')} style={{ ...btnPrimary, padding: '8px 14px', fontSize: 12.5 }}>Open Marketing</button>}
-                  />
+                  <SectionTitle eyebrow="SIGN-UPS AND PLANS" title="Candidate Snapshot" />
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 10 }}>
                     {[
-                      ['Organic traffic', '18.4K'],
-                      ['Paid traffic', '4.9K'],
-                      ['Campaigns running', '4'],
-                      ['Ad spend', '$26.3K'],
-                      ['Leads generated', '642'],
-                      ['Cost per lead', '$41'],
+                      ['Joined, last 7 days', joinedWithin(7)],
+                      ['Joined, last 30 days', joinedWithin(30)],
+                      ['Seen, last 7 days', candidateUsers.filter(u => withinDays(u.lastActiveAt, 7)).length],
+                      ['Free plan', candidateUsers.filter(u => !u.plan || u.plan === 'free').length],
+                      ['AI plan', candidateUsers.filter(u => u.plan === 'ai').length],
+                      ['AI + Strategy plan', candidateUsers.filter(u => u.plan === 'ai_strategy').length],
                     ].map(([label, value]) => (
                       <div key={label} style={{ background: '#f6f1e8', border: '1px solid #f1eadd', borderRadius: 14, padding: '12px 13px' }}>
                         <div style={{ fontSize: 10.5, fontWeight: 800, color: '#9098b5', letterSpacing: '.4px', marginBottom: 6 }}>{label.toUpperCase()}</div>
-                        <div style={{ fontSize: 19, fontWeight: 800, color: '#141b34' }}>{value}</div>
+                        <div style={{ fontSize: 19, fontWeight: 800, color: '#141b34' }}>{usersLoading ? '…' : value}</div>
                       </div>
                     ))}
                   </div>
@@ -1147,12 +1110,12 @@ export default function AdminPortal({ adminTab, setAdminTab, signOut, showToast,
                     <div>
                       <div style={{ fontSize: 12, fontWeight: 800, color: '#9098b5', letterSpacing: '.5px', marginBottom: 12 }}>PIPELINE STAGE</div>
                       {[
-                        ['Profile', candidateUsers.filter(u => (stepsFor(u.category)[u.stepIdx] || 'Profile') === 'Profile').length || 8, '#94b3fb'],
-                        ['Analysis', candidateUsers.filter(u => u.scores).length || 12, '#b899fb'],
-                        ['School List', candidateUsers.filter(u => u.programs?.length).length || 9, '#eaa129'],
-                        ['Applications', candidateUsers.filter(u => (u.stepIdx || 0) >= 5).length || 5, '#3fdca9'],
+                        ['Profile', candidateUsers.filter(u => (stepsFor(u.category)[u.stepIdx] || 'Profile') === 'Profile').length, '#94b3fb'],
+                        ['Analysis', candidateUsers.filter(u => u.scores).length, '#b899fb'],
+                        ['School List', candidateUsers.filter(u => u.programCount > 0).length, '#eaa129'],
+                        ['Applications', candidateUsers.filter(u => (u.stepIdx || 0) >= 5).length, '#3fdca9'],
                       ].map(([label, value, color]) => {
-                        const max = Math.max(1, candidateUsers.length || 18);
+                        const max = Math.max(1, candidateUsers.length);
                         return (
                           <div key={label} style={{ marginBottom: 12 }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, color: '#33405e', marginBottom: 6 }}>
@@ -1168,9 +1131,9 @@ export default function AdminPortal({ adminTab, setAdminTab, signOut, showToast,
                     <div>
                       <div style={{ fontSize: 12, fontWeight: 800, color: '#9098b5', letterSpacing: '.5px', marginBottom: 12 }}>SCORE HEALTH</div>
                       {[
-                        ['Strong', candidateUsers.filter(u => (u.scores?.overall || 0) >= 75).length || 7, '#3fdca9'],
-                        ['Workable', candidateUsers.filter(u => (u.scores?.overall || 0) >= 50 && (u.scores?.overall || 0) < 75).length || 11, '#eaa129'],
-                        ['Needs Review', candidateUsers.filter(u => !u.scores || (u.scores?.overall || 0) < 50).length || 6, '#e384a5'],
+                        ['Strong', candidateUsers.filter(u => (u.scores?.overall || 0) >= 75).length, '#3fdca9'],
+                        ['Workable', candidateUsers.filter(u => (u.scores?.overall || 0) >= 50 && (u.scores?.overall || 0) < 75).length, '#eaa129'],
+                        ['Needs Review', candidateUsers.filter(u => !u.scores || (u.scores?.overall || 0) < 50).length, '#e384a5'],
                       ].map(([label, value, color]) => (
                         <div key={label} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: '#f6f1e8', border: '1px solid #f1eadd', borderRadius: 13, padding: '10px 12px', marginBottom: 9 }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
@@ -1203,73 +1166,6 @@ export default function AdminPortal({ adminTab, setAdminTab, signOut, showToast,
                       </div>
                     );
                   })()}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* ── MARKETING ── */}
-          {adminView === 'marketing' && canManageUsers && (
-            <div style={{ maxWidth: 1180, display: 'flex', flexDirection: 'column', gap: 24 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 18, flexWrap: 'wrap' }}>
-                <div style={{ fontSize: 14, color: '#6b7392', marginTop: -8 }}>
-                  Marketing command center with mock acquisition, SEO and paid media signals.
-                </div>
-                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                  <button onClick={() => showToast('Campaign creation placeholder.')} style={{ ...btnPrimary, padding: '9px 16px', fontSize: 13 }}>Add Campaign</button>
-                  <button onClick={() => showToast('Marketing export placeholder.')} style={{ ...btnGhost, padding: '9px 16px', fontSize: 13 }}>Export</button>
-                  <button onClick={() => showToast('Report creation placeholder.')} style={{ ...btnGhost, padding: '9px 16px', fontSize: 13 }}>Create Report</button>
-                </div>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 14 }}>
-                {marketingKpis.map(kpi => <AdminMetricCard key={kpi.label} {...kpi} />)}
-              </div>
-
-              <div>
-                <SectionTitle eyebrow="PAID ACQUISITION" title="Campaign Performance" />
-                <DataTable
-                  columns={[
-                    { key: 'campaign', label: 'CAMPAIGN', width: '1.5fr', strong: true },
-                    { key: 'platform', label: 'PLATFORM' },
-                    { key: 'budget', label: 'BUDGET' },
-                    { key: 'spend', label: 'SPEND' },
-                    { key: 'clicks', label: 'CLICKS' },
-                    { key: 'leads', label: 'LEADS' },
-                    { key: 'cpa', label: 'CPA' },
-                    { key: 'status', label: 'STATUS', render: (value) => <StatusPill tone={value === 'Scaling' ? 'good' : value === 'Testing' ? 'warn' : 'neutral'}>{value}</StatusPill> },
-                  ]}
-                  rows={marketingCampaigns}
-                />
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1.1fr .9fr', gap: 18 }}>
-                <div>
-                  <SectionTitle eyebrow="ORGANIC GROWTH" title="SEO Snapshot" />
-                  <DataTable
-                    columns={[
-                      { key: 'keyword', label: 'TOP KEYWORDS', width: '1.5fr', strong: true },
-                      { key: 'rank', label: 'RANK' },
-                      { key: 'traffic', label: 'TRAFFIC' },
-                      { key: 'page', label: 'LANDING PAGE', width: '1.2fr' },
-                    ]}
-                    rows={seoKeywords}
-                  />
-                </div>
-
-                <div style={{ ...cardShell, padding: 24 }}>
-                  <SectionTitle eyebrow="PAID ADS" title="Budget Progress" />
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-                    {paidChannels.map(channel => (
-                      <div key={channel.name}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                          <div style={{ fontSize: 14, fontWeight: 800, color: '#141b34' }}>{channel.name}</div>
-                          <div style={{ fontSize: 12, color: '#9098b5' }}>${channel.budget.toLocaleString()} budget</div>
-                        </div>
-                        <BudgetBar value={channel.spend} max={channel.budget} color={channel.color} />
-                      </div>
-                    ))}
-                  </div>
                 </div>
               </div>
             </div>

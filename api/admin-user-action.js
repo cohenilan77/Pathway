@@ -1,5 +1,7 @@
 import { canAccessCandidate, canManageUsers, getActor } from '../lib/admin.js';
 import { createManagedUser, deleteUser, getUserById, getUserData, publicUser, resetUserPassword, setUserData, setUserSuspended, updateManagedUser, ROLES } from '../lib/db.js';
+import { bearerToken } from '../lib/session-auth.js';
+import { markStaffEdit } from '../lib/staff-edits.js';
 import { NARRATIVE_TEXT_MIN, NARRATIVE_TEXT_MAX } from '../lib/agents/tools/narrative-coach-tools.js';
 
 const AI_INSTRUCTION_MAX_LENGTH = 500;
@@ -27,7 +29,7 @@ async function setAiInstruction(req, res, actor) {
   const aiInstruction = String(req.body?.aiInstruction ?? '').trim().slice(0, AI_INSTRUCTION_MAX_LENGTH);
   const data = (await getUserData(userId)) || {};
   const profile = { ...(data.profile || {}), consultantNotes: { ...(data.profile?.consultantNotes || {}), aiInstruction } };
-  await setUserData(userId, { ...data, profile, updatedAt: Date.now() });
+  await setUserData(userId, markStaffEdit({ ...data, profile, updatedAt: Date.now() }, ['consultantNotes']));
   res.status(200).json({ ok: true, aiInstruction });
 }
 
@@ -58,7 +60,8 @@ async function saveNarrativeEdit(req, res, actor) {
   }
   const data = (await getUserData(userId)) || {};
   const updatedAt = Date.now();
-  await setUserData(userId, { ...data, narrativeText: text, narrativeTextUpdatedAt: updatedAt, narrativeTextUpdatedBy: actor.id, updatedAt });
+  const next = { ...data, narrativeText: text, narrativeTextUpdatedAt: updatedAt, narrativeTextUpdatedBy: actor.id, updatedAt };
+  await setUserData(userId, isSelf ? next : markStaffEdit(next, ['narrativeText', 'narrativeTextUpdatedAt', 'narrativeTextUpdatedBy']));
   res.status(200).json({ ok: true, narrativeText: text, updatedAt });
 }
 
@@ -108,7 +111,7 @@ export default async function handler(req, res) {
     } else if (action === 'update' || action === 'assign') {
       await updateManagedUser(userId, patch || {});
     } else if (action === 'resetPassword') {
-      await resetUserPassword(userId, password);
+      await resetUserPassword(userId, password, { keepToken: actor.id === userId ? bearerToken(req) : null });
     } else {
       res.status(400).json({ error: 'Unknown action.' });
       return;

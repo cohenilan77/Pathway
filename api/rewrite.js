@@ -1,6 +1,5 @@
 import { EssayAgent } from '../lib/agents/sub/EssayAgent.js';
-import { getSessionUser } from '../lib/session-auth.js';
-import { enforceRateLimit } from '../lib/rate-limit.js';
+import { requireAiAccess } from '../lib/ai-access.js';
 
 const MAX_ESSAY_CHARS = 20000;
 
@@ -9,11 +8,8 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const user = await getSessionUser(req);
-  if (!user) {
-    return res.status(401).json({ error: 'Not authenticated.' });
-  }
-  if (!(await enforceRateLimit(req, res, { name: 'rewrite', key: user.id, limit: 30, windowSeconds: 600 }))) return;
+  const user = await requireAiAccess(req, res, { name: 'rewrite', plan: 'ai', limit: 30 });
+  if (!user) return;
 
   const { text, school, narrative, narrativeText } = req.body || {};
   if (!text) {

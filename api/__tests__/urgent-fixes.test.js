@@ -36,9 +36,9 @@ async function call(handler, req) {
   return { code, body };
 }
 
-async function candidate(t, data = { profile: { category: 'Graduate' } }) {
+async function candidate(t, data = { profile: { category: 'Graduate' } }, plan = 'ai') {
   const user = await createManagedUser({
-    name: 'Test Person', email: `urgent-${unique()}@example.test`, password: 'password123', allowUnassigned: true,
+    name: 'Test Person', email: `urgent-${unique()}@example.test`, password: 'password123', allowUnassigned: true, plan,
   });
   t.after(() => deleteUser(user.id));
   await setUserData(user.id, data);
@@ -122,7 +122,7 @@ test('WhatsApp and Telegram do nothing while turned off', async (t) => {
 });
 
 test('a candidate cannot change their own plan, but an admin can', async (t) => {
-  const person = await candidate(t);
+  const person = await candidate(t, undefined, 'free');
   await call(userDetails, { method: 'POST', headers: person.headers, body: { plan: 'ai_strategy' } });
   assert.equal((await getUserById(person.id)).plan, 'free');
   const { code } = await call(userDetails, {

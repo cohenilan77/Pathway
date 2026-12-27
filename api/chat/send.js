@@ -1,6 +1,7 @@
 import { Resend } from 'resend';
 import { getUserById, ROLES } from '../../lib/db.js';
 import { appendMessage, getMessages } from '../../lib/chat.js';
+import { hasPlan, planRequiredMessage } from '../../lib/plans.js';
 import { authorizeCandidateChat } from '../../lib/chat-auth.js';
 
 function escapeHtml(value) {
@@ -65,6 +66,10 @@ export default async function handler(req, res) {
   }
   const user = context.actor;
   const candidate = context.candidate;
+  if (!hasPlan(user, 'ai_strategy')) {
+    res.status(403).json({ error: planRequiredMessage('ai_strategy') });
+    return;
+  }
   const role = user.role || ROLES.candidate;
   const existingMessages = await getMessages(candidateId);
   const message = await appendMessage(candidateId, { senderId: user.id, senderRole: role, text });

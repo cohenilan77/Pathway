@@ -39,7 +39,7 @@ async function request(profile) {
   const message = 'Can you show me schools based on my profile?';
   const req = {
     method: 'POST',
-    headers: {},
+    headers: { authorization: `Bearer ${(await makeCandidate(`advisor-${Date.now()}-${Math.random()}@test.pathway`)).token}` },
     body: {
       action: 'candidate_message',
       message,
@@ -89,7 +89,7 @@ test('Graduate candidates on the same hybrid-mode deterministic path are unaffec
     const message = "I'd like to move forward with: Booth | Wharton. Take me to the next step of my journey.";
     const req = {
       method: 'POST',
-      headers: {},
+      headers: { authorization: `Bearer ${(await makeCandidate(`advisor-${Date.now()}-${Math.random()}@test.pathway`)).token}` },
       body: { action: 'candidate_message', message, messages: [{ role: 'user', text: message }], profile: { category: 'Graduate' }, programs: [], chosenSchools: [] },
     };
     const res = { status(value) { code = value; return this; }, json(value) { body = value; return this; } };

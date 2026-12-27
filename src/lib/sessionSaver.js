@@ -2,10 +2,12 @@
 // at a time so an older save can never land after a newer one, and reports and
 // retries failures instead of hiding them.
 //
+// onSaved receives the server's answer after each successful save.
 // onStatus receives 'saved' | 'failed' | 'signed-out' | 'too-large'.
 export function createSessionSaver({
   fetchImpl = (...args) => fetch(...args),
   onStatus = () => {},
+  onSaved = () => {},
   delayMs = 600,
   retryMs = 15_000,
 } = {}) {
@@ -23,7 +25,10 @@ export function createSessionSaver({
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ data }),
       });
-      if (res.ok) return 'saved';
+      if (res.ok) {
+        onSaved(await res.json?.().catch(() => null), token);
+        return 'saved';
+      }
       if (res.status === 401 || res.status === 403) return 'signed-out';
       if (res.status === 413) return 'too-large';
       return 'failed';

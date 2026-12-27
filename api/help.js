@@ -1,17 +1,7 @@
 import { createAnthropicClient } from '../lib/anthropic-client.js';
-import { getUserIdByToken } from '../lib/db.js';
+import { requireAiAccess } from '../lib/ai-access.js';
 import { recordUsage } from '../lib/usage.js';
 const MODEL = 'claude-haiku-4-5-20251001';
-
-async function resolveUserId(req) {
-  try {
-    const match = (req.headers.authorization || '').match(/^Bearer (.+)$/i);
-    if (!match) return 'anonymous';
-    return (await getUserIdByToken(match[1])) || 'anonymous';
-  } catch {
-    return 'anonymous';
-  }
-}
 
 const PLATFORM_FACTS = `
 PIPELINE STEPS (in order, tracked by the stepper at the top of the Admissions Advisor chat):
@@ -38,6 +28,9 @@ export default async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
+  const aiUser = await requireAiAccess(req, res, { name: 'help', limit: 15 });
+  if (!aiUser) return;
+
   try {
     const client = createAnthropicClient();
     const response = await client.messages.create({
@@ -47,7 +40,7 @@ export default async function handler(req, res) {
       messages: [{ role: 'user', content: PLATFORM_FACTS }],
     });
 
-    const userId = await resolveUserId(req);
+    const userId = aiUser.id;
     recordUsage({
       userId,
       conversationId: req.body?.conversationId || 'legacy_session',

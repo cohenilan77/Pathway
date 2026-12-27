@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import rewriteHandler from '../rewrite.js';
 import communityMessagesHandler from '../community-messages.js';
-import { createUser, createSessionToken, deleteUser, setUserData } from '../../lib/db.js';
+import { createManagedUser, createSessionToken, deleteUser, setUserData } from '../../lib/db.js';
 import { checkRateLimit } from '../../lib/rate-limit.js';
 
 function call(handler, req) {
@@ -30,7 +30,7 @@ test('community messages reject callers without a session', async () => {
 
 test('community messages take the author from the session, not the request body', async () => {
   const email = `endpoint-auth-${Date.now()}@example.test`;
-  const user = await createUser({ name: 'Session Author', residency: '', email, age: 30, password: 'test-password-1' });
+  const user = await createManagedUser({ name: 'Session Author', email, password: 'test-password-1', plan: 'ai', allowUnassigned: true });
   try {
     await setUserData(user.id, { profile: { category: 'Graduate' }, chosenSchools: [{ name: 'Test School' }] });
     const token = await createSessionToken(user.id);
