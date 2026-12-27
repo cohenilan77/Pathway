@@ -38,7 +38,7 @@ import { excludedFrom, exclusionChange, exclusionReply, keepReply, removalQuesti
 import { statedExclusions } from '../lib/intake-reading.js';
 import { withPlanner } from '../lib/planner.js';
 import { PLATFORM_SHELL, usesPlatformShell } from './lib/platformShell.js';
-import { keepChosen } from '../lib/platform-view.js';
+import { keepChosen, savedListTab } from '../lib/platform-view.js';
 import { followChoice } from '../lib/planner.js';
 import { CV_OPTION, CV_QUESTION, firstWorkQuestion, isCvQuestion, isOpeningQuestion, nextWorkQuestion, openingChoice, openingQuestion, saysNoCv, workField } from '../lib/first-visit.js';
 import { workAnswer } from '../lib/candidate-facts.js';
@@ -1177,7 +1177,7 @@ export default function App() {
       ]);
       setInput('');
       // Only undergraduates have a Schools tab; for everyone else it is blank.
-      setCandTab(profile?.category === 'Undergraduate' ? 'universities' : inShell ? 'schools' : 'advisor');
+      setCandTab(savedListTab(profile?.category, inShell));
       return;
     }
 

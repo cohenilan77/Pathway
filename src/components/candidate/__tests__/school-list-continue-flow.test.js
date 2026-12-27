@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { savedListTab } from '../../../../lib/platform-view.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const appSrc = readFileSync(path.join(here, '..', '..', '..', 'App.jsx'), 'utf8');
@@ -60,8 +61,13 @@ test('a saved list with no locked targets + bare "continue" stays on the advisor
 test('only an explicit list request re-surfaces the list, on the tab the candidate actually has', () => {
   assert.match(appSrc, /isExplicitListRequest && hasSavedPrograms && !explicitRegenerateProgramList/);
   const recoveryIdx = appSrc.indexOf('if (isExplicitListRequest && hasSavedPrograms && !explicitRegenerateProgramList)');
-  const nextBlockEnd = appSrc.indexOf("setCandTab(profile?.category === 'Undergraduate' ? 'universities' : 'advisor');", recoveryIdx);
+  const nextBlockEnd = appSrc.indexOf('setCandTab(savedListTab(profile?.category, inShell));', recoveryIdx);
   assert.ok(nextBlockEnd > recoveryIdx && nextBlockEnd - recoveryIdx < 900, 'the tab switch must belong to the explicit-list-request branch');
+  // Graduates read a saved list in Schools on the redesigned screens, and in the thread otherwise.
+  assert.equal(savedListTab('Graduate', true), 'schools');
+  assert.equal(savedListTab('Graduate', false), 'advisor');
+  assert.equal(savedListTab('Undergraduate', true), 'universities');
+  assert.equal(savedListTab('Undergraduate', false), 'universities');
 });
 
 test('with no saved list yet, a bare "continue" still triggers first-list generation', () => {

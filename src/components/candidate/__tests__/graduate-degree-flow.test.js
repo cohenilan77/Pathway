@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { savedListTab } from '../../../../lib/platform-view.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const appSrc = readFileSync(path.join(here, '..', '..', '..', 'App.jsx'), 'utf8');
@@ -70,7 +71,12 @@ test('saved program-list recovery is local and missing lists force generation', 
   // isSchoolListRequest/isProgramRecovery check.
   assert.match(appSrc, /isExplicitListRequest && hasSavedPrograms && !explicitRegenerateProgramList/);
   assert.match(appSrc, /PROGRAM LIST RECOVERY:[\s\S]*MUST include a valid <PROGRAMS>/);
-  assert.match(appSrc, /setCandTab\(profile\?\.category === 'Undergraduate' \? 'universities' : 'advisor'\)/);
+  // Graduates read a saved list in Schools on the redesigned screens, and in the thread otherwise.
+  assert.equal(savedListTab('Graduate', true), 'schools');
+  assert.equal(savedListTab('Graduate', false), 'advisor');
+  assert.equal(savedListTab('Undergraduate', true), 'universities');
+  assert.equal(savedListTab('Undergraduate', false), 'universities');
+  assert.match(appSrc, /setCandTab\(savedListTab\(profile\?\.category, inShell\)\);/);
   assert.match(appSrc, /gateProgramReadyReply/);
 });
 
