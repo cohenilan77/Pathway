@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { chatT, chatDir, formatChatDate } from '../../lib/chatI18n.js';
 import StrategistColumn from '../platform/StrategistColumn.jsx';
 
-export default function Chat({ authUser, authToken, showToast, language, setStrategistUnread, column = false }) {
+export default function Chat({ authUser, authToken, showToast, language, setStrategistUnread, column = false, strategist }) {
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
@@ -33,8 +33,11 @@ export default function Chat({ authUser, authToken, showToast, language, setStra
   }, [fetchMessages]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
+    // In the advisor column only the thread moves; scrollIntoView would move the page.
+    const log = column && messagesEndRef.current?.parentElement;
+    if (log) log.scrollTop = log.scrollHeight;
+    else messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages, column]);
 
   // Seeing the thread marks the strategist's messages as read.
   const staffMessages = messages.filter(m => !['candidate', 'ai', 'system'].includes(m.senderRole) && m.channel !== 'advisor').length;
@@ -116,7 +119,7 @@ const OPTIONS_PATTERN = /→\s*(.+)$/;
     return (
       <StrategistColumn
         dir={dir} language={language} thread={thread} loading={loading} loadError={loadError}
-        input={input} setInput={setInput} sending={sending} send={send} onKey={handleKey}
+        input={input} setInput={setInput} sending={sending} send={send} onKey={handleKey} strategist={strategist}
         endRef={messagesEndRef} parseOptions={parseOptions}
       />
     );

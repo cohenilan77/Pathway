@@ -300,3 +300,23 @@
 @media (prefers-reduced-motion:reduce) {
   .pp *, .pp *::before, .pp *::after { animation-duration:.01s !important; transition:none !important; }
 }
+
+/* The first visit: the advisor alone, until there is something to show. */
+.pp.pp-alone .pp-main { display:none; }
+.pp.pp-alone .pp-aside { display:flex; grid-column:1 / -1; width:100%; max-width:720px; justify-self:center; border-right:0; }
+.pp.pp-alone nav { display:none; }
+.pp.pp-alone .pp-top-end { margin-left:auto; }
+.pp-card { border:1px solid var(--line); border-radius:12px; padding:16px; margin:12px 24px; background:#fff; display:flex; flex-direction:column; gap:8px; flex:none; }
+.pp-chat .pp-card { margin:8px 0; }
+.pp-card :is(h2,h3,p,ul) { margin:0; }
+.pp-card h2 { font-size:18px; font-weight:600; }
+.pp-card h3 { font-size:13px; font-weight:600; color:var(--mid); margin-top:6px; }
+.pp-card ul { padding:0; list-style:none; display:flex; flex-direction:column; gap:6px; }
+.pp-card li b, .pp-card li span { display:block; }
+.pp-phone-only { display:none; }
+@media (max-width:820px) {
+  .pp-phone-only { display:block; }
+  .pp.pp-alone { grid-template-rows:52px minmax(0,1fr) 0; }
+  .pp.pp-alone .pp-aside { max-width:none; }
+  .pp-main .pp-card { margin-left:16px; margin-right:16px; }
+}

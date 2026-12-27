@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { PLAN_CATALOG } from '../../lib/plan-catalog.js';
+import { requestLine } from '../../lib/next-step.js';
 
 const CONTACT_EMAIL = 'cohenilan@gmail.com';
 
-export default function ContactModal({ onClose, profile, user, token, requestedPlan }) {
+export default function ContactModal({ onClose, profile, user, token, requestedPlan, planRequest, onRequested }) {
   // Opened without a plan it is a general enquiry (true), not a plan key.
   const requested = PLAN_CATALOG.find(item => item.key === requestedPlan);
   const planName = requested?.name;
@@ -38,6 +39,7 @@ export default function ContactModal({ onClose, profile, user, token, requestedP
       const data = res.ok ? await res.json().catch(() => ({})) : null;
       // "saved" without an email means staff can see it but were not alerted.
       setStatus(!res.ok ? 'error' : data.saved && data.emailed === false ? 'saved' : 'sent');
+      if (requested && data?.saved) onRequested?.({ plan: requested.key, createdAt: Date.now() });
     } catch {
       setStatus('error');
     }
@@ -123,6 +125,9 @@ export default function ContactModal({ onClose, profile, user, token, requestedP
             {requested && 'Sending this does not charge you or change your plan. '}
             {status !== 'saved' && 'We will contact you within one business day.'}
           </p>
+          {requested && planRequest?.plan === requested.key && (
+            <p role="status" style={{ fontSize: 14, color: '#faf7f2', margin: '10px 0 0', lineHeight: 1.5 }}>{requestLine(planRequest)}</p>
+          )}
         </div>
 
         {/* Success state */}

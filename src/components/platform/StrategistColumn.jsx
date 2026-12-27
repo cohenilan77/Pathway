@@ -4,14 +4,19 @@ import React from 'react';
 import { chatT, formatChatDate } from '../../lib/chatI18n.js';
 import { SendIcon } from './icons.jsx';
 
-export default function StrategistColumn({ dir, language, thread, loading, loadError, input, setInput, sending, send, onKey, endRef, parseOptions }) {
+export default function StrategistColumn({ dir, language, thread, loading, loadError, input, setInput, sending, send, onKey, endRef, parseOptions, strategist }) {
   return (
     <div className="pp-chat" dir={dir}>
       <div className="pp-log" tabIndex={0} role="region" aria-label={chatT(language, 'viewingConsultant')}>
         <p className="pp-note">{chatT(language, 'viewingConsultant')}</p>
         {loading && <p className="pp-note">{chatT(language, 'loadingMessages')}</p>}
         {!loading && loadError && <p className="pp-note pp-late" role="alert">{chatT(language, 'failedToLoadMessages')}</p>}
-        {!loading && !loadError && !thread.length && <p>{chatT(language, 'emptyChatState')}</p>}
+        {!loading && !loadError && !thread.length && (
+          <>
+            <p>{language === 'English' ? 'No messages yet. Write your first question.' : chatT(language, 'emptyChatState')}</p>
+            <p className="pp-note">{strategist ? `Your strategist is ${strategist}.` : 'We are assigning your strategist. You will see their name here.'}</p>
+          </>
+        )}
         {thread.map(message => {
           const mine = message.senderRole === 'candidate';
           const parsed = mine ? null : parseOptions(message.text);

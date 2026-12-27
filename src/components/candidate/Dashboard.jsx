@@ -344,13 +344,14 @@ function UndergradJourneyDashboard({ steps, currentIdx, scores, scoreLabel, move
   );
 }
 
-export default function Dashboard({ scores, currentConfig, STEPS, stepIdx, tasks, setCandTab, resetSession, requiresOAuthDetails, profile, strengths, weaknesses, undergrad, currentTrack, chosenSchools, authUser, onTalkToHuman }) {
+export default function Dashboard({ scores, currentConfig, STEPS, stepIdx, tasks, setCandTab, resetSession, requiresOAuthDetails, profile, strengths, weaknesses, undergrad, currentTrack, chosenSchools, authUser, onTalkToHuman, nextMove }) {
   const overall = scores?.overall;
   const isUndergrad = currentTrack === 'Undergraduate' || profile?.category === 'Undergraduate';
   const scoreLabel = isUndergrad ? (scores?.label || undergradScoreLabel(profile || {})) : (currentConfig?.scoreLabel || 'Competitiveness Score');
   const steps = STEPS || [];
   const safeStepIdx = Math.min(stepIdx ?? 0, Math.max(steps.length - 1, 0));
-  const move = nextBestMove({ tasks, weaknesses, overall, isUndergrad });
+  // The platform shell passes the same next step every screen shows.
+  const move = (!isUndergrad && nextMove) || nextBestMove({ tasks, weaknesses, overall, isUndergrad });
   const focusItems = (weaknesses || []).slice(0, 3);
 
   // Undergraduate gets a distinct journey-first shell; every other track falls
@@ -376,7 +377,7 @@ export default function Dashboard({ scores, currentConfig, STEPS, stepIdx, tasks
             <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: '.6px', color: '#6d8cff', textTransform: 'uppercase' }}>Your next best move</div>
             <div style={{ fontFamily: "'Bricolage Grotesque',serif", fontSize: 24, fontWeight: 700, color: '#111a33', margin: '8px 0 14px', lineHeight: 1.3 }}>{move.text}</div>
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-              <button onClick={() => setCandTab(move.tab)} style={{ background: 'linear-gradient(135deg,#3a63ff,#6d8cff)', color: '#fff', border: 'none', borderRadius: 999, padding: '11px 20px', fontSize: 13.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', boxShadow: '0 3px 10px rgba(58,99,255,.4)' }}>{move.cta} →</button>
+              <button onClick={() => (move.run ? move.run() : setCandTab(move.tab))} style={{ background: 'linear-gradient(135deg,#3a63ff,#6d8cff)', color: '#fff', border: 'none', borderRadius: 999, padding: '11px 20px', fontSize: 13.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', boxShadow: '0 3px 10px rgba(58,99,255,.4)' }}>{move.cta} →</button>
               <button onClick={resetSession} disabled={requiresOAuthDetails} style={{ background: '#fff', color: '#38456b', border: '1px solid #dbe4f7', borderRadius: 999, padding: '11px 18px', fontSize: 13.5, fontWeight: 600, cursor: requiresOAuthDetails ? 'not-allowed' : 'pointer', opacity: requiresOAuthDetails ? 0.45 : 1, fontFamily: 'inherit' }}>New session</button>
             </div>
           </div>

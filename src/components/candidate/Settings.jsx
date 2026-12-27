@@ -11,7 +11,7 @@ const CATEGORIES = [
   { key: 'Personal Development', label: 'Personal Development', desc: 'Career change, professional upskilling, or non-degree path' },
 ];
 
-export default function Settings({ profile, plan, setShowContactModal, resetSession, signOut, showToast, authUser, authToken, requiresOAuthDetails, saveUserDetails, saveProfileFields, updateAuthUser, setCandTab, setProfile }) {
+export default function Settings({ profile, plan, setShowContactModal, resetSession, signOut, showToast, authUser, authToken, requiresOAuthDetails, saveUserDetails, saveProfileFields, updateAuthUser, setCandTab, setProfile, planRequest }) {
   const [form, setForm] = useState({
     degree: profile?.degree || '',
     gpa: profile?.gpa || '',
@@ -157,7 +157,7 @@ export default function Settings({ profile, plan, setShowContactModal, resetSess
         <div style={{ background: '#f2f6ff', border: '1px solid #dbe4f7', borderRadius: 20, padding: 28, marginBottom: 18, boxShadow: '0 18px 40px rgba(30,45,90,.06)', ...lockedCardStyle }}>
           {requiresOAuthDetails && <LockOverlay />}
           <h3 style={{ fontSize: 18, fontWeight: 800, color: '#111a33', margin: '0 0 6px', letterSpacing: '-.3px' }}>Plans</h3>
-          <PlanCards plan={plan} setShowContactModal={setShowContactModal} />
+          <PlanCards plan={plan} setShowContactModal={setShowContactModal} planRequest={planRequest} />
         </div>
 
         {/* Journey / Category */}

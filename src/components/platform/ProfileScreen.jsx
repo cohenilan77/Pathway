@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { profileView } from '../../../lib/platform-view.js';
 
-export default function ProfileScreen({ profile, scores, cvText, programs, sessionLoading, busy, onAdd, onAddCv, onSettings }) {
+export default function ProfileScreen({ profile, scores, cvText, programs, sessionLoading, busy, onAdd, onAddCv, onSettings, intro }) {
   const { facts, gaps } = useMemo(() => profileView({ profile, scores, cvText, programs }), [profile, scores, cvText, programs]);
   const [allGaps, setAllGaps] = useState(false);
   // A column that says the same "not tracked" on every row is left out.
@@ -20,11 +20,12 @@ export default function ProfileScreen({ profile, scores, cvText, programs, sessi
   );
   if (sessionLoading) return <>{head}<p className="pp-empty" role="status">Loading your profile…</p></>;
   if (!facts.length && !gaps.length) {
-    return <>{head}<div className="pp-empty"><p>Nothing saved yet. Tell the advisor what you are applying for, or add your CV.</p></div></>;
+    return <>{head}{intro}<div className="pp-empty"><p>Nothing saved yet. Tell the advisor what you are applying for, or add your CV.</p></div></>;
   }
   return (
     <>
       {head}
+      {intro}
       {busy && <p className="pp-note pp-pad" role="status">The advisor is reading your latest answer…</p>}
       <div className="pp-table-wrap">
         <table className="pp-table pp-profile">

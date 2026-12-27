@@ -1,14 +1,18 @@
 import React from 'react';
 import { PLAN_CATALOG } from '../../../lib/plan-catalog.js';
+import { planRank, requestLine } from '../../../lib/next-step.js';
 
 // Plan comparison used in Settings and the Live Chat page. Plans are switched
 // on by an admin, so choosing one opens a request rather than changing it.
-export default function PlanCards({ plan, setShowContactModal }) {
+export default function PlanCards({ plan, setShowContactModal, planRequest }) {
   return (
     <>
       <p style={{ fontSize: 13, color: '#5a6a8f', lineHeight: 1.5, margin: '0 0 18px' }}>
         Requesting a plan does not charge you. We contact you first, then switch it on.
       </p>
+      {planRequest && planRank(planRequest.plan) > planRank(plan) && (
+        <p role="status" style={{ fontSize: 13.5, fontWeight: 700, color: '#111a33', margin: '0 0 14px' }}>{requestLine(planRequest)}</p>
+      )}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14 }}>
         {PLAN_CATALOG.map((item) => {
           const active = plan === item.key;

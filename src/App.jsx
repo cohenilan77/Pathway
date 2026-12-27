@@ -37,7 +37,11 @@ import { isRequestText, isSchoolListRequest, wantsNewList } from '../lib/candida
 import { exclusionChange, exclusionReply } from '../lib/exclusions.js';
 import { statedExclusions } from '../lib/intake-reading.js';
 import { withPlanner } from '../lib/planner.js';
-import { usesPlatformShell } from './lib/platformShell.js';
+import { PLATFORM_SHELL, usesPlatformShell } from './lib/platformShell.js';
+import { CV_OPTION, CV_QUESTION, firstWorkQuestion, isCvQuestion, isOpeningQuestion, nextWorkQuestion, openingChoice, openingQuestion, saysNoCv, workField } from '../lib/first-visit.js';
+import { workAnswer } from '../lib/candidate-facts.js';
+import { ANALYSIS_READY_QUESTION } from '../lib/analysis-summary.js';
+import { firstPaidMessage, nextStep, planRank } from '../lib/next-step.js';
 import { essayPlacement } from '../lib/essay-drafts.js';
 import { gateProgramReadyReply } from '../lib/program-ready-gate.js';
 import { PROGRAM_GENERATION_FAILURE_REPLY, hasValidProgramList, validateProgramList } from '../lib/program-validation.js';
@@ -58,7 +62,6 @@ const LIST_YES = /^(?:(?:yes|yeah|yep|sure|ok(?:ay)?|please(?: do)?|go ahead|go 
 const LIST_WAITING_PROMPT = 'Your free school list is ready to build. Should I start it now? → Recommend my portfolio | I have schools in mind | See plans';
 const NAME_SCHOOLS_PROMPT = 'Which schools do you have in mind? → Recommend my portfolio';
 const OUTDATED_FREE_LIST_REPLY = 'Your free plan includes one school list, and the one you have was made before you changed your countries. A new list needs a paid plan. → See plans';
-const ANALYSIS_READY_MESSAGE = 'Your analysis is ready.';
 const PROGRAM_LIST_RECOVERY = /\b(?:show(?: me)? (?:the )?(?:programs?|schools?|school list|university list|list)|show\s+now|sho\s+wnow|list\s+(?:of\s+)?s?hc?ools?|where (?:is|are) (?:the )?(?:programs?|school list|university list|list)|i (?:do not|don't|cannot|can't) see (?:the )?(?:programs?|schools?|list|matches)|stop asking.*show)\b/i;
 
 const WELCOME_MESSAGE = {
@@ -71,7 +74,12 @@ const WELCOME_MESSAGE = {
   Portuguese: "Bem-vindo — fico feliz que esteja aqui. Vamos avançar com clareza, um passo de cada vez.",
 };
 
-function buildInitialChat(language) {
+function buildInitialChat(language, name) {
+  // The platform shell asks what they are applying for in the chat itself.
+  if (PLATFORM_SHELL) {
+    const hello = language && language !== 'English' && WELCOME_MESSAGE[language] ? `${WELCOME_MESSAGE[language]}\n` : '';
+    return [{ role: 'ai', channel: 'web', text: `${hello}${openingQuestion(name)}` }];
+  }
   // The track question is now asked by the first-run OnboardingModal, not in
   // chat. The opening path answer still flows through send()/resolveOpeningPathChoice.
   return [
@@ -510,6 +518,9 @@ export default function App() {
   const [override, setOverride] = useState(0);
   const [showCvModal, setShowCvModal] = useState(false);
   const [showContactModal, setShowContactModal] = useState(false);
+  // The candidate's own open plan request, and their strategist's name.
+  const [planRequest, setPlanRequest] = useState(null);
+  const [strategist, setStrategist] = useState('');
   const [cvDraft, setCvDraft] = useState('');
   const [cvFileTextDraft, setCvFileTextDraft] = useState('');
   const [cvFileDraft, setCvFileDraft] = useState(null);
@@ -565,7 +576,7 @@ export default function App() {
     if (!local.scores && updates.scores && failed && !busyRef.current) {
       failedTurnRef.current = null;
       setFailedTurn(null);
-      setChat(prev => [...prev.filter(m => !(m.role === 'ai' && m.text === failed.message)), { role: 'ai', channel: 'web', text: ANALYSIS_READY_MESSAGE }]);
+      setChat(prev => [...prev.filter(m => !(m.role === 'ai' && m.text === failed.message)), { role: 'ai', channel: 'web', text: ANALYSIS_READY_QUESTION }]);
     }
   };
   if (!sessionSaverRef.current) {
@@ -617,7 +628,7 @@ export default function App() {
     setLanguageState(next);
     localStorage.setItem('pathway_language', next);
     // Only the untouched welcome message is swapped; a real conversation is kept.
-    setChat(prev => (prev.length <= 1 ? buildInitialChat(next) : prev));
+    setChat(prev => (prev.length <= 1 ? buildInitialChat(next, auth?.user?.name) : prev));
   }, []);
 
   // Pick up the session token (or error) handed back by /api/oauth-callback after
@@ -651,9 +662,11 @@ export default function App() {
           return;
         }
         if (!res.ok) throw new Error('unavailable');
-        const { data, user } = await res.json();
+        const { data, user, planRequest: openRequest, strategist: assigned } = await res.json();
         if (cancelled) return;
         setLoadFailed(false);
+        setPlanRequest(openRequest || null);
+        setStrategist(assigned || '');
         if (user) {
           setAuth({ token: auth.token, user });
           setPlanState(user.plan || 'free');
@@ -664,7 +677,7 @@ export default function App() {
           setSessionHydrated(true);
           return;
         }
-        const loadedChat = data?.chat?.length ? data.chat : INITIAL_CHAT;
+        const loadedChat = data?.chat?.length ? data.chat : buildInitialChat(loadLanguage(), user?.name);
         const rawLoadedProfile = data?.profile || null;
         const loadedProfile = rawLoadedProfile?.category === 'Undergraduate' ? normalizeUndergradProfile(rawLoadedProfile) : rawLoadedProfile;
         const loadedScores = data?.scores || null;
@@ -685,6 +698,8 @@ export default function App() {
           interviews: data?.interviews,
           chat: loadedChat,
           undergrad: data?.undergrad,
+          step: usesPlatformShell(getTrackConfig(loadedProfile || {}).key)
+            ? nextStep({ ...data, profile: loadedProfile, plan: user?.plan || 'free', planRequest: openRequest }) : undefined,
         });
         setChat(returnMessage ? [...loadedChat, { role: 'ai', channel: 'web', text: returnMessage }] : loadedChat);
         if (!sessionStorage.getItem(returnWelcomeKey) && loadedChat.length > 1 && hasPendingQuestion(loadedChat)) {
@@ -939,7 +954,7 @@ export default function App() {
     if (!confirmed) return;
     const nextSessionId = createSessionId();
     setSessionId(nextSessionId);
-    setChat(buildInitialChat(language));
+    setChat(buildInitialChat(language, auth?.user?.name));
     setProfile(null); setScores(null); setStrengths(null); setWeaknesses(null);
     setTasks(null); setCompletedTasks({});
     setPrograms(null); setChosenSchools(null); setCvText(''); setCvFile(null); setEssayText(''); setEssaySchool('');
@@ -1001,6 +1016,36 @@ export default function App() {
       : profile;
     if (exclusion) setProfile(currentProfile);
 
+    // The first visit's own questions are fixed, so no AI is called for them.
+    const inShell = usesPlatformShell(getTrackConfig(profile || {}).key);
+    const lastSaid = [...chat].reverse().find(m => m.role === 'ai')?.text || '';
+    const answerLocally = (reply, patch) => {
+      if (patch) setProfile(prev => ({ ...(prev || {}), ...patch }));
+      setChat(prev => [...prev, { role: 'user', channel: 'web', text: raw_t }, { role: 'ai', channel: 'web', text: reply }]);
+      setInput('');
+    };
+    const atOpening = inShell && !profile?.category && isOpeningQuestion(lastSaid);
+    if (atOpening) {
+      const choice = openingChoice(raw_t);
+      if (choice && (choice.category === 'Graduate' || choice.category === 'Postgraduate / Doctoral')) {
+        const patch = { ...choice, firstVisit: true };
+        answerLocally(needsGraduateDegree(patch) ? GRADUATE_DEGREE_PROMPT : CV_QUESTION, patch);
+        return;
+      }
+    }
+    if (inShell && isCvQuestion(lastSaid)) {
+      if (raw_t === CV_OPTION) { setShowCvModal(true); return; }
+      if (saysNoCv(raw_t)) { answerLocally(firstWorkQuestion(), { noCv: true }); return; }
+    }
+    let workPatch = null;
+    if (inShell && profile?.firstVisit && workField(lastSaid) && !raw_t.includes('?')) {
+      workPatch = workAnswer(lastSaid, raw_t);
+      const next = nextWorkQuestion(lastSaid);
+      if (workPatch && next) { answerLocally(next, workPatch); return; }
+      // The last one goes on to the advisor, which reads what follows.
+      if (workPatch) setProfile(prev => ({ ...(prev || {}), ...workPatch }));
+    }
+
     // "I have schools in mind" gets its question at once, and the names given
     // next become the list request. Both used to end at the paid-plan message.
     const lastAdvisorText = [...chat].reverse().find(m => m.role === 'ai')?.text || '';
@@ -1044,6 +1089,7 @@ export default function App() {
       }
       if (choice) {
         graduateDegreeProfile = { ...(profile || {}), category: 'Graduate', degree: choice.degree };
+        if (inShell && profile?.firstVisit) { answerLocally(CV_QUESTION, graduateDegreeProfile); return; }
       }
     }
 
@@ -1119,8 +1165,8 @@ export default function App() {
     // Persist the four-way opening choice before the request leaves the browser.
     // The request must carry this same profile immediately; React state updates
     // alone would arrive one render too late and derail the server-side cycle.
-    const openingPath = awaitingGraduateDegree ? null : resolveOpeningPathChoice(raw_t);
-    let requestProfile = currentProfile;
+    const openingPath = awaitingGraduateDegree ? null : atOpening ? openingChoice(raw_t) : resolveOpeningPathChoice(raw_t);
+    let requestProfile = workPatch ? { ...(currentProfile || {}), ...workPatch } : currentProfile;
     if (graduateDegreeProfile) {
       requestProfile = graduateDegreeProfile;
       setProfile(requestProfile);
@@ -1292,7 +1338,7 @@ export default function App() {
       });
       // A plan answer is wrong if the analysis already exists on the server.
       if (data.agent === 'AccessGate' && !scores && (await refreshSession())?.scores) {
-        setChat(prev => [...prev, { role: 'ai', channel: 'web', text: ANALYSIS_READY_MESSAGE }]);
+        setChat(prev => [...prev, { role: 'ai', channel: 'web', text: ANALYSIS_READY_QUESTION }]);
         return;
       }
       if (!res.ok) {
@@ -1800,6 +1846,16 @@ export default function App() {
     setEssayReviews(prev => (prev[essaySchool || ''] ? { ...prev, [essaySchool || '']: change(prev[essaySchool || '']) } : prev));
   }, [essaySchool]);
 
+  // The day a plan is switched on the advisor says where to begin, once. An
+  // account first seen already paid is only recorded.
+  useEffect(() => {
+    if (!PLATFORM_SHELL || !sessionHydrated || hydratedToken !== auth?.token || !profile?.category) return;
+    if (!usesPlatformShell(getTrackConfig(profile).key) || profile.lastSeenPlan === plan) return;
+    const seen = profile.lastSeenPlan;
+    setProfile(prev => ({ ...(prev || {}), lastSeenPlan: plan }));
+    if (seen && planRank(plan) > planRank(seen)) setChat(prev => [...prev, { role: 'ai', channel: 'web', text: firstPaidMessage(plan, profile, strategist) }]);
+  }, [sessionHydrated, hydratedToken, auth?.token, profile, plan, strategist]);
+
   const saveEssayToDocuments = useCallback(() => {
     if (!essayText.trim()) { showToast('Paste your essay text first.'); return; }
     if (essaySchool) setEssays(prev => ({ ...prev, [essaySchool]: { question: essayQuestion, text: essayText } }));
@@ -1861,8 +1917,10 @@ export default function App() {
       ? `Your target schools are saved. ${PLAN_UPGRADE_MESSAGE}`
       : `Your targets are locked in. Now let's shape your Narrative & Strategy. ${N1_QUESTION}`;
     setChosenSchools(confirmed);
+    const inShell = usesPlatformShell(getTrackConfig(profile || {}).key);
+    if (profile?.firstVisit) setProfile(prev => ({ ...(prev || {}), firstVisit: false }));
     console.info('[program-list]', { event: 'stage_transition_attempted', targetStage: 'Narrative', allowed: true, chosenCount: confirmed.length });
-    setCandTab('advisor');
+    setCandTab(inShell ? 'plan' : 'advisor');
     setInput('');
     setBusy(false);
     setChat(prev => {
@@ -1870,7 +1928,7 @@ export default function App() {
       if (lastTwo[0]?.text === userText && lastTwo[1]?.text === aiText) return prev;
       return [...prev, { role: 'user', channel: 'web', text: userText }, { role: 'ai', channel: 'web', text: aiText }];
     });
-  }, [programs, showToast, plan]);
+  }, [programs, showToast, plan, profile]);
 
   // Undergrad engine candidate-side actions (mark task/roadmap item done,
   // acknowledge a reminder, rebuild the roadmap). All persist via `undergrad`.
@@ -1936,7 +1994,7 @@ export default function App() {
     sessionLoading: !!auth?.token && hydratedToken !== auth.token,
     STEPS: currentSteps, UNDERGRAD_STEPS, stepIdx,
     currentConfig, currentTrack,
-    profile, scores, setScores, strengths, weaknesses, programs, chosenSchools, setChosenSchools, reopenProgramSelection, confirmTargetSchools, insights, essayReview, setEssayReview, reviewError, setEssays, planner, savePlanner,
+    profile, scores, setScores, strengths, weaknesses, programs, chosenSchools, setChosenSchools, reopenProgramSelection, confirmTargetSchools, insights, essayReview, setEssayReview, reviewError, planRequest, setPlanRequest, strategist, setEssays, planner, savePlanner,
     tasks, completedTasks, setCompletedTasks,
     cvText, setCvText, cvFile, setCvFile,
     essayText, setEssayText,
@@ -2073,7 +2131,7 @@ export default function App() {
         </div>
       )}
 
-      {showContactModal && <ContactModal onClose={() => setShowContactModal(false)} profile={profile} user={auth?.user} token={auth?.token} requestedPlan={showContactModal} />}
+      {showContactModal && <ContactModal onClose={() => setShowContactModal(false)} profile={profile} user={auth?.user} token={auth?.token} requestedPlan={showContactModal} planRequest={planRequest} onRequested={setPlanRequest} />}
 
       {screen === 'login' && <Login {...sharedProps} />}
       {screen === 'password-reset' && <PasswordReset token={resetToken} go={(next) => {

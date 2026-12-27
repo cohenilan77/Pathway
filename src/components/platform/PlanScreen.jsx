@@ -79,7 +79,7 @@ function Detail({ task, row, now, reminders, setReminders, onMove, onTask, onDon
   );
 }
 
-export default function PlanScreen({ plan, now, sessionLoading, planner, savePlanner, reminders, setReminders, onMove, onTask, onDone, onLimit, onUndo, canUndo, problem, onOpenEssay, onProfile, onSchools, onAsk }) {
+export default function PlanScreen({ plan, now, sessionLoading, planner, savePlanner, reminders, setReminders, onMove, onTask, onDone, onLimit, onUndo, canUndo, problem, onOpenEssay, onProfile, onSchools, onAsk, intro }) {
   const [open, setOpen] = useState(null);
   const [drag, setDrag] = useState(null);
   const gesture = useRef(null);
@@ -146,6 +146,7 @@ export default function PlanScreen({ plan, now, sessionLoading, planner, savePla
     return (
       <>
         {head}
+        {intro}
         <div className="pp-empty">
           <p>Nothing to plan yet. Choose your schools and your tasks appear here.</p>
           <div className="pp-row">
@@ -164,6 +165,7 @@ export default function PlanScreen({ plan, now, sessionLoading, planner, savePla
   return (
     <>
       {head}
+      {intro}
       {problem && <p className="pp-late pp-pad" role="alert">{problem}</p>}
       <div className="pp-plan-tools">
         <Limit limit={plan.limit} onLimit={onLimit} />

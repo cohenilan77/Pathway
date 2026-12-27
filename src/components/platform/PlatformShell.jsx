@@ -15,6 +15,13 @@ import ProfileScreen from './ProfileScreen.jsx';
 import EssaysScreen from './EssaysScreen.jsx';
 import { LockIcon } from './icons.jsx';
 import ScreenHint from './ScreenHint.jsx';
+import AnalysisCard from '../candidate/AnalysisCard.jsx';
+import PaymentCard from './PaymentCard.jsx';
+import { analysisSummary } from '../../../lib/analysis-summary.js';
+import { inFirstVisit } from '../../../lib/first-visit.js';
+import { nextStep, requestLine } from '../../../lib/next-step.js';
+import { PLAN_UPGRADE_MESSAGE, getPlan } from '../../../lib/plan-catalog.js';
+import { runStep } from '../../lib/runStep.js';
 import { acceptNote, essayNotes, undoNote, withDone } from '../../../lib/essay-notes.js';
 import { answeredBySaved, essayHint, noteHint, planHint, profileHint, schoolsHint, withoutAnswered } from '../../../lib/platform-hints.js';
 import { DAYS, buildPlan, dayKey, dayName, hoursText, suggestMove, taskKey } from '../../../lib/plan.js';
@@ -91,6 +98,7 @@ export default function PlatformShell(props) {
     send, programs, essays, profile, scores, cvText, planner, setChosenSchools, confirmTargetSchools, busy, sessionLoading,
     essayText, setEssayText, essaySchool, essayQuestion, essayReview, setEssayReview, setEssays, analyzeEssay,
     savePlanner, setReminders,
+    chat, insights, tasks, completedTasks, setProfile, setShowContactModal, planRequest, strategist,
   } = props;
   useFonts();
   const [who, setWho] = useState('advisor');
@@ -167,8 +175,43 @@ export default function PlatformShell(props) {
 
   const essayName = shortNames([...new Set([...(chosenSchools || []), essaySchool || ''])].filter(Boolean))[essaySchool] || 'Your draft';
 
+  // The one next step, the result of the analysis and the first visit.
+  const step = sessionLoading ? null : nextStep({ ...props, plan: currentPlan });
+  const takeStep = () => {
+    if (step?.tab === 'advisor') { ask(''); return; }
+    if (step?.tab === 'documents') { go('documents', step.doc); return; }
+    setWho('advisor');
+    runStep(step, { send, setCandTab, setDocTab, setShowCvModal, setShowContactModal });
+  };
+  const alone = !sessionLoading && inFirstVisit(props);
+  const summary = analysisSummary({ scores, scoreDetails: insights?.scoreDetails, tasks, completedTasks, profile, cvText, chat, plan: currentPlan });
+  const showSchools = () => (programs?.length ? go('schools') : (setWho('advisor'), setCandTab('advisor'), send('Recommend my portfolio')));
+  const result = summary && !chosenSchools?.length ? <AnalysisCard summary={summary} onSchools={showSchools} /> : null;
+
+  // A free candidate who has chosen schools sees what comes next and its price,
+  // where the plan message would be. "Not now" holds until it is said again.
+  const paywall = [...(chat || [])].reverse().find(message => message.role === 'ai')?.text?.includes(PLAN_UPGRADE_MESSAGE);
+  const payment = !sessionLoading && currentPlan === 'free' && chosenSchools?.length && paywall
+    ? profile?.paymentDismissed === chat.length
+      ? <p className="pp-note">Your work is saved.</p>
+      : (
+        <PaymentCard
+          schools={chosenSchools} mba={String(profile?.degree || '').toUpperCase() === 'MBA'} request={planRequest}
+          onRequest={() => setShowContactModal('ai')} onCompare={() => go('settings')}
+          onLater={() => setProfile(prev => ({ ...(prev || {}), paymentDismissed: chat.length }))}
+        />
+      )
+    : null;
+
+  // Each screen change opens at the top.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    document.getElementById('pp-main')?.scrollTo(0, 0);
+    document.querySelector('.pp-old > *')?.scrollTo?.(0, 0);
+  }, [work, docTab, onAdvisor, alone]);
+
   // The plan, and every change to it, with the way back.
-  const plan = work === 'plan' && !sessionLoading ? buildPlan({ ...props, now }) : null;
+  const plan = work === 'plan' && !sessionLoading ? buildPlan({ ...props, now, step }) : null;
   const [history, setHistory] = useState([]);
   const [planProblem, setPlanProblem] = useState('');
   const remember = entry => setHistory(items => [...items.slice(-19), entry]);
@@ -216,13 +259,15 @@ export default function PlatformShell(props) {
   let hint = null;
   if (plan) {
     const move = suggestMove(plan);
-    hint = planHint({ plan, move, dayName: day => dayName(day, now, { weekday: 'short', day: 'numeric', month: 'short' }), hoursText });
+    const offered = (step?.id === 'list' && result) || (step?.id === 'request' && payment);
+    hint = planHint({ plan, move, step: offered ? null : step, dayName: day => dayName(day, now, { weekday: 'short', day: 'numeric', month: 'short' }), hoursText });
   } else if (!sessionLoading && work === 'schools') hint = schoolsHint({ programs, chosenSchools, essays, profile, planner });
   else if (!sessionLoading && work === 'profile') hint = profileHint({ profile, scores, cvText, programs });
   else if (!sessionLoading && essaysTab && !isPlanLocked('documents')) hint = essayHint({ essaySchool, essayText, essayReview, chosenSchools, note });
   if (hint) hint = { label: essaysTab ? essayName : { plan: 'Plan', schools: 'Schools', profile: 'Profile' }[work], ...hint };
   const runHint = (action) => {
-    if (action.type === 'add-school') setChosenSchools([...(chosenSchools || []), action.name]);
+    if (action.type === 'next') takeStep();
+    else if (action.type === 'add-school') setChosenSchools([...(chosenSchools || []), action.name]);
     else if (action.type === 'confirm' && !busy) confirmTargetSchools([action.name]);
     else if (action.type === 'essay') openEssay(action.name);
     else if (action.type === 'gap') ask(`About my ${action.row.label.toLowerCase()}: `);
@@ -247,7 +292,11 @@ export default function PlatformShell(props) {
     }
   };
   const savedAnswers = text => answeredBySaved(text, { profile, programs, chosenSchools });
-  const pastText = text => withoutAnswered(text, { profile, programs, chosenSchools });
+  const pastText = text => {
+    // A saved message from before the plan was on is not repeated to a paid candidate.
+    const said = currentPlan === 'free' ? text : String(text || '').replace(PLAN_UPGRADE_MESSAGE, '').trim();
+    return withoutAnswered(said, { profile, programs, chosenSchools });
+  };
 
   const tabs = [
     { key: 'plan', label: 'Plan', current: work === 'plan', run: () => go('plan') },
@@ -288,18 +337,33 @@ export default function PlatformShell(props) {
   if (work === 'plan') {
     screen = (
       <PlanScreen {...props} plan={plan} onMove={moveTask} onTask={changeTask} onDone={finishTask} onLimit={value => { remember({ changes: { limit: planner?.limit ?? null } }); savePlan({ limit: value }); }}
+        intro={<>
+          {result}
+        </>}
         onUndo={undoPlan} canUndo={history.length > 0} problem={planProblem} onOpenEssay={openEssay} onProfile={row => ask(`About my ${row.label.toLowerCase()}: `)} onSchools={() => go('schools')} onAsk={() => ask('')} />
     );
   }
   else if (work === 'schools') screen = <SchoolsScreen {...props} onAskAdvisor={() => ask('')} onOpenEssay={openEssay} onRebuild={rebuild} />;
   else if (work === 'profile') {
-    screen = <ProfileScreen {...props} onAdd={row => ask(`About my ${row.label.toLowerCase()}: `)} onAddCv={() => setShowCvModal(true)} onSettings={() => go('settings')} />;
+    screen = <ProfileScreen {...props} onAdd={row => ask(`About my ${row.label.toLowerCase()}: `)} onAddCv={() => setShowCvModal(true)} onSettings={() => go('settings')} intro={summary && <AnalysisCard summary={summary} />} />;
   } else if (essaysLocked) {
+    // What the screen holds, with their own schools, before the plan is on.
+    const ai = getPlan('ai');
     screen = (
       <>
-        <div className="pp-head"><div><h1>Essays</h1></div></div>
+        <div className="pp-head"><div><h1>Essays</h1><p><LockIcon /> Opens with the AI plan. This is what you will work on here.</p></div></div>
+        {chosenSchools?.length > 0 && (
+          <div className="pp-table-wrap">
+            <table className="pp-table">
+              <thead><tr><th>School</th><th>Your essay</th></tr></thead>
+              <tbody>{chosenSchools.map(school => <tr key={school}><td data-label="School"><b>{school}</b></td><td data-label="Your essay">{essays?.[school]?.text ? 'Draft saved' : 'Not started'}</td></tr>)}</tbody>
+            </table>
+          </div>
+        )}
         <div className="pp-empty">
-          <p><LockIcon /> Essays, your CV and practice open with the AI plan.</p>
+          <p><b>{`In the AI plan, ${ai.price} ${ai.priceSuffix}, ${ai.period}:`}</b></p>
+          <ul>{ai.features.map(feature => <li key={feature}>{feature}</li>)}</ul>
+          {planRequest && <p role="status">{requestLine(planRequest)}</p>}
           <div className="pp-row"><button type="button" className="pp-btn pp-primary" onClick={() => go('settings')}>See plans</button></div>
         </div>
       </>
@@ -318,10 +382,10 @@ export default function PlatformShell(props) {
   } else screen = <div className="pp-old">{screens(work)}</div>;
 
   return (
-    <div className={`pp${onAdvisor ? ' pp-asking' : ''}`}>
+    <div className={`pp${onAdvisor || alone ? ' pp-asking' : ''}${alone ? ' pp-alone' : ''}`}>
       <header className="pp-top">
         <b className="pp-brand">Pathway</b>
-        <nav aria-label="Main">
+        <nav aria-label="Main" hidden={alone}>
           {tabs.map(tab => (
             <button type="button" key={tab.key} aria-current={tab.current && !onAdvisor ? 'page' : undefined} data-current={tab.current || undefined} onClick={tab.run}>
               <span>{tab.label}{tab.count > 0 && <small>{tab.count}</small>}</span>
@@ -358,9 +422,9 @@ export default function PlatformShell(props) {
         <ErrorBoundary resetKey={who}>
           {/* Stays mounted so the thread, choices and drafts survive the switch. */}
           <div className="pp-pane" hidden={who !== 'advisor'}>
-            <Advisor {...props} column hint={hint} onHint={runHint} savedAnswers={savedAnswers} history={pastText} sendIdleCheckin={work === 'plan' && who === 'advisor' ? sendIdleCheckin : undefined} openReminderId={openReminderId} setOpenReminderId={setOpenReminderId} />
+            <Advisor {...props} column hint={hint} onHint={runHint} savedAnswers={savedAnswers} history={pastText} payment={payment} result={result} actions={{ Start: takeStep, 'See my progress': () => go('plan') }} sendIdleCheckin={work === 'plan' && who === 'advisor' ? sendIdleCheckin : undefined} openReminderId={openReminderId} setOpenReminderId={setOpenReminderId} />
           </div>
-          {who === 'strategist' && chatAllowed && <Chat {...props} column />}
+          {who === 'strategist' && chatAllowed && <Chat {...props} column strategist={strategist} />}
         </ErrorBoundary>
       </aside>
 

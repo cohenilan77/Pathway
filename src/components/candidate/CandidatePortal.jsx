@@ -1,3 +1,5 @@
+import { nextStep } from '../../../lib/next-step.js';
+import { runStep } from '../../lib/runStep.js';
 import React, { useState } from 'react';
 import Dashboard from './Dashboard.jsx';
 import ErrorBoundary from '../shared/ErrorBoundary.jsx';
@@ -1375,7 +1377,7 @@ export default function CandidatePortal(props) {
   // src/lib/platformShell.js for the switch.
   if (usesPlatformShell(trackConfig.key)) {
     const screens = (key) => ({
-      dashboard: <Dashboard {...props} onTalkToHuman={() => handleNavClick('chat')} />,
+      dashboard: <Dashboard {...props} nextMove={shellMove} onTalkToHuman={() => handleNavClick('chat')} />,
       analysis: <Analysis {...props} />,
       documents: <Documents {...props} />,
       documentDepository: <DocumentDepositoryPage documents={documents} setCandTab={setCandTab} send={send} archiveDocument={archiveDocument} showToast={showToast} />,
@@ -1383,9 +1385,11 @@ export default function CandidatePortal(props) {
       community: <CommunityHub {...props} />,
       settings: <Settings {...props} />,
     })[key] || null;
+    const step = nextStep({ ...props, plan });
+    const shellMove = step && { text: step.title, cta: step.actionLabel, run: () => runStep(step, props) };
+    // No welcome window here: the advisor asks what they are applying for.
     return (
       <>
-        {showOnboarding && !onboardingDismissed && <OnboardingModal send={send} busy={busy} onDismiss={() => setOnboardingDismissed(true)} />}
         {needsCandidateDetailsConfirm(authUser, profile) && <ConfirmDetailsStep authUser={authUser} saveUserDetails={saveUserDetails} />}
         <PlatformShell
           {...props}

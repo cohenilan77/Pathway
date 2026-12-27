@@ -8,6 +8,7 @@ import { numberQuestion, parseOptions, splitQuestion } from '../../../lib/adviso
 import { findReminder, formatReminderTime, addReminder, reminderChoices } from '../../../lib/reminders.js';
 import { SendIcon, ClipIcon, OkIcon } from './icons.jsx';
 import ScreenHint from './ScreenHint.jsx';
+import { PLAN_UPGRADE_MESSAGE } from '../../../lib/plan-catalog.js';
 
 export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
   const { NumberAnswer, ToolStatusLine, openingLine, isAction, isUnsure } = parts;
@@ -17,10 +18,16 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
   const settled = last?.role === 'ai' && view.savedAnswers?.(last.text);
   // An intake question still waiting for its answer comes before anything else.
   const waiting = !settled && view.waiting;
+  // The payment card stands in for the plan message and its buttons.
   const hint = view.hint?.force || (!busy && !activeReminder && !waiting && !view.failedTurn) ? view.hint : null;
 
   const question = (message, parsedMessage) => {
     const done = view.savedAnswers?.(message.text);
+    const paywall = !!view.payment && message.text.includes(PLAN_UPGRADE_MESSAGE);
+    if (paywall) {
+      const said = message.text.replace(PLAN_UPGRADE_MESSAGE, '').trim();
+      return <>{said && <div dir="auto">{renderFormattedText(said)}</div>}{view.payment}</>;
+    }
     const parsed = done ? null : parsedMessage;
     const split = splitQuestion(parsedMessage ? parsedMessage.mainText : message.text);
     const { lead, after } = split;
@@ -114,6 +121,7 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
             {view.chips.map(chip => <button type="button" key={chip.label} onClick={() => (chip.upload ? on.cv() : on.send(chip.msg))}>{chip.label}</button>)}
           </div>
         )}
+        {view.result && <div className="pp-phone-only">{view.result}</div>}
         {hint && <ScreenHint hint={hint} onAction={on.hint} />}
       </div>
       <form className="pp-compose" onSubmit={event => { event.preventDefault(); if (view.input.trim() && !busy) on.reply(view.input); }}>
