@@ -367,7 +367,7 @@ export default function AdvisorConversational({
   useEffect(() => {
     const body = bodyRef.current;
     if (body && column && hint) body.scrollTop = body.scrollHeight;
-  }, [hint?.text]);
+  }, [hint?.text, hint?.actions?.[0]?.label]);
 
   // Pre-confirmation: local numbered pick order, batch-confirmed via the
   // existing confirmTargetSchools flow. Post-confirmation: choosing directly

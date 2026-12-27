@@ -12,10 +12,12 @@ import ErrorBoundary from '../shared/ErrorBoundary.jsx';
 import PlanScreen from './PlanScreen.jsx';
 import SchoolsScreen from './SchoolsScreen.jsx';
 import ProfileScreen from './ProfileScreen.jsx';
+import EssaysScreen from './EssaysScreen.jsx';
 import { LockIcon } from './icons.jsx';
 import ScreenHint from './ScreenHint.jsx';
-import { answeredBySaved, profileHint, schoolsHint } from '../../../lib/platform-hints.js';
-import { visibleSchools } from '../../../lib/platform-view.js';
+import { acceptNote, essayNotes, undoNote, withDone } from '../../../lib/essay-notes.js';
+import { answeredBySaved, essayHint, noteHint, profileHint, schoolsHint } from '../../../lib/platform-hints.js';
+import { shortNames, visibleSchools } from '../../../lib/platform-view.js';
 import { LANGUAGES } from '../../constants.js';
 import { planName, planRequiredMessage } from '../../../lib/plan-catalog.js';
 import './platform.css';
@@ -84,6 +86,7 @@ export default function PlatformShell(props) {
     candidateAlerts, coachReminders, unreadReplies, openReminderId, setOpenReminderId, now, bellKey,
     onHelp, onSignOut, resetSession, sendIdleCheckin,
     send, programs, essays, profile, scores, cvText, planner, setChosenSchools, confirmTargetSchools, busy, sessionLoading,
+    essayText, setEssayText, essaySchool, essayQuestion, essayReview, setEssayReview, setEssays, analyzeEssay,
   } = props;
   useFonts();
   const [who, setWho] = useState('advisor');
@@ -141,21 +144,56 @@ export default function PlatformShell(props) {
     send('Build me a new school list');
   };
 
+  const essaysTab = work === 'documents' && ESSAY_DOCS.has(docTab);
+
+  // The note open on the draft. It closes with the draft or the review.
+  const [noteIndex, setNoteIndex] = useState(null);
+  useEffect(() => { setNoteIndex(null); }, [essaySchool, essayReview?.reviewedAt]);
+  const notes = essayReview && (essayReview.school || '') === (essaySchool || '') ? essayNotes(essayReview, essayText) : [];
+  const note = essaysTab && noteIndex != null ? notes[noteIndex] : null;
+  const selectNote = (index) => {
+    setNoteIndex(index);
+    if (index != null) setWho('advisor');
+  };
+  // The one place a note changes the draft: the reviewed passage, on a click.
+  const setDraft = (text) => {
+    setEssayText(text);
+    if (essaySchool) setEssays(prev => ({ ...prev, [essaySchool]: { question: essayQuestion, text } }));
+  };
+
+  const essayName = shortNames([...new Set([...(chosenSchools || []), essaySchool || ''])].filter(Boolean))[essaySchool] || 'Your draft';
+
   // One observation about the screen beside the advisor, from saved data.
   let hint = null;
   if (!sessionLoading && work === 'schools') hint = schoolsHint({ programs, chosenSchools, essays, profile, planner });
   else if (!sessionLoading && work === 'profile') hint = profileHint({ profile, scores, cvText, programs });
-  if (hint) hint = { label: { schools: 'Schools', profile: 'Profile' }[work], ...hint };
+  else if (!sessionLoading && essaysTab && !isPlanLocked('documents')) hint = essayHint({ essaySchool, essayText, essayReview, chosenSchools, note });
+  if (hint) hint = { label: essaysTab ? essayName : { schools: 'Schools', profile: 'Profile' }[work], ...hint };
   const runHint = (action) => {
     if (action.type === 'add-school') setChosenSchools([...(chosenSchools || []), action.name]);
     else if (action.type === 'confirm' && !busy) confirmTargetSchools([action.name]);
     else if (action.type === 'essay') openEssay(action.name);
     else if (action.type === 'gap') ask(`About my ${action.row.label.toLowerCase()}: `);
     else if (action.type === 'cv') setShowCvModal(true);
+    else if (action.type === 'write') { setCandTab('documents'); setTimeout(() => document.getElementById('pp-essay')?.focus(), 0); }
+    else if (action.type === 'review' && !busy) { setCandTab('documents'); analyzeEssay(); }
+    else if (action.type === 'note-show') selectNote(action.index);
+    else if (action.type === 'note-keep') { setEssayReview(review => withDone(review, action.index, { kind: 'kept' })); setNoteIndex(null); }
+    else if (action.type === 'note-accept') {
+      const result = acceptNote(essayText, notes[action.index]);
+      if (!result) return;
+      setDraft(result.text);
+      setEssayReview(review => withDone(review, action.index, { kind: 'accepted', at: result.at }));
+      setNoteIndex(action.index);
+    } else if (action.type === 'note-undo') {
+      const text = undoNote(essayText, notes[action.index]);
+      if (text == null) { showToast('That passage has been edited since, so it is left as it is.'); return; }
+      setDraft(text);
+      setEssayReview(review => withDone(review, action.index, null));
+    }
   };
   const savedAnswers = text => answeredBySaved(text, { profile, programs, chosenSchools });
 
-  const essaysTab = work === 'documents' && ESSAY_DOCS.has(docTab);
   const tabs = [
     { key: 'plan', label: 'Plan', current: work === 'plan', run: () => go('plan') },
     { key: 'schools', label: 'Schools', current: work === 'schools', count: visibleSchools({ programs, chosen: chosenSchools, profile }).chosen.length, run: () => go('schools') },
@@ -205,6 +243,17 @@ export default function PlatformShell(props) {
           <div className="pp-row"><button type="button" className="pp-btn pp-primary" onClick={() => go('settings')}>See plans</button></div>
         </div>
       </>
+    );
+  } else if (essaysTab) {
+    screen = (
+      <EssaysScreen
+        {...props}
+        noteIndex={noteIndex}
+        onSelectNote={selectNote}
+        noteCard={note ? { label: essayName, ...noteHint(note) } : null}
+        onNoteAction={runHint}
+        onDocuments={() => go('documentDepository')}
+      />
     );
   } else screen = <div className="pp-old">{screens(work)}</div>;
 
@@ -257,7 +306,7 @@ export default function PlatformShell(props) {
 
       <main className="pp-main" id="pp-main">
         {/* On a phone the advisor is a tab away, so its line is shown here too. */}
-        {hint && <div className="pp-phone-hint"><ScreenHint hint={hint} onAction={runHint} /></div>}
+        {hint && !note && <div className="pp-phone-hint"><ScreenHint hint={hint} onAction={runHint} /></div>}
         <ErrorBoundary resetKey={work}>{screen}</ErrorBoundary>
       </main>
     </div>

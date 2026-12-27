@@ -84,7 +84,7 @@
 .pp-hint { display:flex; flex-direction:column; gap:8px; flex:none; animation:pp-in .35s var(--ease); overflow-wrap:anywhere; }
 .pp-on { font-size:13px; color:var(--mid); display:flex; align-items:center; gap:10px; }
 .pp-on::after { content:""; flex:1; height:1px; background:#d0d6dd; }
-.pp-diff { background:#fff; border-radius:8px; padding:12px; font:400 15px/1.5 Literata,Georgia,serif; display:flex; flex-direction:column; gap:8px; }
+.pp-diff { margin:0; background:#fff; border-radius:8px; padding:12px; font:400 15px/1.5 Literata,Georgia,serif; display:flex; flex-direction:column; gap:8px; }
 .pp-diff del { color:var(--late); }
 .pp-diff ins { color:#11694b; font-weight:500; text-decoration:none; }
 .pp-phone-hint { display:none; }
@@ -140,6 +140,44 @@
 .pp-profile tr.pp-gap td { background:var(--gobg); }
 .pp-tracker.pa-root { flex:none; --ink:#14181f; --soft:#525a66; --line:#dde1e6; --fill:#edf0f3; --sun:#1747d1; --hot:#b42318; font-family:Onest,system-ui,sans-serif; border-top:1px solid var(--line); }
 .pp-tracker .pa-track { overflow:visible; padding:16px 24px 32px; width:100%; max-width:900px; }
+/* Essays */
+.pp-essays { flex:1; min-height:0; display:grid; grid-template-columns:212px minmax(0,1fr); }
+.pp-essay-list { border-right:1px solid var(--line); padding:14px 10px; overflow:auto; display:flex; flex-direction:column; gap:2px; }
+.pp-essay-list button { text-align:start; padding:9px 10px; border-radius:8px; font-weight:500; overflow-wrap:anywhere; }
+.pp-essay-list button small { display:block; font-weight:400; font-size:13px; color:var(--mid); }
+.pp-essay-list button:hover { background:var(--hov); }
+.pp-essay-list button[aria-current] { background:var(--gobg); }
+.pp-page { min-width:0; overflow:auto; padding:22px 40px 60px; display:flex; flex-direction:column; gap:14px; }
+.pp-page > :not(.pp-vh) { width:100%; max-width:640px; flex:none; }
+.pp .pp-essay-pick { display:none; }
+.pp-school-name { display:flex; gap:8px; }
+.pp-school-name input { flex:1; min-width:0; height:34px; border:1px solid var(--line); border-radius:8px; padding:0 10px; background:#fff; }
+.pp textarea { font:inherit; color:inherit; resize:none; overflow:hidden; border:0; background:none; padding:0; }
+.pp .pp-prompt { color:var(--mid); padding-bottom:10px; border-bottom:1px solid var(--line); min-height:34px; }
+.pp-tools { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.pp-tools > span { margin-right:auto; font-size:13px; color:var(--mid); }
+.pp-tools > b { margin-right:auto; font-weight:600; }
+.pp .pp-notice.pp-inline { margin:0; }
+.pp-rewrite { background:var(--hov); border-radius:10px; padding:12px; }
+.pp-rewrite p { margin-top:8px; white-space:pre-wrap; }
+.pp-editor { position:relative; }
+.pp-marks, .pp .pp-editor textarea { font:400 18.5px/1.72 Literata,Georgia,serif; white-space:pre-wrap; overflow-wrap:break-word; word-break:break-word; letter-spacing:normal; }
+.pp-marks { position:absolute; inset:0; color:transparent; pointer-events:none; }
+.pp-marks mark { background:#ffeaa6; color:transparent; border-radius:2px; }
+.pp-marks mark.pp-picked { background:#ffd34d; }
+.pp .pp-editor textarea { position:relative; display:block; width:100%; min-height:320px; }
+.pp-notes { display:flex; flex-direction:column; gap:4px; border-top:1px solid var(--line); padding-top:14px; }
+.pp-notes h2 { font-size:15px; font-weight:600; margin:0 0 4px; }
+.pp-notes button { text-align:start; padding:8px 10px; border-radius:8px; }
+.pp-notes button small { display:block; font-size:13px; color:var(--mid); }
+.pp-notes button:hover { background:var(--hov); }
+.pp-notes button[aria-pressed="true"] { background:var(--gobg); }
+.pp-more-block { border-top:1px solid var(--line); padding-top:12px; }
+.pp-more-block summary { cursor:pointer; font-weight:500; min-height:28px; }
+.pp-more-block > * + * { margin-top:10px; }
+.pp-version { white-space:pre-wrap; font:400 15px/1.6 Literata,Georgia,serif; margin:8px 0 !important; }
+.pp-sheet { display:none; }
+
 /* Screens that have not been redrawn yet keep their own look. */
 .pp-old { flex:1; min-height:0; display:flex; flex-direction:column; overflow:auto; font-family:'Albert Sans',system-ui,sans-serif; }
 
@@ -185,6 +223,12 @@
   .pp-asking .pp-aside { display:flex; }
   .pp-asking .pp-main { display:none; }
   .pp-head { padding:14px 16px; }
+  .pp-essays { display:flex; flex-direction:column; }
+  .pp-essay-list { display:none; }
+  .pp .pp-essay-pick { display:block; min-height:36px; border:1px solid var(--line); border-radius:8px; background:#fff; padding:0 8px; }
+  .pp-page { padding:14px 16px 40px; }
+  .pp-sheet { display:flex; flex-direction:column; gap:10px; position:fixed; left:0; right:0; bottom:56px; max-height:60dvh; overflow:auto; z-index:22; background:var(--pane); border-radius:14px 14px 0 0; box-shadow:0 -10px 40px #14181f33; padding:14px 16px; animation:pp-in .25s var(--ease); }
+  .pp-sheet > * { flex:none; }
   .pp-phone-hint { display:block; margin:0 16px 14px; padding:12px; border-radius:10px; background:var(--pane); flex:none; }
   .pp-foot { padding:12px 16px 24px; }
   .pp-notice { margin:0 16px 12px; }

@@ -7,6 +7,7 @@ export default function ScreenHint({ hint, onAction }) {
       <p className="pp-on">{hint.label}</p>
       <p dir="auto">{hint.text}</p>
       {hint.detail && <p className="pp-note" dir="auto">{hint.detail}</p>}
+      {hint.quote && !hint.insert && <blockquote className="pp-diff" dir="auto">{hint.quote}</blockquote>}
       {(hint.remove || hint.insert) && (
         <div className="pp-diff" dir="auto">
           {hint.remove && <del>{hint.remove}</del>}

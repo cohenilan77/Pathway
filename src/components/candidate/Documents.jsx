@@ -29,7 +29,7 @@ const reviewCard = { background: '#ffffff', border: '1px solid #e3ebfa', borderR
 const reviewHeading = { fontSize: 12, fontWeight: 800, letterSpacing: '.5px', textTransform: 'uppercase', color: '#8b97b8', marginBottom: 6 };
 const SCORE_LABELS = { structure: 'Structure', storytelling: 'Storytelling', authenticity: 'Authenticity', promptFit: 'Prompt fit' };
 
-function EssayReview({ review }) {
+export function EssayReview({ review }) {
   return (
     <div dir="auto" style={{ display: 'flex', flexDirection: 'column', gap: 14, marginBottom: 14 }}>
       <div style={reviewCard}>

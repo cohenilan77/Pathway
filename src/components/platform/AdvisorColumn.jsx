@@ -17,7 +17,7 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
   const settled = last?.role === 'ai' && view.savedAnswers?.(last.text);
   // An intake question still waiting for its answer comes before anything else.
   const waiting = !settled && view.waiting;
-  const hint = !busy && !activeReminder && !waiting && !view.failedTurn ? view.hint : null;
+  const hint = view.hint?.force || (!busy && !activeReminder && !waiting && !view.failedTurn) ? view.hint : null;
 
   const question = (message, parsedMessage) => {
     const done = view.savedAnswers?.(message.text);

@@ -37,6 +37,7 @@ import { isRequestText, isSchoolListRequest, wantsNewList } from '../lib/candida
 import { exclusionChange, exclusionReply } from '../lib/exclusions.js';
 import { statedExclusions } from '../lib/intake-reading.js';
 import { withPlanner } from '../lib/planner.js';
+import { usesPlatformShell } from './lib/platformShell.js';
 import { essayPlacement } from '../lib/essay-drafts.js';
 import { gateProgramReadyReply } from '../lib/program-ready-gate.js';
 import { PROGRAM_GENERATION_FAILURE_REPLY, hasValidProgramList, validateProgramList } from '../lib/program-validation.js';
@@ -1774,13 +1775,16 @@ export default function App() {
       setDocTab('insights');
       setChat(prev => [...prev,
         { role: 'user', channel: 'web', text: essaySchool ? chatT(language, 'essayReviewAskedSchool').replace('{school}', () => essaySchool) : chatT(language, 'essayReviewAsked') },
-        { role: 'ai', channel: 'web', text: chatT(language, 'essayReviewReady') }]);
+        { role: 'ai', channel: 'web', text: usesPlatformShell(getTrackConfig(profile || {}).key) ? chatT(language, 'essayReviewReadyEssays') : chatT(language, 'essayReviewReady') }]);
+      return { ok: true };
     } catch (error) {
-      showToast(error.message || 'The feedback did not come through. Please try again.');
+      const message = error.message || 'The feedback did not come through. Please try again.';
+      showToast(message);
+      return { ok: false, error: message };
     } finally {
       setBusy(false);
     }
-  }, [essayText, essaySchool, essayQuestion, strategy, narrativeText, busy, sessionId, auth?.token, showToast, language]);
+  }, [essayText, essaySchool, essayQuestion, strategy, narrativeText, busy, sessionId, auth?.token, showToast, language, profile]);
 
   const saveEssayToDocuments = useCallback(() => {
     if (!essayText.trim()) { showToast('Paste your essay text first.'); return; }
@@ -1918,7 +1922,7 @@ export default function App() {
     sessionLoading: !!auth?.token && hydratedToken !== auth.token,
     STEPS: currentSteps, UNDERGRAD_STEPS, stepIdx,
     currentConfig, currentTrack,
-    profile, scores, setScores, strengths, weaknesses, programs, chosenSchools, setChosenSchools, reopenProgramSelection, confirmTargetSchools, insights, essayReview, planner, savePlanner,
+    profile, scores, setScores, strengths, weaknesses, programs, chosenSchools, setChosenSchools, reopenProgramSelection, confirmTargetSchools, insights, essayReview, setEssayReview, setEssays, planner, savePlanner,
     tasks, completedTasks, setCompletedTasks,
     cvText, setCvText, cvFile, setCvFile,
     essayText, setEssayText,
