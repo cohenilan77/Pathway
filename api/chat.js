@@ -1000,7 +1000,8 @@ export default async function handler(req, res) {
 
     const { action } = await checkUsageLimits(userId);
     const latestCandidateText = [...(messages || [])].reverse().find(message => message?.role === 'user')?.text || '';
-    const allowFirstPortfolioAtLimit = isSchoolListRequest(latestCandidateText)
+    // A list being built again is not a first one.
+    const allowFirstPortfolioAtLimit = !req.rebuildingList && isSchoolListRequest(latestCandidateText)
       && !!(scores && Object.keys(scores).length)
       && !(Array.isArray(programs) && programs.length);
     if (action === 'block' && !allowFirstPortfolioAtLimit) {

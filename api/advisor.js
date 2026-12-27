@@ -1,6 +1,8 @@
 import { allowedPrograms, excludedFrom, honourExclusions } from '../lib/exclusions.js';
 import { essayPlacement } from '../lib/essay-drafts.js';
-import { requireAiAccess } from '../lib/ai-access.js';
+import { overDailyLimit, requireAiAccess } from '../lib/ai-access.js';
+import { statedExclusions } from '../lib/intake-reading.js';
+import { getUsageSettings } from '../lib/usage.js';
 import chatHandler from './chat.js';
 import { getAgentArchitecture } from '../lib/agent-architecture.js';
 import { getUserData, setUserData } from '../lib/db.js';
@@ -12,7 +14,7 @@ import { updateCandidateProfile } from '../lib/agents/tools/update.js';
 import { appendMessage } from '../lib/chat.js';
 import { recordCandidateActivity } from '../lib/candidate-activity.js';
 import { applyDeterministicKpiToResponse, buildDeterministicAdvisorContext, mergeSourcedEvidence } from '../lib/deterministic-kpi-response.js';
-import { buildCandidateFacts, buildComplementaryQuestion, isCvText, isIntakeQuestion, isIntakeDetour, goalCorrection, askAgain, isAskingSomething, timesAsked, isAdvanceRequest, isSchoolListRequest, stripStructuredBlocks } from '../lib/candidate-facts.js';
+import { buildCandidateFacts, buildComplementaryQuestion, isCvText, isIntakeQuestion, isIntakeDetour, goalCorrection, askAgain, isAskingSomething, timesAsked, isAdvanceRequest, isSchoolListRequest, wantsNewList, stripStructuredBlocks } from '../lib/candidate-facts.js';
 import { mergeCandidateState, shouldRequestProfileUpload } from '../lib/candidate-state.js';
 import { responseAttemptsScoring } from '../lib/onboarding.js';
 import { normalizeProfileFacts } from '../lib/profile-facts.js';
@@ -213,10 +215,10 @@ async function finalizeKpiResponse(response, candidateState, candidateId) {
 
   const latestUserText = String(candidateState?.message || [...(candidateState?.messages || [])].reverse().find(message => message?.role === 'user')?.text || '');
   const priorScoresExist = !!(candidateState?.scores && Object.keys(candidateState.scores).length);
-  const schoolRequest = isSchoolListRequest(latestUserText);
   // Someone who asks for something else has not answered yet: reply to that,
   // then ask the same again.
   const lastAiText = [...(candidateState?.messages || [])].reverse().find(item => item?.role === 'ai' || item?.role === 'assistant')?.text;
+  const schoolRequest = isSchoolListRequest(latestUserText, lastAiText);
   // A request for schools is acted on, however it is worded.
   const unanswered = !schoolRequest && (isIntakeDetour(lastAiText, latestUserText)
     || (latestUserText.includes('?') && !isCvText(latestUserText) && isIntakeQuestion(lastAiText)));
@@ -230,11 +232,15 @@ async function finalizeKpiResponse(response, candidateState, candidateId) {
     }
   }
   const { excludedCountries } = candidateFacts;
-  if (excludedCountries && (!unanswered || priorExcluded)) {
+  const stated = statedExclusions(latestUserText).length > 0;
+  if (excludedCountries && (!unanswered || priorExcluded || stated)) {
     persistedProfile.excludedCountries = excludedCountries;
-    // Lifting one changes the readable destination as well.
-    if (priorExcluded && priorExcluded.join() !== excludedCountries.join()) {
-      Object.assign(persistedProfile, { targetCountries: candidateFacts.targetCountries, destination: candidateFacts.destination });
+    if ((priorExcluded || []).join() !== excludedCountries.join()) {
+      // The change shows in the readable destination too, and dates the list.
+      if ((priorExcluded || stated) && candidateFacts.destination) {
+        Object.assign(persistedProfile, { targetCountries: candidateFacts.targetCountries, destination: candidateFacts.destination });
+      }
+      if (candidateState?.programs?.length) persistedProfile.listOutdated = true;
     }
   }
   if (correction) Object.assign(persistedProfile, { postMbaGoal: correction, careerGoal: correction, goalClarity: correction });
@@ -453,8 +459,20 @@ function settleSchoolList(response, state, message) {
   const settled = enforceSchoolListResponseContract(response, { ...state, programs }, message);
   // A list already saved is checked too when the exclusion is new.
   const added = excluded?.some(place => !excludedFrom(state.profile)?.includes(place));
-  return honourExclusions(settled, { excluded, message, saved: added ? state.programs : programs });
+  const honoured = honourExclusions(settled, { excluded, message, saved: added ? state.programs : programs });
+  // A list built from nothing is made to the countries as they are now.
+  const profile = honoured?.statePatch?.profile;
+  if (!state.programs?.length && honoured?.statePatch?.programs?.length && profile?.listOutdated) {
+    honoured.statePatch.profile = { ...profile, listOutdated: false };
+  }
+  return honoured;
 }
+
+// A list made before the countries changed cannot answer a request for a new
+// one, so the turn is run as if there were none. It stays saved until replaced.
+const rebuildsList = (state, message) => !!(state?.profile?.listOutdated && state.programs?.length && wantsNewList(message));
+const forTurn = (state, message) => (rebuildsList(state, message) ? { ...state, programs: [] } : state);
+const LIMIT_KEEPS_LIST = 'You have reached your usage limit for this period, so I cannot build a new school list now. Your earlier list was made before you changed your countries.';
 
 // `conversationId` is the session the turn belongs to. A turn from a session
 // that "New session" has since replaced is answered but not saved.
@@ -514,8 +532,8 @@ async function askBeforeSchoolList(state, message, candidateId) {
 // next question or the finished analysis comes back at once.
 async function continueIntake(state, message, candidateId) {
   if (isUndergradProfile(state.profile) || Object.keys(state.scores || {}).length) return null;
-  if (message.includes('?') || message.length > 300 || isSchoolListRequest(message)) return null;
   const lastAi = [...(state.messages || [])].reverse().find(item => item?.role === 'ai' || item?.role === 'assistant');
+  if (message.includes('?') || message.length > 300 || isSchoolListRequest(message, lastAi?.text)) return null;
   if (!isIntakeQuestion(lastAi?.text) || isIntakeDetour(lastAi.text, message)) return null;
   const response = await finalizeKpiResponse(makeAdvisorResponse({
     architecture: 'hybrid', agent: 'AdvisorAgent', raw: '', statePatch: { profile: state.profile || {} },
@@ -529,7 +547,8 @@ async function continueIntake(state, message, candidateId) {
 }
 
 function enforceSchoolListResponseContract(response, effectiveState = {}, message = '') {
-  if (!isSchoolListRequest(message)) return response;
+  const asked = [...(effectiveState.messages || [])].reverse().find(item => item?.role === 'ai' || item?.role === 'assistant')?.text;
+  if (!isSchoolListRequest(message, asked)) return response;
   const existing = validateProgramList(effectiveState.programs);
   const patch = validateProgramList(response?.statePatch?.programs);
   console.info('[program-list]', {
@@ -596,6 +615,11 @@ export default async function handler(req, res) {
   });
   if (!aiUser) return;
   const candidateId = aiUser.id;
+  const current = (await getUserData(candidateId).catch(() => null)) || {};
+  req.rebuildingList = rebuildsList(mergeCandidateState({ body: req.body, frontendState: req.body?.candidateState, storedState: current }), latestMessage);
+  if (req.rebuildingList && await overDailyLimit(candidateId, await getUsageSettings().catch(() => null)).catch(() => false)) {
+    return res.status(200).json(makeAdvisorResponse({ architecture: 'gate', agent: 'AccessGate', raw: LIMIT_KEEPS_LIST }));
+  }
   await recordCandidateActivity(candidateId, {
     type: 'request',
     label: 'Advisor request received',
@@ -605,7 +629,7 @@ export default async function handler(req, res) {
   const architecture = await getAgentArchitecture();
   if (architecture.mode !== 'hybrid') {
     const storedState = candidateId ? (await getUserData(candidateId).catch(() => ({}))) : {};
-    const effectiveState = mergeCandidateState({ body: req.body, frontendState: req.body?.candidateState, storedState });
+    const effectiveState = forTurn(mergeCandidateState({ body: req.body, frontendState: req.body?.candidateState, storedState }), latestMessage);
     const output = await invokeAdvisor(req, true, effectiveState);
     if (output.error) return res.status(output.statusCode).json(output.error);
     let response = await finalizeKpiResponse(output.response, effectiveState, candidateId);
@@ -621,7 +645,7 @@ export default async function handler(req, res) {
   try {
     const coordinator = new HybridCoordinator();
     const storedState = candidateId ? (await getUserData(candidateId).catch(() => null)) : null;
-    const effectiveState = mergeCandidateState({ body, frontendState: body.candidateState, storedState });
+    const effectiveState = forTurn(mergeCandidateState({ body, frontendState: body.candidateState, storedState }), message);
     if (candidateId && effectiveState.profile) {
       await updateCandidateProfile(candidateId, effectiveState.profile).catch(() => {});
     }
@@ -754,7 +778,7 @@ export default async function handler(req, res) {
     }).catch(() => {});
     if (!architecture.fallbackToLegacy) return res.status(500).json({ error: 'Hybrid advisor failed.', detail: error.message });
     const fallbackState = candidateId ? (await getUserData(candidateId).catch(() => ({}))) : {};
-    const effectiveFallbackState = mergeCandidateState({ body: req.body, frontendState: req.body?.candidateState, storedState: fallbackState });
+    const effectiveFallbackState = forTurn(mergeCandidateState({ body: req.body, frontendState: req.body?.candidateState, storedState: fallbackState }), latestMessage);
     const fallback = await invokeAdvisor(req, true, effectiveFallbackState);
     if (fallback.error) return res.status(fallback.statusCode).json(fallback.error);
     let response = {
