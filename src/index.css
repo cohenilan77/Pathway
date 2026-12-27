@@ -171,8 +171,57 @@ input::placeholder, textarea::placeholder { color: #97a3c0; }
 .pw-mobile-bar { display: none; }
 .pw-sidebar-backdrop { display: none; }
 .pw-sim-mobile-status,
-.pw-sim-mobile-ai-actions,
 .pw-depository-mobile-list { display: none; }
+
+/* Analyze and Rewrite, above the essay at every width. */
+.pw-sim-mobile-ai-actions {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+  margin: -8px 0 12px;
+  padding: 10px;
+  border-radius: 14px;
+  background: #eef4ff;
+  border: 1px solid #dbe4f7;
+}
+
+.pw-sim-mobile-ai-actions strong {
+  display: block;
+  font-size: 12px;
+  color: #111a33;
+  margin-bottom: 6px;
+}
+
+.pw-sim-mobile-ai-actions div div {
+  height: 5px;
+  background: #dbe4f7;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.pw-sim-mobile-ai-actions div div span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+}
+
+.pw-sim-mobile-ai-actions button {
+  border: none;
+  border-radius: 11px;
+  padding: 9px 11px;
+  background: #f2f6ff;
+  color: #3a63ff;
+  font-size: 12px;
+  font-weight: 800;
+  font-family: inherit;
+  box-shadow: 0 1px 0 rgba(30,45,90,.04);
+}
+
+.pw-sim-mobile-ai-actions button:last-child {
+  background: linear-gradient(135deg,#3a63ff,#6d8cff);
+  color: #f2f6ff;
+}
 
 /* Community's 3 desktop panels live in this row; the tabbar is mobile-only
    (hidden here) and .pw-community-panels replaces the old shell's own
@@ -538,55 +587,6 @@ input::placeholder, textarea::placeholder { color: #97a3c0; }
   .pw-sim-actions button {
     flex: 1 1 calc(50% - 8px) !important;
     min-width: 110px !important;
-  }
-
-  .pw-sim-mobile-ai-actions {
-    display: grid !important;
-    grid-template-columns: 1fr auto auto;
-    align-items: center;
-    gap: 8px;
-    margin: -8px 0 12px;
-    padding: 10px;
-    border-radius: 14px;
-    background: #eef4ff;
-    border: 1px solid #dbe4f7;
-  }
-
-  .pw-sim-mobile-ai-actions strong {
-    display: block;
-    font-size: 12px;
-    color: #111a33;
-    margin-bottom: 6px;
-  }
-
-  .pw-sim-mobile-ai-actions div div {
-    height: 5px;
-    background: #dbe4f7;
-    border-radius: 999px;
-    overflow: hidden;
-  }
-
-  .pw-sim-mobile-ai-actions div div span {
-    display: block;
-    height: 100%;
-    border-radius: inherit;
-  }
-
-  .pw-sim-mobile-ai-actions button {
-    border: none;
-    border-radius: 11px;
-    padding: 9px 11px;
-    background: #f2f6ff;
-    color: #3a63ff;
-    font-size: 12px;
-    font-weight: 800;
-    font-family: inherit;
-    box-shadow: 0 1px 0 rgba(30,45,90,.04);
-  }
-
-  .pw-sim-mobile-ai-actions button:last-child {
-    background: linear-gradient(135deg,#3a63ff,#6d8cff);
-    color: #f2f6ff;
   }
 
   .pw-sim-editor-card textarea {

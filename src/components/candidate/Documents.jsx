@@ -23,10 +23,13 @@ function relativeTime(ts) {
   return `${days} day${days === 1 ? '' : 's'} ago`;
 }
 
+const noteButton = { background: '#ffffff', border: '1.5px solid #e3ebfa', borderRadius: 12, padding: '9px 14px', fontSize: 12.5, fontWeight: 700, color: '#3a63ff', cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' };
+
 export default function Documents({ docTab, setDocTab, cvText, setCvText, cvFile, essayText, setEssayText, essaySchool, setEssaySchool, essayQuestion, setEssayQuestion, essays, interviews, selectEssaySchool, chosenSchools, insights, rewriteEssay, analyzeEssay, saveEssayToDocuments, saveCvToDocuments, busy, setShowCvModal, setCandTab, send, showToast, narrative, narrativeText, setNarrativeText, narrativeTextUpdatedAt, setNarrativeTextUpdatedAt, authToken, authUser, currentConfig, variant, rewriteNote, undoRewrite, applySuggestion, dismissRewriteNote }) {
   // Undergraduate "Essays & Documents" reuses this workspace but hides the
   // graduate-only GMAT simulator. Default (graduate) behaviour is unchanged.
   const isUndergradVariant = variant === 'undergrad';
+  const insightCount = Array.isArray(insights) ? insights.length : 0;
   const [editingCv, setEditingCv] = useState(false);
   const [cvEdit, setCvEdit] = useState('');
   const [editingNarrative, setEditingNarrative] = useState(false);
@@ -146,11 +149,11 @@ export default function Documents({ docTab, setDocTab, cvText, setCvText, cvFile
                   <div style={{ fontSize: 12, color: '#8b97b8' }}>{essayText ? `${wordCount} words` : 'Not started'}</div>
                 </div>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', borderRadius: 13, background: insights ? '#e6faf3' : '#ffffff', border: `1px solid ${insights ? '#b7ecd8' : '#e3ebfa'}` }}>
-                <span style={{ width: 8, height: 8, borderRadius: '50%', background: insights ? '#12b886' : '#c6d2ea', flexShrink: 0 }} />
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', borderRadius: 13, background: insightCount ? '#e6faf3' : '#ffffff', border: `1px solid ${insightCount ? '#b7ecd8' : '#e3ebfa'}` }}>
+                <span style={{ width: 8, height: 8, borderRadius: '50%', background: insightCount ? '#12b886' : '#c6d2ea', flexShrink: 0 }} />
                 <div>
                   <div style={{ fontSize: 13, fontWeight: 700, color: '#111a33' }}>AI Insights</div>
-                  <div style={{ fontSize: 12, color: '#8b97b8' }}>{Array.isArray(insights) ? `${insights.length} suggestions` : insights ? 'Ready' : 'Submit essay to unlock'}</div>
+                  <div style={{ fontSize: 12, color: '#8b97b8' }}>{insightCount ? `${insightCount} suggestion${insightCount === 1 ? '' : 's'}` : 'Submit essay to unlock'}</div>
                 </div>
               </div>
             </div>
@@ -167,8 +170,8 @@ export default function Documents({ docTab, setDocTab, cvText, setCvText, cvFile
             <div><strong>Essay</strong><small>{essayText ? `${wordCount} words` : 'Draft'}</small></div>
           </div>
           <div className="pw-sim-mobile-stat">
-            <span style={{ background: insights ? '#12b886' : '#c6d2ea' }} />
-            <div><strong>Insights</strong><small>{Array.isArray(insights) ? `${insights.length} items` : insights ? 'Ready' : 'None'}</small></div>
+            <span style={{ background: insightCount ? '#12b886' : '#c6d2ea' }} />
+            <div><strong>Insights</strong><small>{insightCount ? `${insightCount} item${insightCount === 1 ? '' : 's'}` : 'None'}</small></div>
           </div>
         </div>
 
@@ -232,13 +235,13 @@ export default function Documents({ docTab, setDocTab, cvText, setCvText, cvFile
               {rewriteNote && rewriteNote.school === essaySchool && (
                 <div role="status" style={{ border: '1px solid #dbe4f7', borderRadius: 12, padding: '10px 14px', marginBottom: 14, fontSize: 13.5, color: '#12203f' }}>
                   <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
-                    <span style={{ flex: 1, fontWeight: 700 }}>{rewriteNote.suggestion ? 'Suggestion from the rewrite. Your draft is unchanged.' : 'Rewrite added.'}</span>
+                    <span style={{ flex: 1, fontWeight: 700 }}>{rewriteNote.suggestion ? 'Suggested text. Your draft is unchanged.' : 'Rewrite added.'}</span>
                     {rewriteNote.suggestion ? (
                       <>
-                        <button type="button" onClick={applySuggestion}>Use it</button>
-                        <button type="button" onClick={dismissRewriteNote}>Dismiss</button>
+                        <button type="button" onClick={applySuggestion} style={noteButton}>Use it</button>
+                        <button type="button" onClick={dismissRewriteNote} style={noteButton}>Dismiss</button>
                       </>
-                    ) : <button type="button" onClick={undoRewrite}>Undo</button>}
+                    ) : <button type="button" onClick={undoRewrite} style={noteButton}>Undo</button>}
                   </div>
                   {rewriteNote.suggestion && <div style={{ whiteSpace: 'pre-wrap', marginTop: 8, lineHeight: 1.6 }}>{rewriteNote.suggestion}</div>}
                 </div>

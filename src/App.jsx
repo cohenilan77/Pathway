@@ -33,6 +33,7 @@ import { normalizeReminders } from '../lib/reminders.js';
 import { ensureUndergradState, completeTask } from '../lib/undergrad/store.js';
 import { syncRoadmap } from '../lib/undergrad/agents/roadmap-agent.js';
 import { isRequestText, isSchoolListRequest } from '../lib/candidate-facts.js';
+import { essayPlacement } from '../lib/essay-drafts.js';
 import { gateProgramReadyReply } from '../lib/program-ready-gate.js';
 import { PROGRAM_GENERATION_FAILURE_REPLY, hasValidProgramList, validateProgramList } from '../lib/program-validation.js';
 import { buildAdvisorFallbackMessage, isCvSubmissionMessage } from '../lib/advisor-fallback-message.js';
@@ -48,7 +49,7 @@ const SAVE_PROBLEM = {
   'too-large': 'Your latest changes are not saved because there is too much text. Try removing an old document.',
 };
 const MAX_UPLOAD_BYTES = 3 * 1024 * 1024;
-const LIST_YES = /^(?:yes|yeah|yep|sure|ok(?:ay)?|yes,? please|go ahead|do it|(?:please )?try again|retry)[\s.!]*$/i;
+const LIST_YES = /^(?:(?:yes|yeah|yep|sure|ok(?:ay)?|please(?: do)?|go ahead|go for it|do it|(?:please )?try again|retry)(?:[\s,.!]+|$))+$/i;
 const LIST_WAITING_PROMPT = 'Your free school list is ready to build. Should I start it now? → Recommend my portfolio | I have schools in mind | See plans';
 const NAME_SCHOOLS_PROMPT = 'Which schools do you have in mind? → Recommend my portfolio';
 const ANALYSIS_READY_MESSAGE = 'Your analysis is ready.';
@@ -332,7 +333,11 @@ function safeVisibleReply(raw, parsed, currentProfile) {
   // Never leave the candidate at a dead end after picking schools: if the model
   // sent no visible question with the CHOSEN_SCHOOLS block, hand them the next move.
   if (parsed.chosenSchools) return 'Your target schools are locked in. Type "next" and we\'ll start shaping your narrative.';
-  if (parsed.essay) return 'Your essay draft is saved in Documents.';
+  if (parsed.essay) {
+    return parsed.essayKept
+      ? 'Your draft is unchanged. The suggested text is beside it in the essay editor.'
+      : 'Your essay draft is saved in Documents.';
+  }
   if (parsed.interviewResult) return 'Your interview results are saved.';
   if (parsed.scores || parsed.profile) {
     return isUndergrad
@@ -464,11 +469,14 @@ export default function App() {
   const [essayText, setEssayText] = useState('');
   // The last rewrite: the draft it replaced, or a suggestion not applied.
   const [rewriteNote, setRewriteNote] = useState(null);
+  // What the candidate has written right now, for replies that arrive later.
+  const essayStateRef = useRef({ essays: {}, essayText: '', essaySchool: '' });
   // Strategist replies not yet opened in Live Chat.
   const [strategistUnread, setStrategistUnread] = useState({ count: 0, latestAt: 0 });
   const [essaySchool, setEssaySchool] = useState('');
   const [essayQuestion, setEssayQuestion] = useState('');
   const [essays, setEssays] = useState({});
+  essayStateRef.current = { essays, essayText, essaySchool };
   const [documents, setDocuments] = useState([]);
   const [scholarships, setScholarships] = useState([]);
   const [interviews, setInterviews] = useState({});
@@ -1355,20 +1363,40 @@ export default function App() {
         if (typedPatch.strategy) setStrategy(typedPatch.strategy);
         if (parsed.insights) setInsights(parsed.insights);
         if (parsed.essay && parsed.essay.school) {
-          const essayName = safeDocBaseName(parsed.essay.school ? `Essay - ${parsed.essay.school}` : titleFromText(parsed.essay.text, 'Essay Draft'), 'Essay Draft');
-          setEssays(prev => ({ ...prev, [parsed.essay.school]: { question: parsed.essay.question || '', text: parsed.essay.text || '' } }));
-          setEssaySchool(parsed.essay.school);
-          setEssayQuestion(parsed.essay.question || '');
-          setEssayText(parsed.essay.text || '');
-          saveDocument({
-            name: essayName,
-            type: 'essay',
-            source: 'Advisor Chat',
-            status: 'Generated',
-            text: parsed.essay.text || '',
-            linkedSchool: parsed.essay.school,
-            linkedWorkflow: 'advisor_chat',
-          });
+          const current = essayStateRef.current;
+          const placement = essayPlacement(parsed.essay, current, t);
+          const editorEmpty = !current.essayText.trim();
+          if (placement.kind === 'suggestion') {
+            // Their draft stays as it is; the new text is offered beside it.
+            parsed.essayKept = true;
+            setRewriteNote({ school: placement.school, suggestion: parsed.essay.text });
+            if (editorEmpty) {
+              setEssaySchool(placement.school);
+              setEssayQuestion(current.essays?.[placement.school]?.question || '');
+              setEssayText(current.essays?.[placement.school]?.text || '');
+            }
+            showToast('Your draft was kept. See the suggestion beside it.');
+          } else {
+            const essayName = safeDocBaseName(parsed.essay.school ? `Essay - ${parsed.essay.school}` : titleFromText(parsed.essay.text, 'Essay Draft'), 'Essay Draft');
+            setEssays(prev => ({ ...prev, [parsed.essay.school]: { question: parsed.essay.question || '', text: parsed.essay.text || '' } }));
+            // A draft for another school leaves what is in the editor alone.
+            if (editorEmpty || current.essayText.trim() === String(parsed.essay.text || '').trim()) {
+              setEssaySchool(parsed.essay.school);
+              setEssayQuestion(parsed.essay.question || '');
+              setEssayText(parsed.essay.text || '');
+            }
+            if (placement.kind === 'new') {
+              saveDocument({
+                name: essayName,
+                type: 'essay',
+                source: 'Advisor Chat',
+                status: 'Generated',
+                text: parsed.essay.text || '',
+                linkedSchool: parsed.essay.school,
+                linkedWorkflow: 'advisor_chat',
+              });
+            }
+          }
         }
         if (parsed.interviewResult && parsed.interviewResult.school) {
           setInterviews(prev => ({
@@ -1602,7 +1630,11 @@ export default function App() {
 
     // .txt / .rtf
     const reader = new FileReader();
-    reader.onload = (ev) => { setCvFileTextDraft(ev.target.result || ''); setCvFileDraft({ name: file.name, size: file.size, type: file.type || 'text/plain' }); };
+    reader.onload = (ev) => {
+      if (!String(ev.target.result || '').trim()) { showToast('That file is empty, so nothing was added.'); return; }
+      setCvFileTextDraft(ev.target.result);
+      setCvFileDraft({ name: file.name, size: file.size, type: file.type || 'text/plain' });
+    };
     reader.onerror = () => showToast('Could not read file — try pasting the text directly.');
     reader.readAsText(file);
     e.target.value = '';
@@ -1615,7 +1647,7 @@ export default function App() {
     setEssayText(text);
     if (essaySchool) setEssays(prev => ({ ...prev, [essaySchool]: { question: essayQuestion, text } }));
     saveDocument({ name, type: 'essay', source: 'AI Rewrite', status: 'Generated', text, linkedSchool: essaySchool, linkedWorkflow: 'essay_editor' });
-    setRewriteNote({ school: essaySchool, previous });
+    setRewriteNote({ school: essaySchool, previous, text });
   }, [essaySchool, essayQuestion, saveDocument]);
 
   const rewriteEssay = useCallback(async () => {
@@ -1646,10 +1678,15 @@ export default function App() {
 
   const undoRewrite = useCallback(() => {
     if (!rewriteNote) return;
+    // Typing done since the rewrite is kept in Documents, not thrown away.
+    if (![rewriteNote.text, rewriteNote.previous, ''].some(text => String(text).trim() === essayText.trim())) {
+      const name = essaySchool ? `Essay - ${essaySchool}` : titleFromText(essayText, 'Essay Draft');
+      saveDocument({ name: `Before undo - ${name}`, type: 'essay', source: 'Your draft', status: 'Ready', text: essayText, linkedSchool: essaySchool, linkedWorkflow: 'essay_editor' });
+    }
     setEssayText(rewriteNote.previous);
     if (essaySchool) setEssays(prev => ({ ...prev, [essaySchool]: { question: essayQuestion, text: rewriteNote.previous } }));
     setRewriteNote(null);
-  }, [rewriteNote, essaySchool, essayQuestion]);
+  }, [rewriteNote, essayText, essaySchool, essayQuestion, saveDocument]);
 
   const applySuggestion = useCallback(() => {
     if (rewriteNote?.suggestion) applyRewrite(rewriteNote.suggestion, essayText);
