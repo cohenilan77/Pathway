@@ -13,7 +13,7 @@ export default function PlanCards({ plan, setShowContactModal, planRequest }) {
       {planRequest && planRank(planRequest.plan) > planRank(plan) && (
         <p role="status" style={{ fontSize: 13.5, fontWeight: 700, color: '#111a33', margin: '0 0 14px' }}>{requestLine(planRequest)}</p>
       )}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14 }}>
+      <div className="pj-plans" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14 }}>
         {PLAN_CATALOG.map((item) => {
           const active = plan === item.key;
           return (

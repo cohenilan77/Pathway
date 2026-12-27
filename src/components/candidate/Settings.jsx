@@ -150,7 +150,7 @@ export default function Settings({ profile, plan, setShowContactModal, resetSess
           </div>
         )}
 
-        <h1 style={{ fontSize: 32, fontWeight: 800, color: '#111a33', margin: '0 0 8px', letterSpacing: '-.5px' }}>Settings</h1>
+        <h1 className="pj-title" style={{ fontSize: 32, fontWeight: 800, color: '#111a33', margin: '0 0 8px', letterSpacing: '-.5px' }}>Settings</h1>
           <p style={{ fontSize: 14.5, color: '#5a6a8f', margin: '0 0 28px', fontWeight: 500 }}>{requiresOAuthDetails ? 'Confirm your candidate details before continuing.' : 'Manage your account and application details.'}</p>
 
         {/* Plan */}

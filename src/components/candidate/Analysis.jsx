@@ -575,7 +575,7 @@ export default function Analysis({ setCandTab, scores, strengths, weaknesses, pr
         {/* Header */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 24, flexWrap: 'wrap', marginBottom: 20, padding: '18px 22px', borderRadius: 20, background: 'linear-gradient(135deg,#ffffff,#ffffff)', border: '1px solid #e3ebfa', boxShadow: '0 16px 32px rgba(30,45,90,.06)' }}>
           <div>
-            <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: '1.4px', color: '#3a63ff', marginBottom: 10 }}>CANDIDATE OVERVIEW</div>
+            <div className="pj-eyebrow" style={{ fontSize: 12, fontWeight: 800, letterSpacing: '1.4px', color: '#3a63ff', marginBottom: 10 }}>CANDIDATE OVERVIEW</div>
             <h1 style={{ fontFamily: "'Bricolage Grotesque',serif", fontSize: 40, lineHeight: 1.08, fontWeight: 800, color: '#111a33', margin: 0 }}>
               {profile?.name ? `${profile.name}'s` : 'Your'} Competitiveness
             </h1>
@@ -595,7 +595,7 @@ export default function Analysis({ setCandTab, scores, strengths, weaknesses, pr
             )}
           </div>
           <div className="pw-analysis-header-actions" style={{ display: 'flex', gap: 12, flexShrink: 0 }}>
-            <button onClick={refreshAnalysis} disabled={busy}
+            <button className="pj-second" onClick={refreshAnalysis} disabled={busy}
               title="Refresh analysis using the latest chat details"
               style={{
                 background: busy
@@ -637,7 +637,7 @@ export default function Analysis({ setCandTab, scores, strengths, weaknesses, pr
         </div>
 
         {/* Refresh analysis CTA */}
-        <div style={{
+        <div className="pj-a-banner" style={{
           position: 'relative',
           overflow: 'hidden',
           background: 'linear-gradient(135deg,#fff4e2,#f2a63b 52%,#e08600)',
@@ -687,8 +687,8 @@ export default function Analysis({ setCandTab, scores, strengths, weaknesses, pr
 
         {/* Overall score banner */}
         {scores?.overall != null && (
-          <div style={{ position: 'relative', overflow: 'hidden', background: 'linear-gradient(135deg,#111a33,#3a63ff)', borderRadius: 20, padding: '24px 28px', marginBottom: 24, boxShadow: '0 16px 30px rgba(30,45,90,.28)' }}>
-            <div style={{ position: 'absolute', top: -30, right: -20, width: 110, height: 110, borderRadius: '50%', background: 'rgba(255,255,255,.08)' }} />
+          <div className="pj-a-score" style={{ position: 'relative', overflow: 'hidden', background: 'linear-gradient(135deg,#111a33,#3a63ff)', borderRadius: 20, padding: '24px 28px', marginBottom: 24, boxShadow: '0 16px 30px rgba(30,45,90,.28)' }}>
+            <div className="pj-orb" style={{ position: 'absolute', top: -30, right: -20, width: 110, height: 110, borderRadius: '50%', background: 'rgba(255,255,255,.08)' }} />
             <div style={{ position: 'relative' }}>
               <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: '1.2px', color: '#dbe4f7', marginBottom: 6 }}>
                 {isPartialScore ? 'PARTIAL COMPETITIVENESS SCORE' : 'OVERALL COMPETITIVENESS SCORE'}

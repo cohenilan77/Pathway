@@ -73,7 +73,7 @@ function Card({ children, style }) {
 }
 
 function CardLabel({ children }) {
-  return <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: '.6px', color: '#8b97b8', marginBottom: 14, textTransform: 'uppercase' }}>{children}</div>;
+  return <div className="pj-eyebrow" style={{ fontSize: 12, fontWeight: 800, letterSpacing: '.6px', color: '#8b97b8', marginBottom: 14, textTransform: 'uppercase' }}>{children}</div>;
 }
 
 // The single most useful next move, derived from real data only.

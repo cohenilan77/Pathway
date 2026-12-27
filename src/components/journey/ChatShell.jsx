@@ -179,6 +179,33 @@ export default function ChatShell(props) {
   // Earlier questions stay, so each answer in the chat still has its question.
   const pastText = text => (currentPlan === 'free' ? text : String(text || '').replace(PLAN_UPGRADE_MESSAGE, '').replace(PLAN_UPGRADE_MESSAGE.split(' → ')[0], '').trim());
 
+  // The phone menu holds the focus while it is open and gives it back.
+  useEffect(() => {
+    if (!drawer) return undefined;
+    const side = document.getElementById('pj-side');
+    const main = document.querySelector('.pj-main');
+    main.setAttribute('inert', '');
+    const timer = setTimeout(() => side.querySelector('button')?.focus(), 60);
+    const onKey = event => {
+      if (event.key !== 'Tab') return;
+      const items = [...side.querySelectorAll('button, a[href]')].filter(item => item.offsetParent && !item.disabled);
+      const edge = event.shiftKey ? items[0] : items.at(-1);
+      if (document.activeElement === edge || !side.contains(document.activeElement)) { event.preventDefault(); (event.shiftKey ? items.at(-1) : items[0])?.focus(); }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('keydown', onKey);
+      main.removeAttribute('inert');
+      document.querySelector('.pj-burger')?.focus();
+    };
+  }, [drawer]);
+  // Closing the Progress panel returns to its button.
+  useEffect(() => {
+    if (!progressOpen) return undefined;
+    return () => document.querySelector('.pj-progress-open')?.focus();
+  }, [progressOpen]);
+
   const go = (key) => { setDrawer(false); setMenu(false); setSheet(null); onNav(key); };
   const requested = currentPlan === 'free' && !!planRequest;
   const lockName = key => (key === 'chat' ? 'AI + Strategy' : 'AI plan');
@@ -216,7 +243,7 @@ export default function ChatShell(props) {
             <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
           </button>
           <h1>{onAdvisor ? <><span className="pj-desk">{greeting}</span><span className="pj-phone">Advisor</span></> : title}</h1>
-          {onAdvisor && profile?.category && <button type="button" className="pj-btn" onClick={() => setProgress(true)}>Progress</button>}
+          {onAdvisor && profile?.category && <button type="button" className="pj-btn pj-progress-open" onClick={() => setProgress(true)}>Progress</button>}
           <CandidateBell
             alerts={[
               // The bell names the same next step as the goal line.
