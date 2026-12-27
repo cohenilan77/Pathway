@@ -85,7 +85,7 @@ export default function WorkCard({ work, onRetry, onRestart, onQuestions, onChoo
     return (
       <Card title={work.problem} tone="problem">
         <div className="pj-row">
-          <button type="button" className="pj-btn pj-primary" onClick={() => onRetry(work.file)}>Try again</button>
+          <button type="button" className="pj-btn pj-primary" onClick={() => onRetry(work.file)}>{work.stopped ? 'Send again' : 'Try again'}</button>
           <button type="button" className="pj-link" onClick={onPaste}>Paste the text</button>
           <button type="button" className="pj-link" onClick={onChoose}>Choose another file</button>
         </div>

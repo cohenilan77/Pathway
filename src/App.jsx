@@ -1943,7 +1943,7 @@ export default function App() {
       setBusy(false);
       // "New session" while the file was being read: it belongs to the old one.
       if (epoch !== sessionEpoch.current) return;
-      if (stoppedRef.current) setWork({ ...card, status: 'unread', problem: 'Stopped. Your file was not sent.' });
+      if (stoppedRef.current) setWork({ ...card, status: 'unread', problem: 'Stopped. Your file was not sent.', file, stopped: true });
       // A PDF is read by the model, so a failure there says nothing about the file.
       else if (ext === 'pdf') setWork({ ...card, status: 'unread', problem: `We could not read ${file.name} this time.`, file });
       else fail(`We could not read ${file.name}. Choose it again, or another file.`);
