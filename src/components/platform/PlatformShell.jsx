@@ -24,7 +24,7 @@ import { PLAN_UPGRADE_MESSAGE, getPlan } from '../../../lib/plan-catalog.js';
 import { runStep } from '../../lib/runStep.js';
 import { acceptNote, essayNotes, undoNote, withDone } from '../../../lib/essay-notes.js';
 import { answeredBySaved, essayHint, noteHint, planHint, profileHint, schoolsHint, withoutAnswered } from '../../../lib/platform-hints.js';
-import { DAYS, buildPlan, dayKey, dayName, hoursText, suggestMove, taskKey } from '../../../lib/plan.js';
+import { DAYS, buildPlan, dayKey, dayName, suggestMove, taskKey } from '../../../lib/plan.js';
 import { completeReminder, moveReminder } from '../../../lib/reminders.js';
 import { stepActions } from '../../lib/stepActions.js';
 import { shortNames, visibleSchools } from '../../../lib/platform-view.js';
@@ -287,7 +287,7 @@ export default function PlatformShell(props) {
   if (plan) {
     const move = suggestMove(plan);
     const offered = step?.id === 'list' && result;
-    hint = planHint({ plan, move, step: offered ? null : step, dayName: day => dayName(day, now, { weekday: 'short', day: 'numeric', month: 'short' }), hoursText });
+    hint = planHint({ plan, move, step: offered ? null : step, dayName: day => dayName(day, now, { weekday: 'short', day: 'numeric', month: 'short' }) });
   } else if (!sessionLoading && work === 'schools') hint = schoolsHint({ programs, chosenSchools, essays, profile, planner });
   else if (!sessionLoading && work === 'profile') hint = profileHint({ profile, scores, cvText, programs });
   else if (!sessionLoading && essaysTab && !isPlanLocked('documents')) hint = essayHint({ essaySchool, essayText, essayReview, chosenSchools, note });

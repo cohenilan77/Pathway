@@ -2,7 +2,7 @@
 // school, tasks as bars and typed deadlines as lines. A bar moves by dragging
 // or with the arrow keys. On a phone it is a list of days.
 import React, { useCallback, useRef, useState } from 'react';
-import { DAYS, dayKey, dayName, hoursText, lanes } from '../../../lib/plan.js';
+import { DAYS, dayKey, dayName, hoursText, hoursWords, lanes } from '../../../lib/plan.js';
 import { dateChange, dateReminder, reminderForDate } from '../../../lib/planner.js';
 import { addReminder, findReminder, formatReminderTime, removeReminder, reminderChoices } from '../../../lib/reminders.js';
 import { Due } from './SchoolsScreen.jsx';
@@ -34,7 +34,7 @@ function Limit({ limit, onLimit }) {
   const [value, setValue] = useState('');
   const [editing, setEditing] = useState(false);
   if (limit != null && !editing) {
-    return <button type="button" className="pp-link" onClick={() => { setValue(String(limit)); setEditing(true); }}>{`Change the ${hoursText(limit)} hours a day`}</button>;
+    return <button type="button" className="pp-link" onClick={() => { setValue(String(limit)); setEditing(true); }}>{`Change the ${hoursWords(limit)} a day`}</button>;
   }
   return (
     <form className={limit == null ? 'pp-ask-limit' : 'pp-tools'} onSubmit={event => { event.preventDefault(); if (Number(value) >= 0.5) { onLimit(Math.min(16, Number(value))); setEditing(false); } }}>
@@ -137,7 +137,7 @@ export default function PlanScreen({ plan, now, sessionLoading, planner, savePla
     <div className="pp-head">
       <div>
         <h1>Next three weeks</h1>
-        {plan.limit != null && <p className={over ? 'pp-late' : ''} role="status">{over ? `${over} day${over === 1 ? ' needs' : 's need'} more than your ${hoursText(plan.limit)} hours` : `Every day fits in your ${hoursText(plan.limit)} hours`}</p>}
+        {plan.limit != null && <p className={over ? 'pp-late' : ''} role="status">{over ? `${over} day${over === 1 ? ' needs' : 's need'} more than your ${hoursWords(plan.limit)}` : `Every day fits in your ${hoursWords(plan.limit)}`}</p>}
       </div>
       {canUndo && <button type="button" className="pp-btn" onClick={onUndo}>Undo</button>}
     </div>
@@ -190,7 +190,7 @@ export default function PlanScreen({ plan, now, sessionLoading, planner, savePla
           </div>
           <div className="pp-g">
             <span>Your time<small>Hours a day</small></span>
-            <div className="pp-load" role="img" aria-label={plan.loads.map((hours, day) => `${dayName(day, now)}: ${hoursText(hours)} hours`).join(', ')}>
+            <div className="pp-load" role="img" aria-label={plan.loads.map((hours, day) => `${dayName(day, now)}: ${hoursWords(hours)}`).join(', ')}>
               {plan.loads.map((hours, day) => (
                 <i key={day} className={plan.over.includes(day) ? 'pp-over' : ''} style={{ height: `${(hours / top) * 76}px` }}>{plan.over.includes(day) && <em>{hoursText(hours)}</em>}</i>
               ))}
@@ -213,7 +213,7 @@ export default function PlanScreen({ plan, now, sessionLoading, planner, savePla
                     <button type="button" key={task.id}
                       className={`pp-bar${fits[task.id].side ? ' pp-short' : ''}${fits[task.id].side === 'left' ? ' pp-left' : ''}${startOf(task) === 0 ? ' pp-now' : ''}${row.due != null && startOf(task) + task.days > Math.max(0, row.due) ? ' pp-lateness' : ''}${drag?.id === task.id ? ' pp-drag' : ''}`}
                       style={{ ...place(startOf(task), task.days), top: `${tops[lane[task.id]]}px`, height: `${heights[lane[task.id]]}px` }}
-                      aria-label={`${task.title}, ${row.label}, starts ${dayName(task.start, now)}, ${task.days} days, ${hoursText(task.hours)} hours a day. Arrow keys move it`}
+                      aria-label={`${task.title}, ${row.label}, starts ${dayName(task.start, now)}, ${task.days} days, ${hoursWords(task.hours)} a day. Arrow keys move it`}
                       aria-pressed={open === task.id}
                       onPointerDown={event => down(event, task)} onPointerMove={event => move(event, task)} onPointerUp={() => up(task)} onPointerCancel={() => { gesture.current = null; setDrag(null); }}
                       onKeyDown={event => keys(event, task)}
