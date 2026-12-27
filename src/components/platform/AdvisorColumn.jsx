@@ -41,7 +41,7 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
     const asked = done ? '' : split.question;
     const failed = view.failedTurn && view.failedTurn.message === message.text;
     const number = parsed ? null : numberQuestion(asked);
-    const aboutThem = !!asked && !!view.category && !failed && !parsed?.options.some(isAction);
+    const aboutThem = !!asked && !!view.category && !failed && !parsed?.options.some(isAction) && !/^Should I leave out schools in /.test(asked);
     const existing = asked ? findReminder(reminders, 'question', asked) : null;
     return (
       <>
