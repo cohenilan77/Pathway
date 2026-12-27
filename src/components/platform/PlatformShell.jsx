@@ -175,7 +175,8 @@ export default function PlatformShell(props) {
   // The note open on the draft. It closes with the draft or the review.
   const [noteIndex, setNoteIndex] = useState(null);
   useEffect(() => { setNoteIndex(null); }, [essaySchool, essayReview?.reviewedAt]);
-  const notes = essayReview && (essayReview.school || '') === (essaySchool || '') ? essayNotes(essayReview, essayText) : [];
+  const notes = essayReview && (essayReview.school || '') === (essaySchool || '') ? essayNotes(essayReview, essayText, [props.cvText, props.narrativeText, essays,
+    (props.chat || []).filter(message => message?.role === 'user').map(message => message.text)]) : [];
   const noteAt = index => notes.find(item => item.index === index);
   const note = (essaysTab && noteIndex != null && noteAt(noteIndex)) || null;
   const selectNote = (index) => {
