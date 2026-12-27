@@ -14,7 +14,7 @@ import { updateCandidateProfile } from '../lib/agents/tools/update.js';
 import { appendMessage } from '../lib/chat.js';
 import { recordCandidateActivity } from '../lib/candidate-activity.js';
 import { applyDeterministicKpiToResponse, buildDeterministicAdvisorContext, mergeSourcedEvidence } from '../lib/deterministic-kpi-response.js';
-import { ANALYSIS_READY_QUESTION } from '../lib/analysis-summary.js';
+import { ANALYSIS_READY_QUESTION, withSchoolQuestion } from '../lib/analysis-summary.js';
 import { buildCandidateFacts, buildComplementaryQuestion, isCvText, isIntakeQuestion, isIntakeDetour, goalCorrection, askAgain, isAskingSomething, timesAsked, isAdvanceRequest, isSchoolListRequest, wantsNewList, stripStructuredBlocks } from '../lib/candidate-facts.js';
 import { mergeCandidateState, shouldRequestProfileUpload } from '../lib/candidate-state.js';
 import { responseAttemptsScoring } from '../lib/onboarding.js';
@@ -384,8 +384,7 @@ async function finalizeKpiResponse(response, candidateState, candidateId) {
   } else if (!candidateFacts.readyForPrograms) {
     delete nextStatePatch.programs;
     let raw = stripStructuredBlocks(finalized?.raw || finalized?.message || '', ['PROGRAMS']);
-    const schoolChoiceQuestion = 'Do you already have specific schools, or do you want recommendations?';
-    if (!/specific schools|want recommendations/i.test(raw)) raw = `${raw}\n\n${schoolChoiceQuestion}`.trim();
+    raw = withSchoolQuestion(raw);
     finalized = {
       ...finalized,
       raw,

@@ -1,3 +1,4 @@
+import { appendSentence, withSchoolQuestion } from '../lib/analysis-summary.js';
 import { honourExclusions } from '../lib/exclusions.js';
 import { requireAiAccess } from '../lib/ai-access.js';
 import { getKpiPromptSummary } from '../lib/admissions-kpi.js';
@@ -1300,9 +1301,7 @@ export default async function handler(req, res) {
         });
       }
       raw = stripStructuredBlocks(raw, ['PROGRAMS']);
-      if (!isIdleCheckin && !/specific schools|want recommendations/i.test(raw)) {
-        raw = `${raw}\n\nDo you already have specific schools, or do you want recommendations?`.trim();
-      }
+      if (!isIdleCheckin) raw = withSchoolQuestion(raw);
     }
 
     // "Show me more schools" must ADD to the existing portfolio, never
@@ -1364,7 +1363,7 @@ export default async function handler(req, res) {
     const warningAlreadyVisible = String(raw || '').includes(usageWarning)
       || messages.some(message => (message?.role === 'ai' || message?.role === 'assistant') && String(message?.text || '').includes(usageWarning));
     if (action === 'warn' && !warningAlreadyVisible) {
-      raw = `${raw}\n\n${usageWarning}`;
+      raw = appendSentence(raw, usageWarning);
     }
 
     // Persist candidate message + AI reply to Redis so admin/consultant live session sees them.
