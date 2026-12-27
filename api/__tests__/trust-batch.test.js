@@ -81,13 +81,13 @@ test('the server refuses paid features on a plan that does not include them', as
 test('a free account gets no more AI turns after its analysis, even after starting a new session', async (t) => {
   const who = await person(t, {}, { sessionId: 'one', ...analysed });
   const ask = (handler, text) => call(handler, { method: 'POST', headers: who.headers, body: say(text) });
-  for (const handler of [chat, advisor]) assert.match((await ask(handler, 'more advice')).body.raw, /end of the Free plan/);
-  assert.match((await ask(orchestrate, 'more advice')).body.text, /end of the Free plan/);
+  for (const handler of [chat, advisor]) assert.match((await ask(handler, 'more advice')).body.raw, /free analysis is complete/);
+  assert.match((await ask(orchestrate, 'more advice')).body.text, /free analysis is complete/);
   assert.equal((await ask(chat, '__idle_checkin__')).body.raw, '');
 
   await save(who, { sessionId: 'two' });
   assert.equal((await getUserData(who.id)).scores, undefined);
-  assert.match((await ask(chat, 'start again')).body.raw, /end of the Free plan/);
+  assert.match((await ask(chat, 'start again')).body.raw, /free analysis is complete/);
 });
 
 test('free accounts keep their trial and first school list; paid accounts are not limited', async (t) => {

@@ -2,61 +2,6 @@
 // Pathway has proof and permission for each one. Set to true to show them again.
 export const SHOW_SUCCESS_CLAIMS = false;
 
-export const PLAN_CARDS = [
-  {
-    id: 'freemium',
-    kicker: 'Free trial',
-    name: 'Freemium',
-    blurb: 'Try the full Pathway experience through your Analysis stage — on us.',
-    price: 'Free',
-    priceNote: 'Analysis stage only',
-    features: [
-      'Strategy, narrative & school list',
-      'Essay review & specific pointers',
-      'Deadline & task tracking',
-      'Interview practice',
-      'Scholarship & funding finder',
-    ],
-    note: "Access limited to the Analysis stage. Upgrade to continue once it's complete.",
-    cta: 'Start free',
-  },
-  {
-    id: 'pathway_ai',
-    kicker: 'Self-serve',
-    name: 'Pathway AI',
-    blurb: 'Do it yourself — brilliantly. Your 24/7 AI guide for every step of the path.',
-    price: '$150',
-    priceSuffix: 'one-time',
-    priceNote: 'Full access for 3 months',
-    features: [
-      'Everything in Freemium',
-      'Full platform access',
-      'All stages unlocked, end to end',
-      'Analysis → Strategy → Applications',
-      'Decisions & scholarship support',
-    ],
-    cta: 'Get Pathway AI',
-  },
-  {
-    id: 'ai_strategist',
-    kicker: 'AI + human',
-    name: 'AI + Strategist',
-    blurb: 'AI does the heavy lifting. A senior human makes the big calls with you.',
-    price: '$1,500',
-    priceSuffix: 'total',
-    priceNote: '3 months · one admission cycle',
-    features: [
-      'Everything in Pathway AI',
-      'Consultant 1-on-1 access',
-      'A dedicated senior strategist',
-      'Human essay & profile editing',
-      'Mock interviews with experts',
-      'Decision & scholarship negotiation',
-    ],
-    cta: 'Book a consult',
-  },
-];
-
 export const WHY_PATHWAY = [
   { title: 'Always on', desc: 'Get essay feedback and answers at midnight — not next Tuesday.' },
   {

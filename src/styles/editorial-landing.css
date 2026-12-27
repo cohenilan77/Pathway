@@ -627,20 +627,30 @@
   width: 100%;
   text-align: center;
 }
-.plan-card__cta--freemium {
+.plan-card__cta--free {
   color: var(--forest);
   background: #fff;
   border: 1.5px solid var(--border-3);
 }
-.plan-card__cta--pathway_ai {
+.plan-card__cta--ai {
   color: var(--forest);
   background: #fff;
   border: 1.5px solid var(--forest);
 }
-.plan-card__cta--ai_strategist {
+.plan-card__cta--ai_strategy {
   color: var(--forest);
   background: var(--gold);
   border: none;
+}
+.plan-card__cta-note {
+  margin: 12px 0 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  text-align: center;
+  color: var(--tan);
+}
+.plan-card--dark .plan-card__cta-note {
+  color: var(--green-soft);
 }
 
 /* RESULTS / TESTIMONIAL FEED */

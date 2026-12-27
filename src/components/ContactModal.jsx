@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
+import { PLAN_CATALOG } from '../../lib/plan-catalog.js';
 
 const CONTACT_EMAIL = 'cohenilan@gmail.com';
 
-const PLAN_NAMES = { free: 'Free', ai: 'AI', ai_strategy: 'AI + Strategy' };
-
 export default function ContactModal({ onClose, profile, user, requestedPlan }) {
-  const planName = PLAN_NAMES[requestedPlan];
+  // Opened without a plan it is a general enquiry (true), not a plan key.
+  const requested = PLAN_CATALOG.find(item => item.key === requestedPlan);
+  const planName = requested?.name;
   const [form, setForm] = useState({
     name: profile?.name || user?.name || '',
     email: profile?.email || user?.email || '',
@@ -107,7 +108,7 @@ export default function ContactModal({ onClose, profile, user, requestedPlan }) 
               color: '#faf7f2', margin: 0, lineHeight: 1.2,
             }}
           >
-            {planName ? `Ask about the ${planName} plan` : 'Talk to our team'}
+            {planName ? `Request the ${planName} plan` : 'Talk to our team'}
           </h2>
           <p
             style={{
@@ -116,7 +117,9 @@ export default function ContactModal({ onClose, profile, user, requestedPlan }) 
               margin: '8px 0 0', lineHeight: 1.5,
             }}
           >
-            Our advisors will reach out within one business day to discuss your pathway.
+            {requested?.priceSuffix && `${requested.price} ${requested.priceSuffix}, ${requested.period}. `}
+            {requested && 'Sending this does not charge you or change your plan. '}
+            We will contact you within one business day.
           </p>
         </div>
 

@@ -22,6 +22,7 @@ import NotificationBell from '../NotificationBell.jsx';
 import { getTrackConfig } from '../../trackConfig.js';
 import { estimatePracticeScore } from '../../lib/testScoring.js';
 import { undergradProfileStage } from '../../../lib/undergrad-profile.js';
+import { getPlan, planName, planRequiredMessage } from '../../../lib/plan-catalog.js';
 import { undergradGradeConfig } from '../../../lib/undergrad/profile-temperature.js';
 
 const UNDERGRAD_DISCLAIMER = 'This is coaching guidance, not an admissions guarantee.';
@@ -38,8 +39,6 @@ const CONSOLIDATED_WORKSPACE_TRACKS = new Set(
   String(import.meta.env?.VITE_CONSOLIDATED_WORKSPACE_TRACKS || DEFAULT_CONSOLIDATED_WORKSPACE_TRACKS)
     .split(',').map(s => s.trim()).filter(Boolean),
 );
-
-const PLAN_LABELS = { free: 'Free plan', ai: 'AI', ai_strategy: 'AI + Strategy' };
 
 const PLAN_ACCESS = {
   // 'studentProfile' is the Undergraduate track's Advisor tab.
@@ -1252,8 +1251,7 @@ export default function CandidatePortal(props) {
     if (isPlanLocked(key)) {
       setCandTab('settings');
       setMenuOpen(false);
-      const needed = key === 'chat' ? 'AI + Strategy' : 'AI';
-      showToast(`Upgrade to ${needed} to unlock this feature.`);
+      showToast(planRequiredMessage(key === 'chat' ? 'ai_strategy' : 'ai', navItems.find(item => item.key === key)?.label));
       return;
     }
     // "Workspace" is a nav grouping, not a page of its own — land on its
@@ -1354,15 +1352,15 @@ export default function CandidatePortal(props) {
       <div style={{ position: 'relative' }}>
         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 14, fontWeight: 700, letterSpacing: '.08em', color: '#3a63ff', background: 'rgba(255,255,255,.75)', borderRadius: 999, padding: '3px 9px', marginBottom: 8 }}>
           <svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M6 1.2 7.3 4.5 10.8 5 8.3 7.3 9 10.8 6 9l-3 1.8.7-3.5L1.2 5l3.5-.5L6 1.2Z" fill="#3a63ff" /></svg>
-          {PLAN_LABELS[plan] || 'AI'}
+          {planName(currentPlan)} plan
         </div>
         {plan !== 'ai_strategy' ? (
           <>
-            <div style={{ fontSize: 14, color: '#38456b', lineHeight: 1.5, marginBottom: 11 }}>Unlock a dedicated strategist &amp; unlimited reviews.</div>
+            <div style={{ fontSize: 14, color: '#38456b', lineHeight: 1.5, marginBottom: 11 }}>{getPlan(currentPlan).next}</div>
             <button onClick={handleUpgrade} style={{ width: '100%', border: 'none', borderRadius: 999, padding: '9px 0', fontFamily: 'inherit', fontSize: 14, fontWeight: 700, color: '#fff', background: 'linear-gradient(135deg,#3a63ff,#6d8cff)', boxShadow: '0 3px 10px rgba(58,99,255,.4)', cursor: 'pointer' }}>Upgrade plan</button>
           </>
         ) : (
-          <div style={{ fontSize: 14, color: '#38456b', lineHeight: 1.5 }}>You have full access, including your dedicated strategist.</div>
+          <div style={{ fontSize: 14, color: '#38456b', lineHeight: 1.5 }}>{getPlan(currentPlan).next}</div>
         )}
       </div>
     </div>
@@ -1514,12 +1512,12 @@ export default function CandidatePortal(props) {
                         <div style={{ width: 36, height: 36, borderRadius: '50%', flexShrink: 0, background: 'linear-gradient(135deg,#3a63ff,#6d8cff)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 700, color: '#fff' }}>{initials}</div>
                         <div style={{ minWidth: 0 }}>
                           <div style={{ fontSize: 13.5, fontWeight: 700, color: '#111a33', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</div>
-                          <div style={{ fontSize: 12, color: '#8b97b8' }}>{PLAN_LABELS[plan] || 'AI'}</div>
+                          <div style={{ fontSize: 12, color: '#8b97b8' }}>{planName(currentPlan)} plan</div>
                         </div>
                       </div>
                       {plan !== 'ai_strategy' && (
                         <div style={{ background: '#ffffff', border: '1px solid #e8efff', borderRadius: 12, padding: 12, marginBottom: 12 }}>
-                          <div style={{ fontSize: 12.5, color: '#38456b', lineHeight: 1.5, marginBottom: 9 }}>Unlock a dedicated strategist &amp; unlimited reviews.</div>
+                          <div style={{ fontSize: 12.5, color: '#38456b', lineHeight: 1.5, marginBottom: 9 }}>{getPlan(currentPlan).next}</div>
                           <button onClick={() => { handleUpgrade(); setProfileMenuOpen(false); }} style={{ width: '100%', border: 'none', borderRadius: 999, padding: '8px 0', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 700, color: '#fff', background: 'linear-gradient(135deg,#3a63ff,#6d8cff)', cursor: 'pointer' }}>Upgrade plan</button>
                         </div>
                       )}
