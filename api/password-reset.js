@@ -1,9 +1,11 @@
+import { enforceRateLimit } from '../lib/rate-limit.js';
 import { requestPasswordReset, completePasswordReset } from '../lib/password-recovery.js';
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
   try {
+    if (!(await enforceRateLimit(req, res, { name: 'password-reset', limit: 10, windowSeconds: 3600 }))) return;
     const { action, email, token, password } = req.body || {};
     if (action === 'request') {
       if (!process.env.RESEND_API_KEY) {

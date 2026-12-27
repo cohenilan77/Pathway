@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { TELEGRAM_ENABLED, WHATSAPP_ENABLED } from '../../lib/messagingFlags.js';
 import WhatsAppOptIn from './WhatsAppOptIn';
 import TelegramOptIn from './TelegramOptIn';
 
@@ -27,7 +28,7 @@ const CATEGORIES = [
   { key: 'Personal Development', label: 'Personal Development', desc: 'Career change, professional upskilling, or non-degree path' },
 ];
 
-export default function Settings({ profile, plan, setPlan, setShowContactModal, resetSession, signOut, showToast, authUser, authToken, requiresOAuthDetails, saveUserDetails, updateAuthUser, setCandTab, setProfile }) {
+export default function Settings({ profile, plan, setShowContactModal, resetSession, signOut, showToast, authUser, authToken, requiresOAuthDetails, saveUserDetails, updateAuthUser, setCandTab, setProfile }) {
   const [notifStrategist, setNotifStrategist] = useState(true);
   const [notifDigest, setNotifDigest] = useState(false);
   const [form, setForm] = useState({
@@ -106,16 +107,10 @@ export default function Settings({ profile, plan, setPlan, setShowContactModal, 
     }
   };
 
+  // Plans are switched on by an admin, so choosing one opens an enquiry.
   const handleSelectPlan = (key) => {
     if (key === plan) return;
-    setPlan(key);
-    const label = PLAN_DETAILS.find(p => p.key === key)?.label || key;
-    if (key === 'ai_strategy') {
-      showToast('AI + Strategy selected — connecting you with a consultant.');
-      setShowContactModal(true);
-    } else {
-      showToast(`Plan updated to ${label}.`);
-    }
+    setShowContactModal(key);
   };
 
   const handleChangePassword = async () => {
@@ -209,7 +204,7 @@ export default function Settings({ profile, plan, setPlan, setShowContactModal, 
                     cursor: active ? 'default' : 'pointer', fontFamily: 'inherit',
                     boxShadow: active ? 'none' : '0 8px 16px rgba(58,99,255,.3)',
                   }}>
-                    {active ? 'Current Plan' : 'Select'}
+                    {active ? 'Current Plan' : 'Request this plan'}
                   </button>
                 </div>
               );
@@ -364,10 +359,10 @@ export default function Settings({ profile, plan, setPlan, setShowContactModal, 
         </div>
 
         {/* WhatsApp Messaging */}
-        {!requiresOAuthDetails && <WhatsAppOptIn user={authUser} onSave={updateAuthUser} disabled={false} />}
+        {WHATSAPP_ENABLED && !requiresOAuthDetails && <WhatsAppOptIn user={authUser} onSave={updateAuthUser} disabled={false} />}
 
         {/* Telegram Messaging */}
-        {!requiresOAuthDetails && <TelegramOptIn user={authUser} onSave={updateAuthUser} disabled={false} />}
+        {TELEGRAM_ENABLED && !requiresOAuthDetails && <TelegramOptIn user={authUser} onSave={updateAuthUser} disabled={false} />}
 
         <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
           {requiresOAuthDetails ? (

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { directMessageRoomId, programName, slugify } from '../../lib/communityGroups.js';
 
 function getInitials(name = '') {
   const parts = String(name).trim().split(/\s+/).filter(Boolean);
@@ -6,19 +7,6 @@ function getInitials(name = '') {
   const first = parts[0][0].toUpperCase();
   const last = parts.length > 1 ? parts[parts.length - 1][0].toUpperCase() : '';
   return `${first}${last}`;
-}
-
-function slugify(value) {
-  return String(value)
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-}
-
-function programName(item) {
-  if (typeof item === 'string') return item;
-  return item?.name || item?.program || item?.school || String(item);
 }
 
 function Avatar({ id, name, initials, size = 38 }) {
@@ -549,7 +537,7 @@ export default function Community(props) {
     const member = members.find((item) => String(item.id) === String(memberId));
     if (!member || !authUser?.id) return;
 
-    const chatId = `dm-${[String(authUser.id), String(member.id)].sort().join('-')}`;
+    const chatId = directMessageRoomId(authUser.id, member.id);
     setPersonalChats((current) => current.some((chat) => chat.id === chatId) ? current : [
       ...current,
       {

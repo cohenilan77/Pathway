@@ -397,6 +397,11 @@ export default defineConfig(({ mode }) => {
   if (env.MICROSOFT_CLIENT_SECRET) process.env.MICROSOFT_CLIENT_SECRET = env.MICROSOFT_CLIENT_SECRET;
 
   return {
+    // Same switches the server reads in lib/messaging-flags.js.
+    define: {
+      __WHATSAPP_ENABLED__: JSON.stringify(env.WHATSAPP_ENABLED === 'true'),
+      __TELEGRAM_ENABLED__: JSON.stringify(env.TELEGRAM_ENABLED === 'true'),
+    },
     plugins: [
       react(),
       {

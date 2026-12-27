@@ -1,5 +1,10 @@
 import { getStore } from '../lib/store.js';
 import { randomBytes } from 'crypto';
+import { getSessionUser } from '../lib/session-auth.js';
+import { canAccessCommunityRoom } from '../lib/community-access.js';
+
+const MAX_MESSAGE_CHARS = 4000;
+const MAX_MESSAGES_RETURNED = 500;
 
 function parseMessages(val) {
   if (!val) return [];
@@ -7,20 +12,42 @@ function parseMessages(val) {
   try { return JSON.parse(val); } catch { return []; }
 }
 
+// New messages are appended to a list, so two people sending at the same moment
+// cannot overwrite each other. Messages from before that change stay under the
+// old key and are still shown.
+const legacyKey = (groupId) => `messages:${groupId}`;
+const listKey = (groupId) => `messages:list:${groupId}`;
+
+async function readMessages(store, groupId) {
+  const [legacy, recent] = await Promise.all([
+    store.get(legacyKey(groupId)),
+    store.lrange(listKey(groupId), -MAX_MESSAGES_RETURNED, -1),
+  ]);
+  return [...parseMessages(legacy), ...(recent || [])].slice(-MAX_MESSAGES_RETURNED);
+}
+
 export default async function handler(req, res) {
   const store = getStore();
 
   try {
-    if (req.method === 'POST') {
-      const { groupId, userId, userName, text } = req.body;
+    // Identity always comes from the session, never from the request body.
+    const user = await getSessionUser(req);
+    if (!user) {
+      return res.status(401).json({ error: 'Not authenticated.' });
+    }
 
-      if (!groupId || !userId || !text) {
+    if (req.method === 'POST') {
+      const { groupId } = req.body || {};
+      const text = String(req.body?.text || '').slice(0, MAX_MESSAGE_CHARS);
+      const userId = user.id;
+      const userName = user.name;
+
+      if (!groupId || !text.trim()) {
         return res.status(400).json({ error: 'Missing fields' });
       }
-
-      const key = `messages:${groupId}`;
-      const existing = await store.get(key);
-      const messages = parseMessages(existing);
+      if (!(await canAccessCommunityRoom(user, groupId))) {
+        return res.status(403).json({ error: 'You do not have access to this chat.' });
+      }
 
       const message = {
         id: randomBytes(8).toString('hex'),
@@ -31,8 +58,7 @@ export default async function handler(req, res) {
         createdAt: Date.now(),
       };
 
-      messages.push(message);
-      await store.set(key, messages);
+      await store.rpush(listKey(groupId), message);
 
       return res.json(message);
     }
@@ -43,16 +69,16 @@ export default async function handler(req, res) {
       if (!groupId) {
         return res.status(400).json({ error: 'Missing groupId' });
       }
+      if (!(await canAccessCommunityRoom(user, groupId))) {
+        return res.status(403).json({ error: 'You do not have access to this chat.' });
+      }
 
-      const key = `messages:${groupId}`;
-      const existing = await store.get(key);
-      const messages = parseMessages(existing);
-
-      return res.json({ messages });
+      return res.json({ messages: await readMessages(store, groupId) });
     }
 
     res.status(405).json({ error: 'Method not allowed' });
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    console.error('[community-messages]', error);
+    res.status(500).json({ error: 'Internal server error' });
   }
 }

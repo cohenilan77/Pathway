@@ -5,6 +5,7 @@ import { chatT, chatDir, formatChatDate } from '../../lib/chatI18n.js';
 import { LANGUAGES } from '../../constants.js';
 import { normalizeProgramList } from '../../../lib/program-normalizer.js';
 import NotificationBell from '../NotificationBell.jsx';
+import { WHATSAPP_ENABLED } from '../../lib/messagingFlags.js';
 import WhatsAppAiAdvisorToggle from '../../features/whatsappAiAdvisor/WhatsAppAiAdvisorToggle.jsx';
 import AgentsTab from './AgentsTab.jsx';
 import CandidateControlTower from './CandidateControlTower.jsx';
@@ -1658,7 +1659,7 @@ export default function AdminPortal({ adminTab, setAdminTab, signOut, showToast,
                   </div>
                 </div>
 
-                <WhatsAppAiAdvisorToggle
+                {WHATSAPP_ENABLED && <WhatsAppAiAdvisorToggle
                   candidate={selUser}
                   headers={adminHeaders}
                   notify={showToast}
@@ -1666,7 +1667,7 @@ export default function AdminPortal({ adminTab, setAdminTab, signOut, showToast,
                     setSelectedData((previous) => previous ? { ...previous, user: candidate } : previous);
                     fetchUsers();
                   }}
-                />
+                />}
 
                 {/* Candidate documents */}
                 <div style={{ marginBottom: 22 }}>

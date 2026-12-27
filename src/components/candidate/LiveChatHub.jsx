@@ -6,20 +6,14 @@ import { PLAN_DETAILS } from './Settings.jsx';
 // fully-wired Chat.jsx thread (real /api/chat/send + /api/chat/messages
 // polling) and keeps the plan/package cards visually below it, per the brief.
 // Reuses the same PLAN_DETAILS + upgrade wiring Settings.jsx already uses
-// (setPlan / setShowContactModal / showToast are already threaded through
+// (setShowContactModal is already threaded through
 // CandidatePortal's props spread), so there is no second source of truth for
 // pricing or the upgrade flow.
-function PackagesPanel({ plan, setPlan, setShowContactModal, showToast }) {
+function PackagesPanel({ plan, setShowContactModal }) {
+  // Plans are switched on by an admin, so choosing one opens an enquiry.
   const handleSelectPlan = (key) => {
     if (key === plan) return;
-    setPlan(key);
-    const label = PLAN_DETAILS.find(p => p.key === key)?.label || key;
-    if (key === 'ai_strategy') {
-      showToast('AI + Strategy selected — connecting you with a consultant.');
-      setShowContactModal(true);
-    } else {
-      showToast(`Plan updated to ${label}.`);
-    }
+    setShowContactModal(key);
   };
 
   return (
@@ -45,7 +39,7 @@ function PackagesPanel({ plan, setPlan, setShowContactModal, showToast }) {
                   cursor: active ? 'default' : 'pointer',
                 }}
               >
-                {active ? 'Current plan' : p.key === 'ai_strategy' ? 'Talk to a consultant' : 'Upgrade'}
+                {active ? 'Current plan' : p.key === 'ai_strategy' ? 'Talk to a consultant' : p.key === 'free' ? 'Request change' : 'Request upgrade'}
               </button>
             </div>
           );
@@ -61,7 +55,7 @@ export default function LiveChatHub(props) {
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
         <Chat {...props} />
       </div>
-      <PackagesPanel plan={props.plan} setPlan={props.setPlan} setShowContactModal={props.setShowContactModal} showToast={props.showToast} />
+      <PackagesPanel plan={props.plan} setShowContactModal={props.setShowContactModal} />
     </div>
   );
 }

@@ -13,6 +13,7 @@ import { N1_QUESTION } from '../lib/selection-continuity.js';
 import { buildProfileSourceBundle } from '../lib/profile-source-bundle.js';
 import { calculateCandidateOverall } from '../lib/candidate-kpi-schemas.js';
 import { resolveOpeningPathChoice } from '../lib/onboarding.js';
+import { createSessionSaver } from './lib/sessionSaver.js';
 import { undergradFreeExhausted, PLAN_UPGRADE_MESSAGE_UNDERGRAD } from '../lib/undergrad-free-tier.js';
 import {
   needsGraduateDegree,
@@ -44,6 +45,11 @@ export const PLANS = {
 };
 
 const PLAN_UPGRADE_MESSAGE = "You've reached the end of the Free plan. Please upgrade in Settings to continue with AI guidance, or choose AI + Strategy to add Live Chat with your consultant.";
+const SAVE_PROBLEM = {
+  failed: 'Your latest changes are not saved yet. Keep this page open while we retry.',
+  'signed-out': 'Your latest changes are not saved because your login has ended. Copy anything important, then sign in again.',
+  'too-large': 'Your latest changes are not saved because there is too much text. Try removing an old document.',
+};
 const MAX_UPLOAD_BYTES = 3 * 1024 * 1024;
 const PROGRAM_LIST_RECOVERY = /\b(?:show(?: me)? (?:the )?(?:programs?|schools?|school list|university list|list)|show\s+now|sho\s+wnow|list\s+(?:of\s+)?s?hc?ools?|where (?:is|are) (?:the )?(?:programs?|school list|university list|list)|i (?:do not|don't|cannot|can't) see (?:the )?(?:programs?|schools?|list|matches)|stop asking.*show)\b/i;
 
@@ -409,11 +415,12 @@ export default function App() {
     if (resetToken) window.history.replaceState({}, '', window.location.pathname + window.location.search);
   }, [resetToken]);
   const [auth, setAuthState] = useState(loadAuth); // {token, user} | null
+  useEffect(() => { sessionStorage.removeItem('pathway_signed_out'); }, []);
 
   const [screen, setScreen] = useState(() => {
     if (new URLSearchParams(window.location.hash.slice(1)).has('reset_token')) return 'password-reset';
     const saved = loadAuth();
-    if (!saved) return 'landing';
+    if (!saved) return sessionStorage.getItem('pathway_signed_out') ? 'login' : 'landing';
     return ['admin', 'consultant'].includes(saved.user?.role) ? 'admin' : 'candidate';
   });
   const [role, setRole] = useState('candidate');
@@ -424,6 +431,11 @@ export default function App() {
   // the first-run onboarding modal only appears after we actually know whether
   // the candidate has a track/category (avoids a flash for returning users).
   const [sessionHydrated, setSessionHydrated] = useState(false);
+  // The login whose saved session is what's on screen. Nothing is saved until
+  // this matches the current login, so one account's data can never be written
+  // to another.
+  const [hydratedToken, setHydratedToken] = useState(null);
+  const [saveStatus, setSaveStatus] = useState('saved');
   const [docTab, setDocTab] = useState('editor');
   const [adminTab, setAdminTab] = useState('feed');
   const [sel, setSel] = useState(0);
@@ -473,7 +485,9 @@ export default function App() {
   const [authBusy, setAuthBusy] = useState(false);
   const [adminSecret, setAdminSecret] = useState(() => sessionStorage.getItem('pathway_admin_secret') || '');
   const toastTimerRef = useRef(null);
-  const saveTimerRef = useRef(null);
+  const sessionSaverRef = useRef(null);
+  if (!sessionSaverRef.current) sessionSaverRef.current = createSessionSaver({ onStatus: setSaveStatus });
+  const sessionSaver = sessionSaverRef.current;
 
   const setAiConfig = useCallback((next) => {
     setAiConfigState(next);
@@ -490,32 +504,11 @@ export default function App() {
     else localStorage.removeItem('pathway_auth');
   }, []);
 
-  const setPlan = useCallback((next) => {
-    const normalized = next === 'aiStrategist'
-      ? 'ai_strategy'
-      : next === 'pathwayAI'
-        ? 'ai'
-        : (next === 'ai' || next === 'ai_strategy' ? next : 'free');
-    setPlanState(normalized);
-    localStorage.setItem('pathway_plan', normalized);
-    if (auth?.token) {
-      fetch('/api/user-details', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${auth.token}` },
-        body: JSON.stringify({ plan: normalized }),
-      })
-        .then(r => r.json().then(data => ({ ok: r.ok, data })))
-        .then(({ ok, data }) => {
-          if (ok && data.user) setAuth({ token: auth.token, user: data.user });
-        })
-        .catch(() => {});
-    }
-  }, [auth?.token, setAuth]);
-
   const setLanguage = useCallback((next) => {
     setLanguageState(next);
     localStorage.setItem('pathway_language', next);
-    setChat(buildInitialChat(next));
+    // Only the untouched welcome message is swapped; a real conversation is kept.
+    setChat(prev => (prev.length <= 1 ? buildInitialChat(next) : prev));
   }, []);
 
   // Pick up the session token (or error) handed back by /api/oauth-callback after
@@ -612,9 +605,11 @@ export default function App() {
           : loadedUndergrad);
         setOverride(data?.override ?? data?.scores?.overall ?? 0);
         setSessionHydrated(true);
+        setHydratedToken(auth.token);
+        setSaveStatus('saved');
 
       } catch {
-        if (!cancelled) { setAuth(null); setScreen('login'); }
+        if (!cancelled) { sessionSaver.cancel(); setAuth(null); setScreen('login'); }
       }
     })();
     return () => { cancelled = true; };
@@ -655,19 +650,9 @@ export default function App() {
 
   // Persist the candidate's session to their account, debounced
   useEffect(() => {
-    if (!auth?.token || chat.length <= 1) return;
-    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-    saveTimerRef.current = setTimeout(() => {
-      fetch('/api/session', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${auth.token}` },
-        body: JSON.stringify({
-          data: { sessionId, chat, stepIdx, profile, scores, strengths, weaknesses, tasks, completedTasks, programs: normalizeProgramList(programs, { scores, scoreDetails: insights?.scoreDetails }) || programs, chosenSchools, cvText, cvFile, essayText, essaySchool, essayQuestion, essays, documents, scholarships, interviews, insights, narrative, narrativeText, narrativeTextUpdatedAt, narrativeCoaching, strategy, undergrad, override },
-        }),
-      }).catch(() => {});
-    }, 600);
-    return () => clearTimeout(saveTimerRef.current);
-  }, [auth?.token, sessionId, chat, stepIdx, profile, scores, strengths, weaknesses, tasks, completedTasks, programs, chosenSchools, cvText, cvFile, essayText, essaySchool, essayQuestion, essays, documents, scholarships, interviews, insights, narrative, narrativeText, narrativeTextUpdatedAt, narrativeCoaching, strategy, undergrad, override]);
+    if (!auth?.token || hydratedToken !== auth.token || chat.length <= 1) return;
+    sessionSaver.schedule(auth.token, { sessionId, chat, stepIdx, profile, scores, strengths, weaknesses, tasks, completedTasks, programs: normalizeProgramList(programs, { scores, scoreDetails: insights?.scoreDetails }) || programs, chosenSchools, cvText, cvFile, essayText, essaySchool, essayQuestion, essays, documents, scholarships, interviews, insights, narrative, narrativeText, narrativeTextUpdatedAt, narrativeCoaching, strategy, undergrad, override });
+  }, [auth?.token, sessionId, chat, stepIdx, profile, scores, strengths, weaknesses, tasks, completedTasks, programs, chosenSchools, cvText, cvFile, essayText, essaySchool, essayQuestion, essays, documents, scholarships, interviews, insights, narrative, narrativeText, narrativeTextUpdatedAt, narrativeCoaching, strategy, undergrad, override, hydratedToken, sessionSaver]);
 
   const showToast = useCallback((msg) => {
     setToast(msg);
@@ -766,8 +751,18 @@ export default function App() {
     finally { setAuthBusy(false); }
   }, []);
 
-  const signOut = useCallback(() => {
+  // Saves anything outstanding, then reloads the page so nothing belonging to
+  // this account (including a reply still on its way) is left in memory for the
+  // next person who signs in on this device.
+  const signOut = useCallback(async () => {
     if (auth?.token) {
+      const status = await Promise.race([
+        sessionSaver.flush(),
+        new Promise(resolve => setTimeout(() => resolve('failed'), 5000)),
+      ]);
+      if (status !== 'saved' && status !== 'signed-out'
+        && !window.confirm('Your latest changes have not been saved. Sign out anyway?')) return;
+      sessionSaver.cancel();
       fetch('/api/logout', {
         method: 'POST',
         headers: { Authorization: `Bearer ${auth.token}` },
@@ -775,12 +770,11 @@ export default function App() {
       }).catch(() => {});
     }
     if (auth?.user?.id) sessionStorage.removeItem(`pathway_return_welcome_${auth.user.id}`);
-    setAuth(null);
     sessionStorage.removeItem('pathway_admin_secret');
-    setAdminSecret('');
-    setAuthError('');
-    setScreen('login'); setCandTab('advisor'); window.scrollTo(0, 0);
-  }, [auth?.token, auth?.user?.id, setAuth]);
+    sessionStorage.setItem('pathway_signed_out', '1');
+    setAuth(null);
+    window.location.reload();
+  }, [auth?.token, auth?.user?.id, setAuth, sessionSaver]);
 
   const resetSession = useCallback(() => {
     const confirmed = window.confirm('Start a new session? This will clear your chat, profile, scores, school matches, documents, tasks, essays, and saved analysis.');
@@ -795,14 +789,12 @@ export default function App() {
     setEssayQuestion(''); setEssays({}); setDocuments([]); setInterviews({});
     setInsights(null); setNarrative(null); setNarrativeText(null); setNarrativeTextUpdatedAt(null); setNarrativeCoaching(null); setStrategy(null); setUndergrad(null); setOverride(0);
     if (auth?.token) {
-      fetch('/api/session', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${auth.token}` },
-        body: JSON.stringify({ data: { sessionId: nextSessionId } }),
-      }).catch(() => {});
+      sessionSaver.cancel();
+      sessionSaver.schedule(auth.token, { sessionId: nextSessionId });
+      sessionSaver.flush();
     }
     showToast('Session cleared — starting fresh.');
-  }, [auth?.token, showToast, language]);
+  }, [auth?.token, showToast, language, sessionSaver]);
 
   const saveUserDetails = useCallback(async (details) => {
     if (!auth?.token) throw new Error('You must be signed in to save details.');
@@ -1480,7 +1472,7 @@ export default function App() {
     try {
       const res = await fetch('/api/rewrite', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(auth?.token ? { Authorization: `Bearer ${auth.token}` } : {}) },
         body: JSON.stringify({ text: essayText, school: essaySchool, narrative, narrativeText }),
       });
       const data = await res.json();
@@ -1652,7 +1644,7 @@ export default function App() {
     showContactModal, setShowContactModal,
     cvDraft, setCvDraft,
     aiConfig, setAiConfig,
-    plan, setPlan,
+    plan,
     language, setLanguage,
     authUser: auth?.user || null, authToken: auth?.token || null, authError, authBusy, adminSecret,
     requiresOAuthDetails, saveUserDetails, updateAuthUser, setProfile,
@@ -1672,6 +1664,22 @@ export default function App() {
           zIndex: 9999, animation: 'pwFade .25s ease', whiteSpace: 'nowrap',
         }}>
           {toast}
+        </div>
+      )}
+
+      {screen === 'candidate' && saveStatus !== 'saved' && (
+        <div role="alert" style={{
+          position: 'fixed', left: '50%', top: 12, transform: 'translateX(-50%)', zIndex: 9998, maxWidth: 'calc(100vw - 24px)',
+          display: 'flex', alignItems: 'center', gap: 12, padding: '10px 16px', borderRadius: 10,
+          background: '#fff1f1', border: '1px solid #f3b4b4', color: '#8f1d1d', fontSize: 14, fontWeight: 600,
+          boxShadow: '0 12px 30px rgba(15,26,48,.18)', boxSizing: 'border-box',
+        }}>
+          <span>{SAVE_PROBLEM[saveStatus]}</span>
+          {saveStatus === 'failed' && (
+            <button type="button" onClick={() => sessionSaver.flush()} style={{ background: '#8f1d1d', color: '#fff', border: 'none', borderRadius: 8, padding: '6px 12px', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
+              Try now
+            </button>
+          )}
         </div>
       )}
 
@@ -1762,7 +1770,7 @@ export default function App() {
         </div>
       )}
 
-      {showContactModal && <ContactModal onClose={() => setShowContactModal(false)} profile={profile} />}
+      {showContactModal && <ContactModal onClose={() => setShowContactModal(false)} profile={profile} user={auth?.user} requestedPlan={showContactModal} />}
 
       {screen === 'login' && <Login {...sharedProps} />}
       {screen === 'password-reset' && <PasswordReset token={resetToken} go={(next) => {

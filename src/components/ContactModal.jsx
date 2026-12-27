@@ -1,12 +1,17 @@
 import React, { useState } from 'react';
 
-export default function ContactModal({ onClose, profile }) {
+const CONTACT_EMAIL = 'cohenilan@gmail.com';
+
+const PLAN_NAMES = { free: 'Free', ai: 'AI', ai_strategy: 'AI + Strategy' };
+
+export default function ContactModal({ onClose, profile, user, requestedPlan }) {
+  const planName = PLAN_NAMES[requestedPlan];
   const [form, setForm] = useState({
-    name: profile?.name || '',
-    email: profile?.email || '',
+    name: profile?.name || user?.name || '',
+    email: profile?.email || user?.email || '',
     phone: '',
     program: profile?.program || '',
-    message: '',
+    message: planName ? `I'd like to switch to the ${planName} plan.` : '',
   });
 
   const [status, setStatus] = useState('idle'); // idle | sending | sent | error
@@ -15,13 +20,10 @@ export default function ContactModal({ onClose, profile }) {
     setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
   };
 
-  const openMailto = (f) => {
-    const subject = encodeURIComponent('Pathway Elite Strategy — Upgrade Inquiry');
-    const body = encodeURIComponent(
-      `Name: ${f.name}\nEmail: ${f.email}\nPhone: ${f.phone || '—'}\nProgram: ${f.program || '—'}\n\nMessage:\n${f.message || '—'}`
-    );
-    window.location.href = `mailto:cohenilan@gmail.com?subject=${subject}&body=${body}`;
-  };
+  // Offered as a link if sending fails, so what was typed isn't lost.
+  const mailtoHref = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent('Pathway inquiry')}&body=${encodeURIComponent(
+    `Name: ${form.name}\nEmail: ${form.email}\nPhone: ${form.phone || '—'}\nProgram: ${form.program || '—'}\n\nMessage:\n${form.message || '—'}`
+  )}`;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -32,16 +34,9 @@ export default function ContactModal({ onClose, profile }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(form),
       });
-      if (res.ok) {
-        setStatus('sent');
-      } else {
-        // API not configured — open native email client as fallback
-        openMailto(form);
-        setStatus('sent');
-      }
+      setStatus(res.ok ? 'sent' : 'error');
     } catch {
-      openMailto(form);
-      setStatus('sent');
+      setStatus('error');
     }
   };
 
@@ -63,7 +58,9 @@ export default function ContactModal({ onClose, profile }) {
           maxWidth: 540,
           width: '100%',
           boxShadow: '0 24px 80px rgba(15,26,48,0.32), 0 4px 16px rgba(15,26,48,0.12)',
-          overflow: 'hidden',
+          maxHeight: 'calc(100dvh - 40px)',
+          overflowX: 'hidden',
+          overflowY: 'auto',
         }}
       >
         {/* Header */}
@@ -110,7 +107,7 @@ export default function ContactModal({ onClose, profile }) {
               color: '#faf7f2', margin: 0, lineHeight: 1.2,
             }}
           >
-            Upgrade to Elite Strategy
+            {planName ? `Ask about the ${planName} plan` : 'Talk to our team'}
           </h2>
           <p
             style={{
@@ -130,13 +127,6 @@ export default function ContactModal({ onClose, profile }) {
             <h3 style={{ fontFamily: "'Playfair Display',serif", fontSize: 22, fontWeight: 700, color: '#16233f', margin: '0 0 10px' }}>Inquiry Sent</h3>
             <p style={{ fontSize: 14, color: '#7a8295', margin: '0 0 24px', lineHeight: 1.6 }}>We'll be in touch within one business day.</p>
             <button onClick={onClose} style={{ background: '#16233f', color: '#faf7f2', border: 'none', borderRadius: 10, padding: '12px 28px', fontSize: 14, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>Close</button>
-          </div>
-        )}
-
-        {/* Error state */}
-        {status === 'error' && (
-          <div style={{ margin: '0 40px', padding: '12px 16px', background: '#fff5f5', border: '1px solid #fecaca', borderRadius: 10, fontSize: 13, color: '#d64545', fontWeight: 600 }}>
-            Couldn't send — please email <a href="mailto:cohenilan@gmail.com" style={{ color: '#d64545' }}>cohenilan@gmail.com</a> directly.
           </div>
         )}
 
@@ -222,6 +212,12 @@ export default function ContactModal({ onClose, profile }) {
             />
           </div>
 
+          {status === 'error' && (
+            <div role="alert" style={{ marginBottom: 16, padding: '12px 16px', background: '#fff5f5', border: '1px solid #fecaca', borderRadius: 10, fontSize: 13, color: '#b42318', fontWeight: 600, lineHeight: 1.5 }}>
+              Your inquiry was not sent. Please try again, or <a href={mailtoHref} style={{ color: '#b42318' }}>send it by email</a> to {CONTACT_EMAIL}.
+            </div>
+          )}
+
           <button
             type="submit"
             style={{
@@ -250,38 +246,6 @@ export default function ContactModal({ onClose, profile }) {
             {status === 'sending' ? 'Sending…' : 'Send Inquiry'}
           </button>
         </form>}
-
-        {/* Or call us */}
-        <div style={{ padding: '24px 40px 0' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
-            <div style={{ flex: 1, height: 1, background: 'linear-gradient(90deg,transparent,#cbab5e)' }} />
-            <span
-              style={{
-                fontFamily: "'Public Sans',sans-serif",
-                fontSize: 12, fontWeight: 700,
-                color: '#b8902f', letterSpacing: '.8px',
-                textTransform: 'uppercase', whiteSpace: 'nowrap',
-              }}
-            >
-              Or call us
-            </span>
-            <div style={{ flex: 1, height: 1, background: 'linear-gradient(90deg,#cbab5e,transparent)' }} />
-          </div>
-          <div style={{ textAlign: 'center', marginBottom: 0 }}>
-            <a
-              href="tel:+1XXXXXXXXXX"
-              style={{
-                fontFamily: "'Playfair Display',serif",
-                fontSize: 20, fontWeight: 700,
-                color: '#16233f',
-                textDecoration: 'none',
-                letterSpacing: '.5px',
-              }}
-            >
-              +1 (XXX) XXX-XXXX
-            </a>
-          </div>
-        </div>
 
         {/* Footer */}
         <div

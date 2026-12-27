@@ -1,4 +1,5 @@
 import { getWebhookInfo, registerWebhook } from '../../lib/telegram/outbound.js';
+import { isTelegramEnabled } from '../../lib/messaging-flags.js';
 import { getUserById, getUserIdByToken, ROLES } from '../../lib/db.js';
 
 function getToken(req) {
@@ -18,6 +19,8 @@ export default async function handler(req, res) {
   if (!userId) return res.status(401).json({ error: 'Invalid session' });
   const user = await getUserById(userId);
   if (!user || user.role !== ROLES.admin) return res.status(403).json({ error: 'Admin access required' });
+
+  if (!isTelegramEnabled()) return res.status(403).json({ error: 'Telegram is turned off.' });
 
   const webhookUrl = process.env.TELEGRAM_WEBHOOK_URL;
   if (!webhookUrl) {
