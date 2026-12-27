@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useContext, useEffect, useState } from 'react';
+import { EssaySheetContext } from '../journey/essaySheetContext.js';
 import { downloadAsPdf, downloadAsDocx } from '../../lib/documentExport.js';
 import GMATSimulation from './GMATSimulation.jsx';
 import { insightItems, savedReview } from '../../../lib/saved-shapes.js';
@@ -61,6 +62,9 @@ export function EssayReview({ review: stored }) {
 }
 
 export default function Documents({ docTab, setDocTab, cvText, setCvText, cvFile, essayText, setEssayText, essaySchool, setEssaySchool, essayQuestion, setEssayQuestion, essays, interviews, selectEssaySchool, chosenSchools, insights, essayReview, rewriteEssay, analyzeEssay, saveEssayToDocuments, saveCvToDocuments, busy, setShowCvModal, setCandTab, send, showToast, narrative, narrativeText, setNarrativeText, narrativeTextUpdatedAt, setNarrativeTextUpdatedAt, authToken, authUser, currentConfig, variant, rewriteNote, undoRewrite, applySuggestion, dismissRewriteNote }) {
+  const openEssaySheet = useContext(EssaySheetContext);
+  // Arriving at the editor opens the same sheet the chat opens.
+  useEffect(() => { if (openEssaySheet && docTab === 'editor') openEssaySheet(); }, [docTab]);
   // Undergraduate "Essays & Documents" reuses this workspace but hides the
   // graduate-only GMAT simulator. Default (graduate) behaviour is unchanged.
   const isUndergradVariant = variant === 'undergrad';
@@ -163,7 +167,7 @@ export default function Documents({ docTab, setDocTab, cvText, setCvText, cvFile
             )}
             <div className="pw-sim-nav" style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
               {subNavItems.map(item => (
-                <button key={item.key} onClick={() => setDocTab(item.key)} style={docNavStyle(docTab === item.key)}>
+                <button key={item.key} onClick={() => { if (item.key === 'editor' && docTab === 'editor') openEssaySheet?.(); setDocTab(item.key); }} style={docNavStyle(docTab === item.key)}>
                   {item.icon}{item.label}
                 </button>
               ))}
@@ -215,7 +219,14 @@ export default function Documents({ docTab, setDocTab, cvText, setCvText, cvFile
 
         {/* Main content */}
         <div className="pw-sim-main" style={{ background: '#f2f6ff', padding: 40, overflowY: 'auto', display: 'flex', justifyContent: 'center', alignItems: 'flex-start' }}>
-          {docTab === 'editor' && (
+          {docTab === 'editor' && openEssaySheet && (
+            <div className="pj-essay-door">
+              <p>Your essays, their questions and feedback are in one place.</p>
+              <button type="button" className="pj-btn pj-primary" onClick={() => openEssaySheet()}>Open essays</button>
+            </div>
+          )}
+
+          {docTab === 'editor' && !openEssaySheet && (
             <div className="pw-sim-editor-card" style={{ background: '#ffffff', maxWidth: 580, width: '100%', borderRadius: 20, boxShadow: '0 18px 40px rgba(30,45,90,.08)', padding: '44px 48px', minHeight: 600, border: '1px solid #e3ebfa' }}>
               <div className="pw-sim-mode-label" style={{ textAlign: 'center', fontSize: 12, fontWeight: 700, letterSpacing: '.5px', color: '#97a3c0', marginBottom: 28 }}>PATHWAY STRATEGIST REVIEW MODE</div>
 

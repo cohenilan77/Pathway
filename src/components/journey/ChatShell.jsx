@@ -9,6 +9,7 @@ import CandidateBell from '../candidate/CandidateBell.jsx';
 import ErrorBoundary from '../shared/ErrorBoundary.jsx';
 import PlanRequest from './PlanRequest.jsx';
 import EssaySheet from './EssaySheet.jsx';
+import { EssaySheetContext } from './essaySheetContext.js';
 import WorkCard from './WorkCard.jsx';
 import { essayNotes } from '../../../lib/essay-notes.js';
 import { shortNames } from '../../../lib/platform-view.js';
@@ -99,7 +100,7 @@ export default function ChatShell(props) {
   }, [sheet?.closing]);
   // Nothing under the sheet can be reached while it is open.
   useEffect(() => {
-    for (const node of document.querySelectorAll('.pj-main > .pj-top, .pj-main > .pj-chat')) node.toggleAttribute('inert', !!sheet);
+    for (const node of document.querySelectorAll('.pj-main > .pj-top, .pj-main > .pj-chat, .pj-main > .pj-screen')) node.toggleAttribute('inert', !!sheet);
   }, [!!sheet, candTab]);
 
   // What the feedback found, where it was announced in the chat.
@@ -251,8 +252,8 @@ export default function ChatShell(props) {
                 actions={{ 'Upload my CV': () => document.querySelector('.pj input[type=file]')?.click() }} firstVisit={!!profile?.firstVisit && !scores} />
             </ErrorBoundary>
           </main>
-        ) : <main className="pj-screen">{children}</main>}
-        {sheet && <EssaySheet {...props} locked={locked} onClose={closeEssays} onPlan={() => { setSheet(null); openPlan(); }} />}
+        ) : <main className="pj-screen"><EssaySheetContext.Provider value={openEssays}>{children}</EssaySheetContext.Provider></main>}
+        {sheet && <EssaySheet {...props} locked={locked} onClose={closeEssays} onPlan={() => { setSheet(null); if (!onAdvisor) setCandTab('advisor'); openPlan(); }} />}
       </div>
     </div>
   );

@@ -228,6 +228,7 @@
 .pj .pj-fold > button { display:flex; justify-content:space-between; align-items:center; width:100%; min-height:48px; padding:0 14px; font-weight:600; }
 .pj-fold-body { display:flex; flex-direction:column; gap:10px; padding:0 14px 14px; }
 .pj-essay-side .pj-work { margin:0; }
+.pj-essay-door { display:flex; flex-direction:column; align-items:center; gap:14px; text-align:center; max-width:420px; margin:0 auto; padding:32px 24px; background:#fff; border-radius:16px; align-self:flex-start; }
 .pj-sheet-locked { flex:1; overflow:auto; width:100%; max-width:680px; margin:0 auto; padding:20px; display:flex; flex-direction:column; gap:14px; }
 .pj .pj-sheet-locked .pp-example { margin:0; }
 
