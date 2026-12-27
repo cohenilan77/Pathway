@@ -1,7 +1,7 @@
 // The school list inside the chat: a short list by level, what each fit rests
 // on, one save button, and afterwards the chosen schools with their dates.
 import React, { useMemo, useState } from 'react';
-import { schoolRows, sharedReasons, shortNames, startingRows, visibleSchools } from '../../../lib/platform-view.js';
+import { schoolRows, sharedReasons, shortNames, startingRows, visibleSchools, workOnLine } from '../../../lib/platform-view.js';
 import { excludedFrom, listMissesPlaces, placeOf, statedPlaces } from '../../../lib/exclusions.js';
 import { listForPlaces, placesLabel } from '../../../lib/school-places.js';
 import { MIN_GENERATED_PROGRAMS } from '../../../lib/program-validation.js';
@@ -35,9 +35,11 @@ export default function SchoolListCard({ programs, chosenSchools, profile, essay
   const places = statedPlaces(profile);
   const where = places.length ? placesLabel(places) : '';
   const located = useMemo(() => new Map(visible.programs.map(program => [program.name, places.length ? placeOf(program, places) : 'inside'])), [visible, places.join()]);
-  const { rows, helps, holds } = useMemo(() => {
-    const read = sharedReasons(schoolRows({ programs: visible.programs, chosen: visible.chosen, essays, dates: schoolDates(planner) }));
-    return { rows: read.rows, helps: read.helps, holds: read.holds };
+  // What most schools still need is said once. What helps stays with each school.
+  const { rows, holds } = useMemo(() => {
+    const all = schoolRows({ programs: visible.programs, chosen: visible.chosen, essays, dates: schoolDates(planner) });
+    const read = sharedReasons(all);
+    return { rows: read.rows.map((item, i) => ({ ...item, helps: all[i].helps })), holds: read.holds };
   }, [visible, essays, planner]);
   const short = shortNames(rows.map(row => row.name));
   const at = row => located.get(row.name) || 'unknown';
@@ -127,11 +129,8 @@ export default function SchoolListCard({ programs, chosenSchools, profile, essay
       {choosing && tooFew && !missed && (
         <p className="pj-flag">{`Only ${count(visible.programs.length, 'school')} came through.`} <button type="button" className="pj-link" disabled={busy} onClick={() => onAsk('Recommend my portfolio')}>Get the rest</button></p>
       )}
-      {choosing && (!missed || showOutside) && (holds.length > 0 || helps.length > 0) && (
-        <div className="pj-common">
-          {helps.length > 0 && <p><b>Most of these:</b> {helps.map(item => item.text).join('. ')}</p>}
-          {holds.length > 0 && <p><b>Still to work on for most:</b> {holds.map(item => item.text).join('. ')}</p>}
-        </div>
+      {choosing && (!missed || showOutside) && holds.length > 0 && (
+        <div className="pj-common"><p><b>Still to work on for most:</b> {workOnLine(holds)}</p></div>
       )}
 
       {choosing ? levels(shown) : <ul>{mine.map(row)}</ul>}
