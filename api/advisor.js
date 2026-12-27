@@ -542,6 +542,24 @@ const NEED_BACKGROUND_REPLY = 'I need a little more about you before I can build
 async function askBeforeSchoolList(state, message, candidateId) {
   if (!isSchoolListRequest(message) || isUndergradProfile(state.profile)) return null;
   if (validateProgramList(state.programs).count) return null;
+  const facts = buildCandidateFacts({
+    cvExtraction: state.profileSources?.fileText || state.cvExtraction || state.profile?.candidateFacts?.cvExtraction || {},
+    profileSources: state.profileSources || state.profile?.candidateFacts?.profileSources || {},
+    messages: state.messages || [], profile: state.profile || {}, scores: state.scores || {},
+    candidateType: state.profile?.category || state.profile?.degree,
+  });
+  // A list the checks would drop is not generated: what it needs is asked
+  // instead, one question at a time, each of them skippable.
+  const needed = !facts.readyForScoring && buildComplementaryQuestion({ ...facts, schoolListRequested: false, advanceRequested: false });
+  if (needed) {
+    await Promise.allSettled([
+      appendMessage(candidateId, { senderId: candidateId, senderRole: 'candidate', channel: 'advisor', text: message }),
+      appendMessage(candidateId, { senderId: 'ai', senderRole: 'ai', text: needed }),
+    ]);
+    const completeness = state.profile?.profileCompleteness || {};
+    const askedFields = [...new Set([...(completeness.askedFields || []), ...facts.nextQuestionFields])];
+    return makeAdvisorResponse({ architecture: 'hybrid', agent: 'AdvisorAgent', raw: needed, statePatch: { profile: { ...(state.profile || {}), profileCompleteness: { ...completeness, askedFields } } } });
+  }
   const check = applyDeterministicKpiToResponse(
     { raw: '', message: '', statePatch: { profile: state.profile || {} }, metadata: {} },
     { candidateState: state },

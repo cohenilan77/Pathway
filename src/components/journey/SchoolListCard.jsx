@@ -120,6 +120,7 @@ export default function SchoolListCard({ programs, chosenSchools, profile, essay
       {profile?.listOutdated && (
         <p className="pj-flag" role="status">This list was made before you changed your countries. <button type="button" className="pj-link" disabled={busy} onClick={() => onAsk('Regenerate my school list')}>Build a new list</button></p>
       )}
+      {profile?.listProvisional?.length > 0 && <p className="pj-flag">{`Provisional list. It gets firmer with: ${profile.listProvisional.join(', ')}.`}</p>}
       {choosing && visible.hidden > 0 && <p className="pj-flag">{`${count(visible.hidden, 'school')} in a country you ruled out ${visible.hidden === 1 ? 'is' : 'are'} not shown.`}</p>}
       {choosing && missed && <p className="pj-flag" role="status">{`None of the suggested schools is in ${where}.${searched ? ' I searched again and found none.' : ''}`}</p>}
       {choosing && !missed && elsewhere.length > 0 && (
