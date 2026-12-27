@@ -7,19 +7,42 @@ import { getUserData } from '../lib/db.js';
 import { checkReplacements } from '../lib/essay-facts.js';
 
 const MAX_ESSAY_CHARS = 20000;
+// What else may be sent with the draft: the name used in a message, and its length.
+const LIMITS = {
+  question: ['The essay question', 1000],
+  school: ['The school name', 200],
+  narrativeText: ['Your story', 4000],
+  conversationId: ['The conversation reference', 100],
+};
+// The app may send the saved strategy in place of the story text.
+const MAX_STRATEGY_CHARS = 40000;
+
+// Returns [status, message] for a field that cannot be used, otherwise null.
+function fieldProblem(body) {
+  for (const [key, [label, max]] of Object.entries(LIMITS)) {
+    const value = body[key];
+    if (value === undefined || value === null) continue;
+    const strategy = key === 'narrativeText' && typeof value === 'object' && !Array.isArray(value);
+    if (typeof value !== 'string' && !strategy) return [400, `${label} must be text.`];
+    if (strategy ? JSON.stringify(value).length > MAX_STRATEGY_CHARS : value.length > max) return [413, `${label} is too long.`];
+  }
+  return null;
+}
 const RETRY = 'The feedback did not come through. Please try again.';
 
 // The essay editor's Analyze: feedback only. Nothing saved is changed here.
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
-  // The same access as asking for feedback in chat.
-  const user = await requireAiAccess(req, res, { name: 'essay-review', chat: 'Analyze my essay', limit: 30 });
+  // Essay feedback is part of the paid plans only.
+  const user = await requireAiAccess(req, res, { name: 'essay-review', plan: 'ai', limit: 30 });
   if (!user) return;
 
   const { text, school, question, narrativeText, conversationId, language } = req.body || {};
-  if (!String(text || '').trim()) return res.status(400).json({ error: 'Paste your essay text first.' });
-  if (String(text).length > MAX_ESSAY_CHARS) return res.status(413).json({ error: 'Essay text is too long.' });
+  if (typeof text !== 'string' || !text.trim()) return res.status(400).json({ error: 'Paste your essay text first.' });
+  if (text.length > MAX_ESSAY_CHARS) return res.status(413).json({ error: 'Essay text is too long.' });
+  const problem = fieldProblem(req.body);
+  if (problem) return res.status(problem[0]).json({ error: problem[1] });
 
   try {
     const agent = new EssayAgent();

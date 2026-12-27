@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createManagedUser, createSessionToken, deleteUser, getUserData, setUserData } from '../../lib/db.js';
 import { getUsageRecordsForUserToday, recordUsage } from '../../lib/usage.js';
+import { planRequiredMessage } from '../../lib/plan-catalog.js';
 
 const REVIEW = { scores: { structure: 7, storytelling: 6, authenticity: 8, promptFit: 5 }, overallScore: 6.5, strengths: ['A clear opening'], weaknesses: ['No result yet'], specificFeedback: [{ line: 'I led a team', issue: 'No outcome', suggestion: 'Say what changed' }], verdict: 'A promising start.' };
 
@@ -76,6 +77,32 @@ test('a fenced reply with odd shapes is still shown safely', async (t) => {
   aiText = '```json\n{"scores":{"structure":"8/10","storytelling":null},"strengths":"One","specificFeedback":["Tighten the end"],"verdict":{"a":1}}\n```';
   const { body } = await review(user, { text: short });
   assert.deepEqual(body.review, { scores: { structure: 8 }, overallScore: null, strengths: ['One'], weaknesses: [], specificFeedback: [{ line: '', issue: 'Tighten the end', suggestion: '' }], verdict: '' });
+});
+
+test('essay feedback needs a paid plan', async (t) => {
+  asked = [];
+  for (const data of [{}, { scores: { overall: 70 } }, { profile: { category: 'Undergraduate' } }]) {
+    const { code, body } = await review(await person(t, data, 'free'), { text: short });
+    assert.equal(code, 403);
+    assert.equal(body.error, planRequiredMessage('ai'));
+  }
+  assert.equal(asked.length, 0);
+  for (const plan of ['ai', 'ai_strategy']) assert.equal((await review(await person(t, {}, plan), { text: short })).code, 200);
+});
+
+test('what is sent with a draft has a length limit', async (t) => {
+  const user = await person(t);
+  asked = [];
+  for (const [field, max] of [['question', 1000], ['school', 200], ['narrativeText', 4000], ['conversationId', 100]]) {
+    const long = await review(user, { text: short, [field]: 'a'.repeat(max + 1) });
+    assert.equal(long.code, 413, field);
+    assert.match(long.body.error, /is too long\.$/);
+    assert.equal((await review(user, { text: short, [field]: ['a'] })).code, 400, field);
+  }
+  assert.equal((await review(user, { text: ['a draft'] })).code, 400);
+  assert.equal((await review(user, { text: short, narrativeText: { goals: 'a'.repeat(40000) } })).code, 413);
+  assert.equal(asked.length, 0);
+  assert.equal((await review(user, { text: short, question: 'a'.repeat(1000), school: null, narrativeText: { goals: 'Lead a team' }, conversationId: 'abc' })).code, 200);
 });
 
 test('sign-in, the free trial and the daily limit still apply', async (t) => {
