@@ -13,6 +13,7 @@ import { storyAsk } from '../lib/story.js';
 import { buildProfileSourceBundle } from '../lib/profile-source-bundle.js';
 import { calculateCandidateOverall } from '../lib/candidate-kpi-schemas.js';
 import { resolveOpeningPathChoice } from '../lib/onboarding.js';
+import { afterFreeReply } from '../lib/platform-hints.js';
 import { createSessionSaver } from './lib/sessionSaver.js';
 import { unsavedStore, withUnsaved } from './lib/unsavedDrafts.js';
 import { chatT } from './lib/chatI18n.js';
@@ -1328,7 +1329,8 @@ export default function App() {
     // The answers to the questions after a new CV are the server's to take too.
     const afterCv = cvTurn || (guided && (isIntakeQuestion(lastSaid) || !!workField(lastSaid)));
     if (plan === 'free' && freeExhausted && !afterCv && !isTargetSelection && !requestsFirstProgramList && !searchAgain && !isCorrection) {
-      const reply = exclusion ? exclusionReply(exclusion, { hasList: !!programs?.length }) : upgradeMessage;
+      const reply = exclusion ? exclusionReply(exclusion, { hasList: !!programs?.length })
+        : guided && !isUndergradCandidate ? afterFreeReply(raw_t, upgradeMessage) : upgradeMessage;
       setChat(prev => [...prev, { role: 'user', channel: 'web', text: raw_t }, { role: 'ai', channel: 'web', text: reply }]);
       setInput('');
       setWork(null);
