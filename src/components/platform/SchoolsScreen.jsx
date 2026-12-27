@@ -9,7 +9,7 @@ function Reasons({ items }) {
   return <div className="pp-reason"><span title={items[0]}>{items[0]}</span>{items.length > 1 && <span className="pp-more">{`+${items.length - 1}`}</span>}</div>;
 }
 
-function Due({ row, name, reminder, onSave, onRemoveReminder }) {
+export function Due({ row, name, reminder, onSave, onRemoveReminder }) {
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState('');
   const [error, setError] = useState('');
@@ -36,7 +36,7 @@ function Due({ row, name, reminder, onSave, onRemoveReminder }) {
     );
   }
   const open = () => { setValue(row.due || ''); setError(''); setEditing(true); };
-  if (!row.due) return <button type="button" className="pp-link" onClick={open} aria-label={`Add date for ${name}`}>Add date</button>;
+  if (!row.due) return <button type="button" className="pp-link" onClick={open} aria-label={`Add date for ${name}`} data-adddate={row.name}>Add date</button>;
   const days = daysUntil(row.due);
   return (
     <div className="pp-due">

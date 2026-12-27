@@ -16,7 +16,10 @@ import EssaysScreen from './EssaysScreen.jsx';
 import { LockIcon } from './icons.jsx';
 import ScreenHint from './ScreenHint.jsx';
 import { acceptNote, essayNotes, undoNote, withDone } from '../../../lib/essay-notes.js';
-import { answeredBySaved, essayHint, noteHint, profileHint, schoolsHint } from '../../../lib/platform-hints.js';
+import { answeredBySaved, essayHint, noteHint, planHint, profileHint, schoolsHint } from '../../../lib/platform-hints.js';
+import { DAYS, buildPlan, dayKey, dayName, hoursText, suggestMove, taskKey } from '../../../lib/plan.js';
+import { completeReminder, moveReminder } from '../../../lib/reminders.js';
+import { stepActions } from '../../lib/stepActions.js';
 import { shortNames, visibleSchools } from '../../../lib/platform-view.js';
 import { LANGUAGES } from '../../constants.js';
 import { planName, planRequiredMessage } from '../../../lib/plan-catalog.js';
@@ -87,6 +90,7 @@ export default function PlatformShell(props) {
     onHelp, onSignOut, resetSession, sendIdleCheckin,
     send, programs, essays, profile, scores, cvText, planner, setChosenSchools, confirmTargetSchools, busy, sessionLoading,
     essayText, setEssayText, essaySchool, essayQuestion, essayReview, setEssayReview, setEssays, analyzeEssay,
+    savePlanner, setReminders,
   } = props;
   useFonts();
   const [who, setWho] = useState('advisor');
@@ -163,18 +167,68 @@ export default function PlatformShell(props) {
 
   const essayName = shortNames([...new Set([...(chosenSchools || []), essaySchool || ''])].filter(Boolean))[essaySchool] || 'Your draft';
 
+  // The plan, and every change to it, with the way back.
+  const plan = work === 'plan' && !sessionLoading ? buildPlan({ ...props, now }) : null;
+  const [history, setHistory] = useState([]);
+  const [planProblem, setPlanProblem] = useState('');
+  const remember = entry => setHistory(items => [...items.slice(-19), entry]);
+  const savePlan = async (changes) => {
+    setPlanProblem('');
+    try { await savePlanner(changes); }
+    catch (error) { setPlanProblem(error.message || 'That change is not saved yet.'); }
+  };
+  const changeTask = (task, change) => {
+    const key = taskKey(task.id);
+    const previous = planner?.[key] ?? null;
+    remember({ changes: { [key]: previous } });
+    savePlan({ [key]: { ...(previous || {}), ...change } });
+  };
+  const moveTask = (task, start) => {
+    const to = Math.max(0, Math.min(start, DAYS - task.days));
+    if (to === task.start) return;
+    if (task.kind !== 'reminder') { changeTask(task, { start: dayKey(to, now) }); return; }
+    // A reminder moves to the same time on the new day.
+    const { id, dueAt } = task.reminder;
+    const time = new Date(dueAt);
+    const [year, month, day] = dayKey(to, now).split('-').map(Number);
+    remember({ reminder: task.reminder });
+    setReminders(items => moveReminder(items, id, new Date(year, month - 1, day, time.getHours(), time.getMinutes()).getTime()));
+  };
+  const finishTask = (task) => {
+    if (task.step) {
+      stepActions(props).toggleStep({ ...task.step, done: task.done });
+      remember({ step: { ...task.step, done: !task.done } });
+    } else if (task.reminder) {
+      remember({ reminder: task.reminder });
+      setReminders(items => completeReminder(items, task.reminder.id));
+    } else changeTask(task, { done: !task.done });
+  };
+  const undoPlan = () => {
+    const last = history.at(-1);
+    if (!last) return;
+    setHistory(items => items.slice(0, -1));
+    if (last.changes) savePlan(last.changes);
+    else if (last.step) stepActions(props).toggleStep(last.step);
+    else setReminders(items => (items.some(item => item.id === last.reminder.id) ? items.map(item => (item.id === last.reminder.id ? last.reminder : item)) : [...items, last.reminder]));
+  };
+
   // One observation about the screen beside the advisor, from saved data.
   let hint = null;
-  if (!sessionLoading && work === 'schools') hint = schoolsHint({ programs, chosenSchools, essays, profile, planner });
+  if (plan) {
+    const move = suggestMove(plan);
+    hint = planHint({ plan, move, dayName: day => dayName(day, now, { weekday: 'short', day: 'numeric', month: 'short' }), hoursText });
+  } else if (!sessionLoading && work === 'schools') hint = schoolsHint({ programs, chosenSchools, essays, profile, planner });
   else if (!sessionLoading && work === 'profile') hint = profileHint({ profile, scores, cvText, programs });
   else if (!sessionLoading && essaysTab && !isPlanLocked('documents')) hint = essayHint({ essaySchool, essayText, essayReview, chosenSchools, note });
-  if (hint) hint = { label: essaysTab ? essayName : { schools: 'Schools', profile: 'Profile' }[work], ...hint };
+  if (hint) hint = { label: essaysTab ? essayName : { plan: 'Plan', schools: 'Schools', profile: 'Profile' }[work], ...hint };
   const runHint = (action) => {
     if (action.type === 'add-school') setChosenSchools([...(chosenSchools || []), action.name]);
     else if (action.type === 'confirm' && !busy) confirmTargetSchools([action.name]);
     else if (action.type === 'essay') openEssay(action.name);
     else if (action.type === 'gap') ask(`About my ${action.row.label.toLowerCase()}: `);
     else if (action.type === 'cv') setShowCvModal(true);
+    else if (action.type === 'move') moveTask(action.task, action.start);
+    else if (action.type === 'date') { setCandTab('plan'); setTimeout(() => [...document.querySelectorAll('[data-adddate]')].find(item => item.dataset.adddate === action.name && item.offsetParent)?.click(), 0); }
     else if (action.type === 'write') { setCandTab('documents'); setTimeout(() => document.getElementById('pp-essay')?.focus(), 0); }
     else if (action.type === 'review' && !busy) { setCandTab('documents'); analyzeEssay(); }
     else if (action.type === 'note-show') selectNote(action.index);
@@ -230,7 +284,12 @@ export default function PlatformShell(props) {
 
   const essaysLocked = work === 'documents' && isPlanLocked('documents');
   let screen;
-  if (work === 'plan') screen = <PlanScreen {...props} onAsk={ask} />;
+  if (work === 'plan') {
+    screen = (
+      <PlanScreen {...props} plan={plan} onMove={moveTask} onTask={changeTask} onDone={finishTask} onLimit={value => { remember({ changes: { limit: planner?.limit ?? null } }); savePlan({ limit: value }); }}
+        onUndo={undoPlan} canUndo={history.length > 0} problem={planProblem} onOpenEssay={openEssay} onProfile={row => ask(`About my ${row.label.toLowerCase()}: `)} onSchools={() => go('schools')} onAsk={() => ask('')} />
+    );
+  }
   else if (work === 'schools') screen = <SchoolsScreen {...props} onAskAdvisor={() => ask('')} onOpenEssay={openEssay} onRebuild={rebuild} />;
   else if (work === 'profile') {
     screen = <ProfileScreen {...props} onAdd={row => ask(`About my ${row.label.toLowerCase()}: `)} onAddCv={() => setShowCvModal(true)} onSettings={() => go('settings')} />;
