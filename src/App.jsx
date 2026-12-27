@@ -683,12 +683,13 @@ export default function App() {
         setOverride(data?.override ?? data?.scores?.overall ?? 0);
         setStaffEdits(data?.staffEdits || null);
         // What the server holds, so that only later changes are sent back.
-        sessionSaver.setBase({ ...(data || {}), stepIdx: loadedStepIdx, override: data?.override ?? data?.scores?.overall ?? 0 });
+        sessionSaver.setBase({ ...(data || {}), override: data?.override ?? data?.scores?.overall ?? 0 });
         setSessionHydrated(true);
         setHydratedToken(auth.token);
         setSaveStatus('saved');
 
-      } catch {
+      } catch (error) {
+        console.error('[session] load failed:', error);
         if (!cancelled) setLoadFailed(true);
       }
     })();
