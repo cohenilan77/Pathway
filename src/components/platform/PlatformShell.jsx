@@ -12,7 +12,7 @@ import ErrorBoundary from '../shared/ErrorBoundary.jsx';
 import PlanScreen from './PlanScreen.jsx';
 import SchoolsScreen from './SchoolsScreen.jsx';
 import ProfileScreen from './ProfileScreen.jsx';
-import { AdvisorIcon, EssaysIcon, LockIcon, PlanIcon, ProfileIcon, SchoolsIcon } from './icons.jsx';
+import { LockIcon } from './icons.jsx';
 import { LANGUAGES } from '../../constants.js';
 import { planName, planRequiredMessage } from '../../../lib/plan-catalog.js';
 import './platform.css';
@@ -131,10 +131,10 @@ export default function PlatformShell(props) {
 
   const essaysTab = work === 'documents' && ESSAY_DOCS.has(docTab);
   const tabs = [
-    { key: 'plan', label: 'Plan', Icon: PlanIcon, current: work === 'plan', run: () => go('plan') },
-    { key: 'schools', label: 'Schools', Icon: SchoolsIcon, current: work === 'schools', count: chosenSchools?.length || 0, run: () => go('schools') },
-    { key: 'essays', label: 'Essays', Icon: EssaysIcon, current: essaysTab, run: () => go('documents', 'editor') },
-    { key: 'profile', label: 'Profile', Icon: ProfileIcon, current: work === 'profile', run: () => go('profile') },
+    { key: 'plan', label: 'Plan', current: work === 'plan', run: () => go('plan') },
+    { key: 'schools', label: 'Schools', current: work === 'schools', count: chosenSchools?.length || 0, run: () => go('schools') },
+    { key: 'essays', label: 'Essays', current: essaysTab, run: () => go('documents', 'editor') },
+    { key: 'profile', label: 'Profile', current: work === 'profile', run: () => go('profile') },
   ];
 
   // Everything that is not a tab. `lock` is the plan key the screen sits behind.
@@ -189,12 +189,11 @@ export default function PlatformShell(props) {
         <nav aria-label="Main">
           {tabs.map(tab => (
             <button type="button" key={tab.key} aria-current={tab.current && !onAdvisor ? 'page' : undefined} data-current={tab.current || undefined} onClick={tab.run}>
-              <tab.Icon />
               <span>{tab.label}{tab.count > 0 && <small>{tab.count}</small>}</span>
             </button>
           ))}
           <button type="button" className="pp-phone" aria-current={onAdvisor ? 'page' : undefined} onClick={() => setCandTab('advisor')}>
-            <AdvisorIcon /><span>Advisor</span>
+            <span>Advisor</span>
           </button>
         </nav>
         <div className="pp-top-end">
