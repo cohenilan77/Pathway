@@ -31,7 +31,7 @@ import { freeAnalysisUsed, freeTrialBlock, hasPlan, journeyOn } from '../lib/pla
 import { recordUsage } from '../lib/usage.js';
 import { buildCandidateFacts, buildComplementaryQuestion, isCvText, isIntakeQuestion, isIntakeDetour, goalCorrection, askAgain, isAskingSomething, timesAsked, isAdvanceRequest, isSchoolListRequest, wantsNewList, stripStructuredBlocks, workAnswer } from '../lib/candidate-facts.js';
 import { mergeCandidateState, shouldRequestProfileUpload } from '../lib/candidate-state.js';
-import { responseAttemptsScoring } from '../lib/onboarding.js';
+import { responseAttemptsScoring, keepChosenType, keptType } from '../lib/onboarding.js';
 import { normalizeProfileFacts } from '../lib/profile-facts.js';
 import { scoreCandidateKPIs } from '../lib/kpi-engine.js';
 import { isUndergradProfile, recomputeUndergradScores } from '../lib/undergrad/recompute-scores.js';
@@ -470,7 +470,7 @@ async function invokeAdvisor(req, bypassRuntimeConfig, candidateState = {}) {
   // viaAdvisor: the exclusion is applied once, to the finished reply.
   const result = await invokeHandler(chatHandler, { ...req, body, method: 'POST', headers, viaAdvisor: true });
   if (result.statusCode >= 400) return { error: result.payload, statusCode: result.statusCode };
-  const raw = result.payload?.raw || result.payload?.reply || '';
+  const raw = keepChosenType(result.payload?.raw || result.payload?.reply || '', baseBody.profile);
   return { response: makeAdvisorResponse({ architecture: 'legacy', agent: 'LegacyAdvisor', raw }) };
 }
 
@@ -856,8 +856,8 @@ async function handler(req, res) {
     }).catch(() => {});
     if (!result.delegateToAdvisor && !result.continueWithAdvisor) {
       let response = makeAdvisorResponse({
-        architecture: 'hybrid', agent: result.agent, raw: result.message,
-        statePatch: result.statePatch,
+        architecture: 'hybrid', agent: result.agent, raw: keepChosenType(result.message, effectiveState.profile),
+        statePatch: result.statePatch?.profile ? { ...result.statePatch, profile: keptType(result.statePatch.profile, effectiveState.profile) } : result.statePatch,
         metadata: hybridMetadata(result.metadata, {
           finalAgent: result.metadata?.finalAgent || result.agent,
           fallbackUsed: !!result.metadata?.fallbackUsed,
