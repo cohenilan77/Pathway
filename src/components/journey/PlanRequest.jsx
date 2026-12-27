@@ -36,7 +36,7 @@ export default function PlanRequest({ schools, mba, request, token, name, email,
   }
   const offer = step === 'offer';
   return (
-    <PaymentCard schools={schools} mba={mba} footer={(
+    <PaymentCard schools={[]} mba={mba} footer={(
       <>
         {!offer && <p>{`We’ll send this with ${email}.`}</p>}
         <p className="pp-note">Sending a request does not charge you.</p>

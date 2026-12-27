@@ -31,7 +31,7 @@ export default function ResultCard({ summary, cvText, notice, onSchools, onHave,
           )}
         </div>
         <p className="pj-caveat">{summary.caveat}</p>
-        {onSchools && <p className="pj-why">Schools come first: which gap matters most depends on where you apply.</p>}
+        {onSchools && !/school/i.test(`${insight?.headline} ${insight?.detail}`) && <p className="pj-why">Schools come first: which gap matters most depends on where you apply.</p>}
         <div className="pj-row pj-act">
           {onSchools && <button type="button" className="pj-btn pj-primary" onClick={onSchools}>Show schools</button>}
           {onHave && <button type="button" className="pj-link" onClick={onHave}>I have schools in mind</button>}

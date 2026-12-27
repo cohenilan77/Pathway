@@ -2,6 +2,7 @@
  * The advisor as a column beside the work. Presentation only: every answer,
  * reminder and choice goes through the handlers in AdvisorConversational.
  */
+import { shownFromAdvisor, shownFromStudent } from '../../../lib/shown-text.js';
 import React, { useEffect, useRef, useState } from 'react';
 import { renderFormattedText } from '../../lib/formatText.jsx';
 import { numberQuestion, parseOptions, splitQuestion } from '../../../lib/advisor-turn.js';
@@ -48,6 +49,10 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
   // The payment card stands in for the plan message and its buttons.
   const hint = view.hint?.force || (!busy && !activeReminder && !waiting && !view.failedTurn) ? view.hint : null;
 
+  // The school card has said it, so the thread does not say it again.
+  const listShown = journey && view.hasPrograms;
+  const once = text => (listShown ? shownFromAdvisor(String(text).replace(/\s*Do you want me to recommend[^?]*\?/, '')) : text);
+
   const question = (message, parsedMessage) => {
     // A list that did not arrive is said in the list's own words.
     if (journey && message.text.includes(PROGRAM_GENERATION_FAILURE_REPLY)) {
@@ -75,12 +80,13 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
     const done = view.savedAnswers?.(message.text);
     const paywall = !!view.payment && message.text.includes(PLAN_UPGRADE_MESSAGE);
     if (paywall) {
-      const said = message.text.replace(PLAN_UPGRADE_MESSAGE, '').trim();
+      const said = once(message.text.replace(PLAN_UPGRADE_MESSAGE, '')).trim();
       return <>{said && <div dir="auto">{renderFormattedText(said)}</div>}{view.payment}</>;
     }
     const parsed = done ? null : parsedMessage;
     const split = splitQuestion(parsedMessage ? parsedMessage.mainText : message.text);
-    const { lead, after } = split;
+    const { after } = split;
+    const lead = once(split.lead || '');
     const asked = done ? '' : split.question;
     const failed = view.failedTurn && view.failedTurn.message === message.text;
     const number = parsed ? null : numberQuestion(asked);
@@ -121,7 +127,6 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
   // Read aloud as it is shown: the card stands in for the plan message.
   const spoken = text => view.history(view.payment ? String(text || '').replace(PLAN_UPGRADE_MESSAGE, '') : text || '');
 
-  const once = text => (journey && view.hasPrograms ? String(text).replace(/\s*Do you want me to recommend[^?]*\?/, '') : text);
 
   const card = view.result && (journey ? view.result : <div className="pp-phone-only">{view.result}</div>);
   const asksSchools = visibleChat.reduce((found, message, index) => (message.role === 'ai' && message.text.includes('Do you want me to recommend') ? index : found), -1);
@@ -157,7 +162,7 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
             <React.Fragment key={index}>
               {!journey && index === asksSchools && card}
               {message.role === 'user'
-                ? <div className="pp-you" dir="auto" data-latest={latest || undefined}>{plain(openingLine(message))}</div>
+                ? <div className="pp-you" dir="auto" data-latest={latest || undefined}>{journey ? plain(shownFromStudent(message.text, journey.fileName)) : plain(openingLine(message))}</div>
                 : (
                   <div className="pp-say" data-latest={latest || undefined}>
                     {latest && !activeReminder

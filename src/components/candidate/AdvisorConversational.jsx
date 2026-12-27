@@ -452,7 +452,7 @@ export default function AdvisorConversational({
   }, [cvText]);
   useEffect(() => {
     const count = chosenSchools?.length || 0;
-    if (count > 0 && prevChosen.current === 0 && lastUserText.startsWith('I confirm these target')) {
+    if (!journey && count > 0 && prevChosen.current === 0 && lastUserText.startsWith('I confirm these target')) {
       setMilestones(m => [...m, { id: `targets-${Date.now()}`, anchor: visibleChat.length, text: column ? `${count} school${count === 1 ? '' : 's'} added to your plan` : `Targets confirmed — ${count} school${count === 1 ? '' : 's'} in your portfolio` }]);
     }
     prevChosen.current = count;
