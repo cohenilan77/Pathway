@@ -39,6 +39,7 @@ import { statedExclusions } from '../lib/intake-reading.js';
 import { withPlanner } from '../lib/planner.js';
 import { PLATFORM_SHELL, usesPlatformShell } from './lib/platformShell.js';
 import { keepChosen } from '../lib/platform-view.js';
+import { followChoice } from '../lib/planner.js';
 import { CV_OPTION, CV_QUESTION, firstWorkQuestion, isCvQuestion, isOpeningQuestion, nextWorkQuestion, openingChoice, openingQuestion, saysNoCv, workField } from '../lib/first-visit.js';
 import { workAnswer } from '../lib/candidate-facts.js';
 import { ANALYSIS_READY_QUESTION } from '../lib/analysis-summary.js';
@@ -499,7 +500,7 @@ export default function App() {
   const [essayQuestion, setEssayQuestion] = useState('');
   const [essays, setEssays] = useState({});
   essayStateRef.current = { essays, essayText, essaySchool };
-  schoolsRef.current = { programs, chosen: chosenSchools };
+  schoolsRef.current = { programs, chosen: chosenSchools, planner };
   const [documents, setDocuments] = useState([]);
   const [scholarships, setScholarships] = useState([]);
   const [interviews, setInterviews] = useState({});
@@ -1489,6 +1490,7 @@ export default function App() {
             parsed.chosenSchools = keepsChoices && parsed.programs?.length
               ? keepChosen({ chosen: schoolsRef.current.chosen, replied: confirmedFromList }).chosen
               : confirmedFromList;
+            if (keepsChoices) setReminders(items => followChoice(items, schoolsRef.current.planner, schoolsRef.current.chosen, parsed.chosenSchools));
             setChosenSchools(parsed.chosenSchools);
           }
         }

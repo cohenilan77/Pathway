@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { normalizeProgramList } from '../../../lib/program-normalizer.js';
 import { daysUntil, formatDue, schoolRows, shortNames, visibleSchools } from '../../../lib/platform-view.js';
-import { dateChange, dateReminder, reminderForDate, schoolDates } from '../../../lib/planner.js';
+import { dateChange, dateReminder, followChoice, reminderForDate, schoolDates } from '../../../lib/planner.js';
 import { removeReminder } from '../../../lib/reminders.js';
 
 function Reasons({ items }) {
@@ -56,9 +56,12 @@ export default function SchoolsScreen({ programs, chosenSchools, setChosenSchool
   const [open, setOpen] = useState(null);
   const confirmed = !!chosenSchools?.length;
 
+  const follow = next => setReminders(items => followChoice(items, planner, chosenSchools, next));
   const toggle = (name) => {
     if (confirmed) {
-      setChosenSchools(chosenSchools.includes(name) ? chosenSchools.filter(item => item !== name) : [...chosenSchools, name]);
+      const next = chosenSchools.includes(name) ? chosenSchools.filter(item => item !== name) : [...chosenSchools, name];
+      follow(next);
+      setChosenSchools(next);
       return;
     }
     setPicks(items => (items.includes(name) ? items.filter(item => item !== name) : [...items, name]));
@@ -76,7 +79,7 @@ export default function SchoolsScreen({ programs, chosenSchools, setChosenSchool
       </div>
       {!confirmed && rows.length > 0 && (picks.length
         ? (
-          <button type="button" className="pp-btn pp-primary" disabled={busy} onClick={() => { confirmTargetSchools(picks); setPicks([]); }}>
+          <button type="button" className="pp-btn pp-primary" disabled={busy} onClick={() => { follow(picks); confirmTargetSchools(picks); setPicks([]); }}>
             {`Add ${picks.length} school${picks.length === 1 ? '' : 's'} to your plan`}
           </button>
         )

@@ -3,6 +3,7 @@
  * the existing screens and handlers in a new frame. CandidatePortal keeps the
  * overlays and the rules about plans.
  */
+import { followChoice } from '../../../lib/planner.js';
 import React, { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import Advisor from '../candidate/Advisor.jsx';
@@ -293,10 +294,11 @@ export default function PlatformShell(props) {
   else if (!sessionLoading && essaysTab && !isPlanLocked('documents')) hint = essayHint({ essaySchool, essayText, essayReview, chosenSchools, note });
   if (offering && !note) hint = null;
   if (hint) hint = { label: essaysTab ? essayName : { plan: 'Plan', schools: 'Schools', profile: 'Profile' }[work], ...hint };
+  const follow = next => setReminders(items => followChoice(items, planner, chosenSchools, next));
   const runHint = (action) => {
     if (action.type === 'next') takeStep();
-    else if (action.type === 'add-school') setChosenSchools([...(chosenSchools || []), action.name]);
-    else if (action.type === 'confirm' && !busy) confirmTargetSchools([action.name]);
+    else if (action.type === 'add-school') { follow([...(chosenSchools || []), action.name]); setChosenSchools([...(chosenSchools || []), action.name]); }
+    else if (action.type === 'confirm' && !busy) { follow([action.name]); confirmTargetSchools([action.name]); }
     else if (action.type === 'essay') openEssay(action.name);
     else if (action.type === 'gap') ask(`About my ${action.row.label.toLowerCase()}: `);
     else if (action.type === 'cv') setShowCvModal(true);
