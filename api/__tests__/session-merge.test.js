@@ -187,6 +187,6 @@ test('only a refused login signs the candidate out', () => {
   const app = readFileSync(new URL('../../src/App.jsx', import.meta.url), 'utf8');
   const load = app.slice(app.indexOf("fetch('/api/session', { headers", app.indexOf('Hydrate the candidate')), app.indexOf('// First-time candidates must confirm'));
   assert.match(load, /if \(res\.status === 401 \|\| res\.status === 403\) \{[\s\S]{0,120}setAuth\(null\)/);
-  assert.match(load, /catch \{\s*if \(!cancelled\) setLoadFailed\(true\);/);
+  assert.match(load, /catch \(error\) \{[\s\S]{0,90}if \(!cancelled\) setLoadFailed\(true\);/);
   assert.equal(load.match(/setAuth\(null\)/g).length, 1);
 });
