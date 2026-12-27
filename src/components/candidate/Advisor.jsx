@@ -38,7 +38,7 @@ const AiAvatar = () => (
   </div>
 );
 
-export default function Advisor({ STEPS, stepIdx, chat, input, setInput, send, sendIdleCheckin, busy, scores, profile, setProfile, programs, setShowCvModal, setCandTab, narrative, setNarrative, tasks, completedTasks, setCompletedTasks, authUser, chosenSchools, setChosenSchools, reopenProgramSelection, confirmTargetSchools, cvText, essays, undergrad, setUndergradTaskStatus, reminders, setReminders, openReminderId, setOpenReminderId, failedTurn, retryLastTurn, resumedQuestion, signOut }) {
+export default function Advisor({ STEPS, stepIdx, chat, input, setInput, send, sendIdleCheckin, busy, scores, profile, setProfile, programs, setShowCvModal, setCandTab, narrative, setNarrative, tasks, completedTasks, setCompletedTasks, authUser, chosenSchools, setChosenSchools, reopenProgramSelection, confirmTargetSchools, cvText, essays, plan, undergrad, setUndergradTaskStatus, reminders, setReminders, openReminderId, setOpenReminderId, failedTurn, retryLastTurn, resumedQuestion, signOut }) {
   const messagesEndRef = useRef(null);
   const chatScrollRef = useRef(null);
   const inputRef = useRef(null);
@@ -126,7 +126,7 @@ export default function Advisor({ STEPS, stepIdx, chat, input, setInput, send, s
         busy={busy} scores={scores} profile={profile} setProfile={setProfile} programs={programs} setShowCvModal={setShowCvModal}
         cvText={cvText} narrative={narrative} setNarrative={setNarrative}
         chosenSchools={chosenSchools} setChosenSchools={setChosenSchools} confirmTargetSchools={confirmTargetSchools}
-        setCandTab={setCandTab}
+        setCandTab={setCandTab} plan={plan}
         authUser={authUser}
         signOut={signOut}
         essays={essays} tasks={tasks} completedTasks={completedTasks} setCompletedTasks={setCompletedTasks}

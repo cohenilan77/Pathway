@@ -46,6 +46,9 @@ const SAVE_PROBLEM = {
   'too-large': 'Your latest changes are not saved because there is too much text. Try removing an old document.',
 };
 const MAX_UPLOAD_BYTES = 3 * 1024 * 1024;
+const LIST_YES = /^(?:yes|yeah|yep|sure|ok(?:ay)?|please|go ahead|do it|(?:please )?try again|again|retry)\b.{0,25}$/i;
+const LIST_WAITING_PROMPT = 'Your free school list is ready to build. Should I start it now? → Recommend my portfolio | I have schools in mind | See plans';
+const NAME_SCHOOLS_PROMPT = 'Which schools do you have in mind? → Recommend my portfolio';
 const PROGRAM_LIST_RECOVERY = /\b(?:show(?: me)? (?:the )?(?:programs?|schools?|school list|university list|list)|show\s+now|sho\s+wnow|list\s+(?:of\s+)?s?hc?ools?|where (?:is|are) (?:the )?(?:programs?|school list|university list|list)|i (?:do not|don't|cannot|can't) see (?:the )?(?:programs?|schools?|list|matches)|stop asking.*show)\b/i;
 
 const WELCOME_MESSAGE = {
@@ -848,8 +851,24 @@ export default function App() {
   }, [auth, setAuth]);
 
   const send = useCallback(async (text, requestExtras = {}) => {
-    const raw_t = (text != null ? text : input).trim();
+    let raw_t = (text != null ? text : input).trim();
     if (!raw_t || busy) return;
+
+    // "I have schools in mind" gets its question at once, and the names given
+    // next become the list request. Both used to end at the paid-plan message.
+    const lastAdvisorText = [...chat].reverse().find(m => m.role === 'ai')?.text || '';
+    if (/^i have schools in mind[.!]?$/i.test(raw_t) && !hasValidProgramList(programs)) {
+      setChat(prev => [...prev, { role: 'user', channel: 'web', text: raw_t }, { role: 'ai', channel: 'web', text: NAME_SCHOOLS_PROMPT }]);
+      setInput('');
+      return;
+    }
+    // "Yes" to the list, or "try again" after it failed, means: build it.
+    if (/recommend a school portfolio|Build my school list now|Recommend my portfolio/i.test(lastAdvisorText) && LIST_YES.test(raw_t) && !hasValidProgramList(programs)) {
+      raw_t = 'Recommend my portfolio';
+    }
+    if (lastAdvisorText === NAME_SCHOOLS_PROMPT && raw_t.length <= 250 && !raw_t.includes('?') && !isSchoolListRequest(raw_t)) {
+      raw_t = `Build my school list. Include these schools: ${raw_t}. Add similar ones that fit me.`;
+    }
 
     // Graduate degree sub-choice. Once the candidate has picked the Graduate
     // opening path we still need the exact degree before the agent proceeds.
@@ -888,8 +907,9 @@ export default function App() {
     // journey forward, never re-open the list — only an explicit ask for the
     // list itself ("show my school list", "where is my list") should do that.
     const isBareAdvance = /^(?:next|continue|proceed|move on|advance|go on|keep going|continue\s+(?:my\s+)?analysis|continue\s+(?:my\s+)?narrative)[.!?]*$/i.test(raw_t);
-    const isExplicitListRequest = (!isBareAdvance && (isSchoolListRequest(raw_t) || isProgramRecovery))
-      || /\b(?:show|see|open|view|display|where(?:'s| is)?)\b[\s\S]{0,30}\b(?:school\s+list|university\s+list|program\s+list|portfolio|my\s+list|schools|programs)\b/i.test(raw_t);
+    // A CV can contain any of these words; sending one is never a list request.
+    const isExplicitListRequest = !isCvSubmissionMessage(raw_t) && ((!isBareAdvance && (isSchoolListRequest(raw_t) || isProgramRecovery))
+      || /\b(?:show|see|open|view|display|where(?:'s| is)?)\b[\s\S]{0,30}\b(?:school\s+list|university\s+list|program\s+list|portfolio|my\s+list|schools|programs)\b/i.test(raw_t));
     const isPostTargetNarrativeContinue = hasLockedTargets && isBareAdvance;
     const requestsFirstProgramList = (isExplicitListRequest || isBareAdvance) && !hasSavedPrograms;
 
@@ -897,15 +917,11 @@ export default function App() {
     // A bare "next" used to be treated as school-list recovery and reopened
     // the list, trapping Graduate users after choosing programs.
     if (isPostTargetNarrativeContinue && !explicitRegenerateProgramList) {
-      const aiText = `Your targets are already locked in. Now let's continue your Narrative & Strategy. ${N1_QUESTION}`;
-      setChat(prev => {
-        const previousAi = [...prev].reverse().find(message => message.role === 'ai');
-        return [
-          ...prev,
-          { role: 'user', channel: 'web', text: raw_t },
-          ...(previousAi?.text === aiText ? [] : [{ role: 'ai', channel: 'web', text: aiText }]),
-        ];
-      });
+      // The free plan ends here, so do not ask a question it cannot continue.
+      const aiText = plan === 'free'
+        ? PLAN_UPGRADE_MESSAGE
+        : `Your targets are already locked in. Now let's continue your Narrative & Strategy. ${N1_QUESTION}`;
+      setChat(prev => [...prev, { role: 'user', channel: 'web', text: raw_t }, { role: 'ai', channel: 'web', text: aiText }]);
       setInput('');
       setStepIdx(prev => Math.max(prev, STEPS.indexOf('Narrative')));
       setCandTab('advisor');
@@ -919,7 +935,7 @@ export default function App() {
     if (hasSavedPrograms && isBareAdvance && !hasLockedTargets) {
       setChat(prev => [...prev,
         { role: 'user', channel: 'web', text: raw_t },
-        { role: 'ai', channel: 'web', text: 'Your school list is ready in the Analysis tab. Pick the 3-5 schools that excite you most to lock your targets, and we\'ll move on to Narrative & Strategy.' },
+        { role: 'ai', channel: 'web', text: 'Here’s your list again. Pick the 3 to 5 schools that excite you most, then confirm them.' },
       ]);
       setInput('');
       return;
@@ -940,7 +956,8 @@ export default function App() {
         { role: 'ai', channel: 'web', text: 'Here’s your list again. You can review and select schools directly below.' },
       ]);
       setInput('');
-      setCandTab('universities');
+      // Only undergraduates have a Schools tab; for everyone else it is blank.
+      setCandTab(profile?.category === 'Undergraduate' ? 'universities' : 'advisor');
       return;
     }
 
@@ -982,16 +999,11 @@ export default function App() {
     const freeExhausted = isUndergradCandidate
       ? undergradFreeExhausted(chat, profile)
       : !!scores;
-    const upgradeMessage = isUndergradCandidate ? PLAN_UPGRADE_MESSAGE_UNDERGRAD : PLAN_UPGRADE_MESSAGE;
+    // The school list is part of the free plan, so offer it before any upgrade.
+    const upgradeMessage = isUndergradCandidate ? PLAN_UPGRADE_MESSAGE_UNDERGRAD
+      : validateProgramList(programs).count ? PLAN_UPGRADE_MESSAGE : LIST_WAITING_PROMPT;
     if (plan === 'free' && freeExhausted && !isTargetSelection && !requestsFirstProgramList) {
-      setChat(prev => {
-        const previousAi = [...prev].reverse().find(message => message.role === 'ai');
-        return [
-          ...prev,
-          { role: 'user', channel: 'web', text: raw_t },
-          ...(previousAi?.text === upgradeMessage ? [] : [{ role: 'ai', channel: 'web', text: upgradeMessage }]),
-        ];
-      });
+      setChat(prev => [...prev, { role: 'user', channel: 'web', text: raw_t }, { role: 'ai', channel: 'web', text: upgradeMessage }]);
       setInput('');
       return;
     }
@@ -1369,8 +1381,9 @@ export default function App() {
         }
 
         setChat(prev => {
-          const previousAi = [...prev].reverse().find(message => message.role === 'ai');
-          return previousAi?.text === displayText
+          // Every message gets a visible reply, even when it repeats the last one.
+          const last = prev[prev.length - 1];
+          return last?.role === 'ai' && last.text === displayText
             ? prev
             : [...prev, { role: 'ai', channel: 'web', text: displayText }];
         });
@@ -1608,7 +1621,8 @@ export default function App() {
   }, []);
   const confirmTargetSchools = useCallback((schools) => {
     const programValidation = validateProgramList(programs);
-    if (!programValidation.valid) {
+    // A short list is shown, so schools on it can be chosen too.
+    if (!programValidation.count) {
       console.warn('[program-list]', { event: 'stage_transition_blocked', reason: 'confirm_without_valid_programs' });
       showToast(PROGRAM_GENERATION_FAILURE_REPLY);
       return;
@@ -1618,7 +1632,9 @@ export default function App() {
       .filter(name => availableNames.has(name));
     if (!confirmed.length) return;
     const userText = `I confirm these target schools: ${confirmed.join(' | ')}.`;
-    const aiText = `Your targets are locked in. Now let's shape your Narrative & Strategy. ${N1_QUESTION}`;
+    const aiText = plan === 'free'
+      ? `Your target schools are saved. ${PLAN_UPGRADE_MESSAGE}`
+      : `Your targets are locked in. Now let's shape your Narrative & Strategy. ${N1_QUESTION}`;
     setChosenSchools(confirmed);
     console.info('[program-list]', { event: 'stage_transition_attempted', targetStage: 'Narrative', allowed: true, chosenCount: confirmed.length });
     setStepIdx(prev => Math.max(prev, 4));
@@ -1630,7 +1646,7 @@ export default function App() {
       if (lastTwo[0]?.text === userText && lastTwo[1]?.text === aiText) return prev;
       return [...prev, { role: 'user', channel: 'web', text: userText }, { role: 'ai', channel: 'web', text: aiText }];
     });
-  }, [programs, showToast]);
+  }, [programs, showToast, plan]);
 
   // Undergrad engine candidate-side actions (mark task/roadmap item done,
   // acknowledge a reminder, rebuild the roadmap). All persist via `undergrad`.

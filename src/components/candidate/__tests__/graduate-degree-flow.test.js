@@ -71,7 +71,7 @@ test('saved program-list recovery is local and missing lists force generation', 
   // isSchoolListRequest/isProgramRecovery check.
   assert.match(appSrc, /isExplicitListRequest && hasSavedPrograms && !explicitRegenerateProgramList/);
   assert.match(appSrc, /PROGRAM LIST RECOVERY:[\s\S]*MUST include a valid <PROGRAMS>/);
-  assert.match(appSrc, /setCandTab\('universities'\)/);
+  assert.match(appSrc, /setCandTab\(profile\?\.category === 'Undergraduate' \? 'universities' : 'advisor'\)/);
   assert.match(appSrc, /gateProgramReadyReply/);
 });
 

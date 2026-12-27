@@ -11,7 +11,7 @@ export default function ContactModal({ onClose, profile, user, requestedPlan }) 
     name: profile?.name || user?.name || '',
     email: profile?.email || user?.email || '',
     phone: '',
-    program: profile?.program || '',
+    program: profile?.program || profile?.degree || '',
     message: planName ? `I'd like to switch to the ${planName} plan.` : '',
   });
 
@@ -99,7 +99,7 @@ export default function ContactModal({ onClose, profile, user, requestedPlan }) 
               textTransform: 'uppercase',
             }}
           >
-            Private Office
+            Pathway
           </div>
           <h2
             style={{
@@ -127,7 +127,7 @@ export default function ContactModal({ onClose, profile, user, requestedPlan }) 
         {status === 'sent' && (
           <div style={{ padding: '40px', textAlign: 'center' }}>
             <div style={{ width: 60, height: 60, borderRadius: '50%', background: '#f0fdf4', border: '2px solid #86efac', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 20px', fontSize: 28 }}>✓</div>
-            <h3 style={{ fontFamily: "'Playfair Display',serif", fontSize: 22, fontWeight: 700, color: '#16233f', margin: '0 0 10px' }}>Inquiry Sent</h3>
+            <h3 style={{ fontFamily: "'Playfair Display',serif", fontSize: 22, fontWeight: 700, color: '#16233f', margin: '0 0 10px' }}>{requested ? 'Request sent' : 'Message sent'}</h3>
             <p style={{ fontSize: 14, color: '#7a8295', margin: '0 0 24px', lineHeight: 1.6 }}>We'll be in touch within one business day.</p>
             <button onClick={onClose} style={{ background: '#16233f', color: '#faf7f2', border: 'none', borderRadius: 10, padding: '12px 28px', fontSize: 14, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>Close</button>
           </div>
@@ -246,7 +246,7 @@ export default function ContactModal({ onClose, profile, user, requestedPlan }) 
             }}
           disabled={status === 'sending'}
           >
-            {status === 'sending' ? 'Sending…' : 'Send Inquiry'}
+            {status === 'sending' ? 'Sending…' : requested ? 'Send request' : 'Send message'}
           </button>
         </form>}
 

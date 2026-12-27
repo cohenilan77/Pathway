@@ -49,8 +49,10 @@ const TIER_COLORS = {
 // Same state-driven suggestion logic already used by AdvisorChatFirst — keyed
 // off structured stage state (scores/programs/chosenSchools/narrative), never
 // off substring matching of the last AI message.
-function contextualChips({ scores, programs, chosenSchools, narrative, narrativeQnAComplete }) {
+function contextualChips({ scores, programs, chosenSchools, narrative, narrativeQnAComplete, cvText }) {
   if (!scores) {
+    // Nothing to continue before the CV: the CV is what starts the analysis.
+    if (!cvText) return [{ label: 'Add my CV', upload: true }, { label: 'I don’t have a CV', msg: 'I don’t have a CV. Ask me what you need, one question at a time.' }];
     return [
       { label: 'Continue analysis', msg: 'Continue my analysis.' },
       { label: 'What is missing from my profile?', msg: 'What is missing from my profile?' },
@@ -279,7 +281,13 @@ function NumberAnswer({ spec, question, onAnswer }) {
 
 // Menus such as "Review my list | Choose schools" are actions, not questions
 // about the candidate, so "Not sure yet" and a reminder make no sense there.
-const ACTION_OPTION = /^(?:let'?s|continue|review|work on|start|show|generate|upload|view|choose|build|recommend|catch me|practi[cs]e|improve|monthly|compare)\b/i;
+const ACTION_OPTION = /^(?:let'?s|continue|review|work on|start|show|generate|upload|view|choose|build|recommend|catch me|practi[cs]e|improve|monthly|compare|see plans)\b/i;
+// Before a track is chosen there is no analysis to continue.
+const OPENING_CHIPS = [
+  { label: 'Graduate, such as an MBA', msg: 'Graduate' },
+  { label: 'Undergraduate', msg: 'Undergraduate' },
+  { label: 'PhD or doctoral', msg: 'PhD' },
+];
 const UNSURE_OPTION = /not sure|don'?t know|skip|no idea|later/i;
 
 function openingLine(message) {
@@ -289,7 +297,7 @@ function openingLine(message) {
 export default function AdvisorConversational({
   STEPS, stepIdx, chat, input, setInput, send, busy, scores, profile, setProfile, programs,
   setShowCvModal, cvText, narrative, setNarrative, chosenSchools, setChosenSchools, confirmTargetSchools, setCandTab, authUser, signOut,
-  essays, tasks, completedTasks, setCompletedTasks, undergrad, setUndergradTaskStatus,
+  essays, tasks, completedTasks, setCompletedTasks, undergrad, setUndergradTaskStatus, plan,
   reminders, setReminders, openReminderId, setOpenReminderId, failedTurn, retryLastTurn, resumedQuestion,
 }) {
   const bodyRef = useRef(null);
@@ -418,10 +426,12 @@ export default function AdvisorConversational({
 
   // Milestone lines — one quiet centered moment per real state transition.
   const [milestones, setMilestones] = useState([]);
+  // Saved data arrives after the page loads. That is not a new CV or a new choice.
+  const lastUserText = [...visibleChat].reverse().find(message => message.role === 'user')?.text || '';
   const prevCv = useRef(!!cvText);
   const prevChosen = useRef(chosenSchools?.length || 0);
   useEffect(() => {
-    if (!!cvText && !prevCv.current) {
+    if (!!cvText && !prevCv.current && lastUserText.startsWith('Here is my CV')) {
       setMilestones(m => [...m, { id: `cv-${Date.now()}`, anchor: visibleChat.length, text: 'CV saved — profile updated' }]);
     }
     prevCv.current = !!cvText;
@@ -429,7 +439,7 @@ export default function AdvisorConversational({
   }, [cvText]);
   useEffect(() => {
     const count = chosenSchools?.length || 0;
-    if (count > 0 && prevChosen.current === 0) {
+    if (count > 0 && prevChosen.current === 0 && lastUserText.startsWith('I confirm these target')) {
       setMilestones(m => [...m, { id: `targets-${Date.now()}`, anchor: visibleChat.length, text: `Targets confirmed — ${count} school${count === 1 ? '' : 's'} in your portfolio` }]);
     }
     prevChosen.current = count;
@@ -438,15 +448,20 @@ export default function AdvisorConversational({
 
   // The program list belongs to the message that introduced it. On later turns
   // it is one tap away instead of following every question.
-  const [programsAnchor, setProgramsAnchor] = useState(null);
+  // Coming back to the chat later must not put the list above a new question.
+  const [programsAnchor, setProgramsAnchor] = useState(() => (hasPrograms && isConfirmed ? 0 : null));
   useEffect(() => {
     if (hasPrograms && programsAnchor === null) {
-      setProgramsAnchor(visibleChat.length);
+      // A saved list arrives a moment after the page loads. Once schools are
+      // chosen it must not land on top of the current question.
+      setProgramsAnchor(isConfirmed ? 0 : visibleChat.length);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasPrograms]);
 
-  const chips = !busy ? contextualChips({ scores, programs: normalizedPrograms, chosenSchools, narrative: rawNarrative, narrativeQnAComplete }) : [];
+  // These questions need a paid plan once the free list exists.
+  const freeDone = plan === 'free' && hasPrograms && !isUndergrad;
+  const chips = !busy && !profile?.category ? OPENING_CHIPS : !busy && !freeDone ? contextualChips({ scores, programs: normalizedPrograms, chosenSchools, narrative: rawNarrative, narrativeQnAComplete, cvText: isUndergrad || cvText }) : [];
 
   // From the 7th question on, the candidate can stop without losing anything:
   // every answer is already saved after each turn.
@@ -470,6 +485,10 @@ export default function AdvisorConversational({
     // emit) runs the same end-session + logout flow.
     if (isUndergrad && /\b(goodbye|end session|i'?m done|see you|gotta go)\b/i.test(String(option || ''))) {
       handleEndSession();
+      return;
+    }
+    if (option === 'See plans') {
+      setCandTab?.('settings');
       return;
     }
     const directTabs = {
@@ -680,7 +699,7 @@ export default function AdvisorConversational({
                     ? programList()
                     : <div className="pa-row"><button type="button" className="pa-quiet" onClick={() => setShowList(true)}>{`Choose from your school list (${normalizedPrograms.length})`}</button></div>)}
                   <ToolStatusLine busy={busy} message={visibleChat.filter(m => m.role === 'user').slice(-1)[0]?.text} />
-                  {showChips && <div className="pa-pills">{chips.map(c => <button type="button" key={c.msg} onClick={() => send(c.msg)}>{c.label}</button>)}</div>}
+                  {showChips && <div className="pa-pills">{chips.map(c => <button type="button" key={c.label} onClick={() => (c.upload ? setShowCvModal(true) : send(c.msg))}>{c.label}</button>)}</div>}
                 </div>
               )}
             </div>

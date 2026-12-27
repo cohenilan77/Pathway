@@ -127,12 +127,12 @@ const OPTIONS_PATTERN = /→\s*(.+)$/;
                   {chatT(language, 'failedToLoadMessages')}
                 </div>
               )}
-              {!loading && !loadError && messages.length === 0 && (
+              {!loading && !loadError && !messages.some(m => m.senderRole !== 'system' && m.senderRole !== 'ai' && m.channel !== 'advisor') && (
                 <div style={{ fontSize: 13.5, color: '#97a3c0', textAlign: 'center', padding: '40px 0' }}>
                   {chatT(language, 'emptyChatState')}
                 </div>
               )}
-              {messages.filter(m => m.senderRole !== 'system' && m.senderRole !== 'ai').map((m) => (
+              {messages.filter(m => m.senderRole !== 'system' && m.senderRole !== 'ai' && m.channel !== 'advisor').map((m) => (
                 m.senderRole === 'candidate' ? (
                   <div key={m.id} style={{ alignSelf: 'flex-end', background: 'linear-gradient(135deg,#3a63ff,#6d8cff)', color: '#f2f6ff', borderRadius: '18px 18px 6px 18px', padding: '14px 19px', fontSize: 14.5, lineHeight: 1.55, maxWidth: '82%', whiteSpace: 'pre-wrap', boxShadow: '0 10px 22px rgba(58,99,255,.28)' }}>
                     <bdi style={{ display: 'block', unicodeBidi: 'plaintext' }}>{m.text}</bdi>

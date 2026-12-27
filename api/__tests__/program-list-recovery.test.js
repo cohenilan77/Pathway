@@ -36,7 +36,7 @@ test('programListRecoveryRaw preserves earlier structured blocks and replaces th
   const recovered = programListRecoveryRaw(raw);
   assert.match(recovered, /<SCORES>/);
   assert.doesNotMatch(recovered, /University List tab/);
-  assert.match(recovered, /saved your profile/i);
+  assert.match(recovered, /profile is saved/i);
   assert.doesNotMatch(recovered, /retry generation/i);
 });
 

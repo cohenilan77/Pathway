@@ -53,15 +53,15 @@ test('a saved list with no locked targets + bare "continue" stays on the advisor
     appSrc.indexOf('if (hasSavedPrograms && isBareAdvance && !hasLockedTargets)'),
     appSrc.indexOf('if (isExplicitListRequest && hasSavedPrograms && !explicitRegenerateProgramList)'),
   );
-  assert.match(block, /Pick the 3-5 schools that excite you most to lock your targets/);
-  assert.ok(!block.includes("setCandTab('universities')"), 'must not force-switch to the University List tab on a bare continue');
+  assert.match(block, /Pick the 3 to 5 schools that excite you most/);
+  assert.ok(!block.includes("'universities'"), 'must not force-switch to the University List tab on a bare continue');
 });
 
-test('only an explicit list request re-surfaces the list and switches to the University List tab', () => {
+test('only an explicit list request re-surfaces the list, on the tab the candidate actually has', () => {
   assert.match(appSrc, /isExplicitListRequest && hasSavedPrograms && !explicitRegenerateProgramList/);
   const recoveryIdx = appSrc.indexOf('if (isExplicitListRequest && hasSavedPrograms && !explicitRegenerateProgramList)');
-  const nextBlockEnd = appSrc.indexOf('setCandTab(\'universities\');', recoveryIdx);
-  assert.ok(nextBlockEnd > recoveryIdx && nextBlockEnd - recoveryIdx < 800, 'setCandTab(\'universities\') must belong to the explicit-list-request branch');
+  const nextBlockEnd = appSrc.indexOf("setCandTab(profile?.category === 'Undergraduate' ? 'universities' : 'advisor');", recoveryIdx);
+  assert.ok(nextBlockEnd > recoveryIdx && nextBlockEnd - recoveryIdx < 900, 'the tab switch must belong to the explicit-list-request branch');
 });
 
 test('with no saved list yet, a bare "continue" still triggers first-list generation', () => {

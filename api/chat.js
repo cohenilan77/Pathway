@@ -1377,7 +1377,7 @@ export default async function handler(req, res) {
         .trim();
       const saves = [];
       if (lastUserMsg?.text) {
-        saves.push(appendMessage(userId, { senderId: userId, senderRole: 'candidate', text: lastUserMsg.text }));
+        saves.push(appendMessage(userId, { senderId: userId, senderRole: 'candidate', channel: 'advisor', text: lastUserMsg.text }));
       }
       if (visibleReply) {
         saves.push(appendMessage(userId, { senderId: 'ai', senderRole: 'ai', text: visibleReply }));

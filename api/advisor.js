@@ -10,7 +10,7 @@ import { updateCandidateProfile } from '../lib/agents/tools/update.js';
 import { appendMessage } from '../lib/chat.js';
 import { recordCandidateActivity } from '../lib/candidate-activity.js';
 import { applyDeterministicKpiToResponse, buildDeterministicAdvisorContext, mergeSourcedEvidence } from '../lib/deterministic-kpi-response.js';
-import { buildCandidateFacts, buildComplementaryQuestion, isSchoolListRequest, stripStructuredBlocks } from '../lib/candidate-facts.js';
+import { buildCandidateFacts, buildComplementaryQuestion, isCvText, isIntakeQuestion, isSchoolListRequest, stripStructuredBlocks } from '../lib/candidate-facts.js';
 import { mergeCandidateState, shouldRequestProfileUpload } from '../lib/candidate-state.js';
 import { responseAttemptsScoring } from '../lib/onboarding.js';
 import { normalizeProfileFacts } from '../lib/profile-facts.js';
@@ -110,10 +110,22 @@ function finalizeUndergradKpiResponse(response, candidateState) {
   };
 }
 
+const LIST_RETRY_REPLY = `${PROGRAM_GENERATION_FAILURE_REPLY} → Build my school list now`;
+
+// When the candidate asked something, their answer comes before the next step.
+function answerFirst(raw, message) {
+  if (!String(message).includes('?') || isCvText(message)) return '';
+  const answer = stripStructuredBlocks(raw, ['PROFILE', 'SCORES', 'STRENGTHS', 'WEAKNESSES', 'TASKS', 'PROGRAMS', 'INSIGHTS', 'CHOSEN_SCHOOLS'])
+    // The next question follows, so drop the one the model asked itself.
+    .split('→')[0].replace(/[^.!?\n]*\?/g, '').trim();
+  return answer ? `${answer}\n\n` : '';
+}
+
 async function finalizeKpiResponse(response, candidateState, candidateId) {
   const isUndergradCandidate = isUndergradProfile(candidateState?.profile) || isUndergradProfile(response?.statePatch?.profile);
   if (isUndergradCandidate) return finalizeUndergradKpiResponse(response, candidateState);
 
+  const modelRaw = response?.raw || '';
   let attemptsScoring = responseAttemptsScoring(response);
   let finalized = applyDeterministicKpiToResponse(response, { candidateState });
   const mergedProfile = { ...(candidateState?.profile || {}), ...(finalized?.statePatch?.profile || {}) };
@@ -192,17 +204,21 @@ async function finalizeKpiResponse(response, candidateState, candidateId) {
   const latestUserText = String(candidateState?.message || [...(candidateState?.messages || [])].reverse().find(message => message?.role === 'user')?.text || '');
   const priorScoresExist = !!(candidateState?.scores && Object.keys(candidateState.scores).length);
   const schoolRequest = isSchoolListRequest(latestUserText);
-  const matchingQuestion = buildComplementaryQuestion(candidateFacts);
+  // Someone who asks a question back has not answered yet: ask the same again.
+  const lastAiText = [...(candidateState?.messages || [])].reverse().find(item => item?.role === 'ai' || item?.role === 'assistant')?.text;
+  const askedBack = latestUserText.includes('?') && !isCvText(latestUserText) && isIntakeQuestion(lastAiText);
+  const nextQuestion = askedBack ? lastAiText.split('\n').pop() : buildComplementaryQuestion(candidateFacts);
+  const matchingQuestion = nextQuestion && `${answerFirst(modelRaw, latestUserText)}${nextQuestion}`;
 
   // A source-backed profile gets at most one matching-critical follow-up. Mark
   // those exact fields as asked in the persisted profile so they cannot reopen
   // the gate on a later turn.
-  if (!priorScoresExist && candidateFacts.needsMatchingFollowUp && matchingQuestion) {
+  if (!priorScoresExist && (askedBack || candidateFacts.needsMatchingFollowUp) && matchingQuestion) {
     persistedProfile.profileCompleteness = {
       ...persistedProfile.profileCompleteness,
       askedFields: [...new Set([
         ...(persistedProfile.profileCompleteness?.askedFields || []),
-        ...(candidateFacts.nextQuestionFields || []),
+        ...(askedBack ? [] : candidateFacts.nextQuestionFields || []),
       ])],
     };
     delete nextStatePatch.scores;
@@ -241,7 +257,7 @@ async function finalizeKpiResponse(response, candidateState, candidateId) {
     }
     const blocks = `<PROFILE>${JSON.stringify(persistedProfile)}</PROFILE><SCORES>${JSON.stringify(nextStatePatch.scores)}</SCORES><STRENGTHS>${JSON.stringify(nextStatePatch.strengths || [])}</STRENGTHS><WEAKNESSES>${JSON.stringify(nextStatePatch.weaknesses || [])}</WEAKNESSES><TASKS>${JSON.stringify(nextStatePatch.tasks || [])}</TASKS>`;
     const existingRaw = stripStructuredBlocks(finalized?.raw || '', ['PROFILE', 'SCORES', 'STRENGTHS', 'WEAKNESSES', 'TASKS']);
-    const analysisMessage = 'Your analysis is ready. Do you want me to recommend a school portfolio, or do you already have specific schools? → Recommend my portfolio | I have schools in mind';
+    const analysisMessage = answerFirst(modelRaw, latestUserText) + 'Your analysis is ready. Do you want me to recommend a school portfolio, or do you already have specific schools? → Recommend my portfolio | I have schools in mind';
     if (!schoolRequest) delete nextStatePatch.programs;
     finalized = {
       ...finalized,
@@ -429,15 +445,33 @@ async function askBeforeSchoolList(state, message, candidateId) {
     { candidateState: state },
   );
   if (!NEEDS_FACTS.has(check.metadata?.reason)) return null;
-  const question = check.message || NEED_BACKGROUND_REPLY;
+  const question = NEED_BACKGROUND_REPLY;
   await Promise.allSettled([
-    appendMessage(candidateId, { senderId: candidateId, senderRole: 'candidate', text: message }),
+    appendMessage(candidateId, { senderId: candidateId, senderRole: 'candidate', channel: 'advisor', text: message }),
     appendMessage(candidateId, { senderId: 'ai', senderRole: 'ai', text: question }),
   ]);
   return makeAdvisorResponse({
     architecture: 'hybrid', agent: 'AdvisorAgent', raw: question,
     statePatch: check.statePatch, metadata: check.metadata,
   });
+}
+
+// The questions after a CV need no AI call: the answer is read directly, and the
+// next question or the finished analysis comes back at once.
+async function continueIntake(state, message, candidateId) {
+  if (isUndergradProfile(state.profile) || Object.keys(state.scores || {}).length) return null;
+  if (message.includes('?') || message.length > 300 || isSchoolListRequest(message)) return null;
+  const lastAi = [...(state.messages || [])].reverse().find(item => item?.role === 'ai' || item?.role === 'assistant');
+  if (!isIntakeQuestion(lastAi?.text)) return null;
+  const response = await finalizeKpiResponse(makeAdvisorResponse({
+    architecture: 'hybrid', agent: 'AdvisorAgent', raw: '', statePatch: { profile: state.profile || {} },
+  }), state, candidateId);
+  if (!response.message?.includes('?')) return null;
+  await Promise.allSettled([
+    appendMessage(candidateId, { senderId: candidateId, senderRole: 'candidate', channel: 'advisor', text: message }),
+    appendMessage(candidateId, { senderId: 'ai', senderRole: 'ai', text: response.message }),
+  ]);
+  return response;
 }
 
 function enforceSchoolListResponseContract(response, effectiveState = {}, message = '') {
@@ -475,8 +509,7 @@ function enforceSchoolListResponseContract(response, effectiveState = {}, messag
   }
   // Something required is missing: show that question, not a failure message.
   if (NEEDS_FACTS.has(response?.metadata?.reason) && !response.statePatch?.programs) {
-    const question = response.metadata.reason === 'missing_required_facts' ? response.message : NEED_BACKGROUND_REPLY;
-    return { ...response, raw: question, message: question };
+    return { ...response, raw: NEED_BACKGROUND_REPLY, message: NEED_BACKGROUND_REPLY };
   }
   const nextPatch = { ...(response?.statePatch || {}) };
   delete nextPatch.programs;
@@ -485,8 +518,8 @@ function enforceSchoolListResponseContract(response, effectiveState = {}, messag
   delete nextPatch.stepIdx;
   return {
     ...response,
-    raw: PROGRAM_GENERATION_FAILURE_REPLY,
-    message: PROGRAM_GENERATION_FAILURE_REPLY,
+    raw: LIST_RETRY_REPLY,
+    message: LIST_RETRY_REPLY,
     statePatch: nextPatch,
     nextAction: { type: 'retry_program_generation' },
     metadata: {
@@ -538,7 +571,8 @@ export default async function handler(req, res) {
     if (candidateId && effectiveState.profile) {
       await updateCandidateProfile(candidateId, effectiveState.profile).catch(() => {});
     }
-    const question = await askBeforeSchoolList(effectiveState, message, candidateId);
+    const question = await askBeforeSchoolList(effectiveState, message, candidateId)
+      || await continueIntake(effectiveState, message, candidateId);
     if (question) {
       await persistStatePatch(candidateId, question);
       return res.status(200).json(question);
