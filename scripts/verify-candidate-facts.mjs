@@ -77,7 +77,7 @@ const fixedNow = new Date('2026-01-01T00:00:00Z');
   assert.ok(first.profileCompleteness.missingFields.includes('leadershipEvidence'));
   assert.ok(!first.profileCompleteness.confirmedAbsentFields.includes('leadershipEvidence'));
   assert.doesNotMatch(buildComplementaryQuestion(first), /leadership|recommender|exception/i);
-  assert.match(buildComplementaryQuestion(first), /geography|school path/i);
+  assert.match(buildComplementaryQuestion(first), /where do you want to study/i);
 
   const second = buildCandidateFacts({
     ...base,
