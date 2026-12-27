@@ -65,7 +65,7 @@ async function translateNonChatFields(data, stored, userId) {
   }
 
   if (next.essays) {
-    next.essays = Object.fromEntries(await Promise.all(Object.entries(next.essays).map(async ([school, entry]) => [school, {
+    next.essays = Object.fromEntries(await Promise.all(Object.entries(next.essays).map(async ([school, entry]) => [school, entry && {
       ...entry,
       question: await translate(`essays.${school}.question`, entry?.question, stored.essays?.[school]?.question),
       text: await translate(`essays.${school}.text`, entry?.text, stored.essays?.[school]?.text),
