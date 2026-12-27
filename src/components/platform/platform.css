@@ -357,3 +357,7 @@
   .pp .pp-top .pa-bellbox > button { min-width:44px; min-height:44px; }
   .pp .pp-btn, .pp .pp-link, .pp .pp-acts button, .pp .pp-quiet-row button { min-height:44px; }
 }
+
+.pp-kept { list-style:none; margin:4px 0 0; padding:0; }
+.pp-kept li { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; }
+.pp .pp-kept button { min-height:44px; }

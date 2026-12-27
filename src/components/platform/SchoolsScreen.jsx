@@ -93,6 +93,23 @@ export default function SchoolsScreen({ programs, chosenSchools, setChosenSchool
     </div>
   );
 
+  const kept = rows.filter(row => row.chosen && visible.kept[row.name]);
+  const keptNotice = kept.length > 0 && (
+    <div className="pp-notice" role="status">
+      <div>
+        <p>You chose these, so they stay in your plan until you remove them.</p>
+        <ul className="pp-kept">
+          {kept.map(row => (
+            <li key={row.name}>
+              <span>{`${short[row.name]}: ${visible.kept[row.name] === 'ruled-out' ? 'in a country you ruled out' : 'not on your current list'}.`}</span>
+              <button type="button" className="pp-link" onClick={() => toggle(row.name)}>{`Remove ${short[row.name]}`}</button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+
   const building = buildingList && <p className="pp-empty" role="status">Building your school list. This can take a minute or two.</p>;
   if (!rows.length) {
     if (building) return <>{head}{building}</>;
@@ -121,6 +138,7 @@ export default function SchoolsScreen({ programs, chosenSchools, setChosenSchool
       {head}
       {outdated}
       {building}
+      {keptNotice}
       <div className="pp-table-wrap">
         <table className="pp-table pp-schools">
           <thead><tr><th>School</th><th>Fit</th><th>Helps you</th><th>Holds you back</th><th>Due</th><th>Essays</th><th><span className="pp-vh">Plan</span></th></tr></thead>

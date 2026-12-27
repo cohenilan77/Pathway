@@ -38,6 +38,7 @@ import { exclusionChange, exclusionReply } from '../lib/exclusions.js';
 import { statedExclusions } from '../lib/intake-reading.js';
 import { withPlanner } from '../lib/planner.js';
 import { PLATFORM_SHELL, usesPlatformShell } from './lib/platformShell.js';
+import { keepChosen } from '../lib/platform-view.js';
 import { CV_OPTION, CV_QUESTION, firstWorkQuestion, isCvQuestion, isOpeningQuestion, nextWorkQuestion, openingChoice, openingQuestion, saysNoCv, workField } from '../lib/first-visit.js';
 import { workAnswer } from '../lib/candidate-facts.js';
 import { ANALYSIS_READY_QUESTION } from '../lib/analysis-summary.js';
@@ -491,12 +492,14 @@ export default function App() {
   const [rewriteNote, setRewriteNote] = useState(null);
   // What the candidate has written right now, for replies that arrive later.
   const essayStateRef = useRef({ essays: {}, essayText: '', essaySchool: '' });
+  const schoolsRef = useRef({ programs: null, chosen: null });
   // Strategist replies not yet opened in Live Chat.
   const [strategistUnread, setStrategistUnread] = useState({ count: 0, latestAt: 0 });
   const [essaySchool, setEssaySchool] = useState('');
   const [essayQuestion, setEssayQuestion] = useState('');
   const [essays, setEssays] = useState({});
   essayStateRef.current = { essays, essayText, essaySchool };
+  schoolsRef.current = { programs, chosen: chosenSchools };
   const [documents, setDocuments] = useState([]);
   const [scholarships, setScholarships] = useState([]);
   const [interviews, setInterviews] = useState({});
@@ -1413,6 +1416,8 @@ export default function App() {
           setCompletedTasks({});
         }
         let programListFailure = false;
+        // Only the redesigned screens can show a school kept from an earlier list.
+        const keepsChoices = !isUndergrad && usesPlatformShell(getTrackConfig(parsed.profile || requestProfile || {}).key);
         if (parsed.programs?.length) {
           const programCalibration = {
             scores: parsed.scores || scores,
@@ -1449,12 +1454,16 @@ export default function App() {
             // University List and Advisor panels then render.
             console.log('[Pathway] recommended universities parsed from advisor:', normalizedPrograms.map(p => ({ name: p.name, tier: p.tier, fit: p.fitIndex ?? p.fit, location: p.location })));
             console.info('[program-list]', { event: 'frontend_programs_written_to_state', normalizedProgramCount: normalizedPrograms.length });
-            setPrograms(normalizedPrograms);
+            if (keepsChoices) {
+              const kept = keepChosen({ programs: normalizedPrograms, previous: schoolsRef.current.programs, chosen: schoolsRef.current.chosen });
+              parsed.programs = kept.programs;
+              setPrograms(kept.programs);
+            } else setPrograms(normalizedPrograms);
             const regeneratedProgramList = /(?:recommend|generate|regenerate|show|build|create|refresh)[\s\S]{0,80}(?:programs?|portfolio|schools?|school\s+list|matches)/i.test(t)
               || /(?:cannot|can't|do not|don't)\s+see[\s\S]{0,80}(?:programs?|portfolio|schools?|list|matches)/i.test(t);
             // A fresh list invalidates earlier picks. Reopen selection so the
             // new rows are visible and can be confirmed without typing names.
-            if (!isUndergrad && regeneratedProgramList) setChosenSchools(null);
+            if (!isUndergrad && regeneratedProgramList && !keepsChoices) setChosenSchools(null);
           } else {
             console.warn('[program-list]', { event: 'frontend_program_validation_failed', validationFailureReason: validation.reason });
           }
@@ -1472,8 +1481,10 @@ export default function App() {
             });
             parsed.chosenSchools = null;
           } else {
-            parsed.chosenSchools = confirmedFromList;
-            setChosenSchools(confirmedFromList);
+            parsed.chosenSchools = keepsChoices && parsed.programs?.length
+              ? keepChosen({ chosen: schoolsRef.current.chosen, replied: confirmedFromList }).chosen
+              : confirmedFromList;
+            setChosenSchools(parsed.chosenSchools);
           }
         }
         // Narrative Coaching v2 (NARRATIVE_COACHING_V2): narrativeText is only
