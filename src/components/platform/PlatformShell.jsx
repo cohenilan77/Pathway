@@ -186,7 +186,7 @@ export default function PlatformShell(props) {
     runStep(step, { send, setCandTab, setDocTab, setShowCvModal, setShowContactModal });
   };
   const alone = !sessionLoading && inFirstVisit(props);
-  const summary = analysisSummary({ scores, scoreDetails: insights?.scoreDetails, tasks, completedTasks, profile, cvText, chat, plan: currentPlan });
+  const summary = analysisSummary({ scores, scoreDetails: insights?.scoreDetails, profile, cvText, chat, plan: currentPlan });
   const showSchools = () => (programs?.length ? go('schools') : (setWho('advisor'), setCandTab('advisor'), send('Recommend my portfolio')));
   const result = summary && !chosenSchools?.length ? <AnalysisCard summary={summary} onSchools={showSchools} /> : null;
 
