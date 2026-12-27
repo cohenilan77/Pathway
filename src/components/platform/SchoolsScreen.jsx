@@ -115,7 +115,7 @@ export default function SchoolsScreen({ programs, chosenSchools, setChosenSchool
                   <tr className={picked ? 'pp-in' : ''}>
                     <td data-label="School">
                       {hasDetail
-                        ? <button type="button" className="pp-name" aria-expanded={expanded} onClick={() => setOpen(expanded ? null : row.name)}>{row.name}<span aria-hidden="true">{expanded ? ' −' : ' +'}</span></button>
+                        ? <button type="button" className="pp-name" aria-expanded={expanded} onClick={() => setOpen(expanded ? null : row.name)}>{row.name}<span aria-hidden="true">{expanded ? '\u00a0−' : '\u00a0+'}</span></button>
                         : <b>{row.name}</b>}
                       {row.tierLabel && (row.fit != null || row.locked) && <small>{row.tierLabel}</small>}
                     </td>
