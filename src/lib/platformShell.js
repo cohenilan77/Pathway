@@ -4,3 +4,10 @@
 export const PLATFORM_SHELL = import.meta.env?.VITE_PLATFORM_SHELL === 'true';
 
 export const usesPlatformShell = trackKey => PLATFORM_SHELL && trackKey !== 'undergraduate';
+
+// The improved menu and chat journey for graduate candidates. On unless the
+// build sets VITE_JOURNEY_V2=false, which gives the earlier screens back.
+export const JOURNEY_V2 = import.meta.env?.VITE_JOURNEY_V2 !== 'false';
+
+export const usesNewJourney = trackKey => usesPlatformShell(trackKey)
+  || (JOURNEY_V2 && !['undergraduate', 'admin', 'consultant'].includes(trackKey));

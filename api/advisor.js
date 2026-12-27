@@ -4,7 +4,9 @@ import { overDailyLimit, requireAiAccess } from '../lib/ai-access.js';
 import { statedExclusions } from '../lib/intake-reading.js';
 import { getUsageSettings } from '../lib/usage.js';
 import chatHandler from './chat.js';
-import { traced } from '../lib/ai-call.js';
+import { requestContext, traced } from '../lib/ai-call.js';
+import { saveTurnReply } from '../lib/turn-reply.js';
+import { analysisSummary } from '../lib/analysis-summary.js';
 import { getAgentArchitecture } from '../lib/agent-architecture.js';
 import { getUserData, setUserData } from '../lib/db.js';
 import { invokeHandler } from '../lib/handler-invoker.js';
@@ -625,8 +627,6 @@ async function computedCvReply(state, message, candidateId, request) {
     const question = `I read your CV, and I need one more thing. ${firstWorkQuestion()}`;
     response = { ...response, raw: question, message: question };
   }
-  // Kept so that a page reloaded while waiting can still show the reply.
-  response = { ...response, statePatch: { ...response.statePatch, profile: { ...(response.statePatch?.profile || state.profile || {}), cvReply: { at: Date.now(), text: response.message } } } };
   await persistStatePatch(candidateId, response, request);
   await Promise.allSettled([
     appendMessage(candidateId, { senderId: candidateId, senderRole: 'candidate', channel: 'advisor', text: message }),
@@ -641,17 +641,19 @@ async function cvNotice(candidateId, body) {
   try {
     const stored = (await getUserData(candidateId)) || {};
     const profile = stored.profile || body.profile || {};
+    if (profile.notice) return profile.notice;
     const cv = String(body.cvText || stored.cvText || '').slice(0, 20000);
     const answers = (stored.chat || []).filter(item => item?.role === 'user' && !String(item.text).startsWith('Here is my CV')).map(item => item.text).slice(-10);
     if (!cv.trim()) return '';
     const goal = goalState({ ...stored, profile });
+    const gap = analysisSummary({ scores: stored.scores, scoreDetails: stored.insights?.scoreDetails, profile, cvText: cv, chat: stored.chat })?.weak[0];
     const response = await createAnthropicClient().messages.create({
       model: 'claude-haiku-4-5-20251001', max_tokens: 300, system: NOTICE_SYSTEM,
-      messages: [{ role: 'user', content: `GOAL: ${goal.title}\nNEXT STEP: ${goal.action?.title || ''}\n\nCV:\n${cv}\n\nANSWERS:\n${answers.join('\n')}` }],
+      messages: [{ role: 'user', content: `GOAL: ${goal.title}\nNEXT STEP: ${goal.action?.title || ''}\nFIRST GAP: ${gap?.label || ''}\n\nCV:\n${cv}\n\nANSWERS:\n${answers.join('\n')}` }],
     });
     recordUsage({ userId: candidateId, conversationId: body.conversationId || 'legacy_session', feature: 'cv_notice', model: 'claude-haiku-4-5-20251001', inputTokens: response.usage?.input_tokens, outputTokens: response.usage?.output_tokens }).catch(() => {});
     if (response.stop_reason !== 'end_turn') return '';
-    return checkNotice(response.content.filter(block => block.type === 'text').map(block => block.text).join(''), [cv, answers, profile, goal.title]);
+    return checkNotice(response.content.filter(block => block.type === 'text').map(block => block.text).join(''), [cv, answers, profile, goal.title], gap?.key);
   } catch (error) {
     console.error('cv notice failed:', error.status || error.name);
     return '';
@@ -662,13 +664,16 @@ async function handler(req, res) {
   const startedAt = Date.now();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
   const latestMessage = req.body?.message || [...(req.body?.messages || [])].reverse().find(message => message.role === 'user')?.text || '';
+  // The note on the result card belongs to the free analysis, so the end of the
+  // free chat does not block it. It has its own small limit instead.
+  const note = req.body?.action === 'cv_notice';
   const aiUser = await requireAiAccess(req, res, {
-    name: 'chat',
-    chat: String(latestMessage),
+    ...(note ? { name: 'cv-notice', limit: 5 } : { name: 'chat', chat: String(latestMessage) }),
     reply: (raw) => makeAdvisorResponse({ architecture: 'gate', agent: 'AccessGate', raw }),
   });
   if (!aiUser) return;
   const candidateId = aiUser.id;
+  req.turnUser = candidateId;
   if (req.body?.action === 'cv_notice') return res.status(200).json({ notice: await cvNotice(candidateId, req.body) });
   const current = (await getUserData(candidateId).catch(() => null)) || {};
   req.rebuildingList = rebuildsList(mergeCandidateState({ body: req.body, frontendState: req.body?.candidateState, storedState: current }), latestMessage);
@@ -867,5 +872,23 @@ async function handler(req, res) {
   }
 }
 
-export default traced('advisor', handler, (req) => (req.body?.action === 'cv_notice' ? { kind: 'notice', callMs: 20_000 } : turnLimits(req.body?.message
+// A reply the model could not finish is marked, so the screen can offer the rest.
+// The reply is also stored before it is sent, so a page that was closed finds it.
+const marked = async (req, res) => {
+  const send = res.json.bind(res);
+  let answer;
+  res.json = (body) => { answer = body; return res; };
+  const result = await handler(req, res);
+  if (answer === undefined) return result;
+  if (requestContext()?.cutOff && answer?.metadata) answer = { ...answer, metadata: { ...answer.metadata, cutOff: true } };
+  const requestId = req.headers?.['x-request-id'];
+  if (req.turnUser && requestId && (res.statusCode || 200) < 300 && req.body?.action === 'candidate_message') {
+    const sent = [...(req.body.messages || [])].reverse().find((item) => item?.role === 'user');
+    await saveTurnReply({ userId: req.turnUser, conversationId: req.body.conversationId, requestId, sent, reply: answer.raw || answer.message })
+      .catch((error) => console.error('[advisor] the reply was not kept:', error.message));
+  }
+  return send(answer);
+};
+
+export default traced('advisor', marked, (req) => (req.body?.action === 'cv_notice' ? { kind: 'notice', callMs: 20_000 } : turnLimits(req.body?.message
   || [...(req.body?.messages || [])].reverse().find((item) => item.role === 'user')?.text || '')));

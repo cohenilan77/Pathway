@@ -1,0 +1,183 @@
+/*
+ * The menu and chat layout: the menu on the left, one centred chat, and the
+ * other screens in the same frame. Presentation around the existing screens and
+ * handlers; CandidatePortal keeps the rules about plans.
+ */
+import React, { useEffect, useState } from 'react';
+import Advisor from '../candidate/Advisor.jsx';
+import CandidateBell from '../candidate/CandidateBell.jsx';
+import ErrorBoundary from '../shared/ErrorBoundary.jsx';
+import PaymentCard from '../platform/PaymentCard.jsx';
+import ResultCard from './ResultCard.jsx';
+import { LockIcon } from '../platform/icons.jsx';
+import { analysisSummary } from '../../../lib/analysis-summary.js';
+import { GOAL_STEPS, goalState } from '../../../lib/goal.js';
+import { firstWorkQuestion } from '../../../lib/first-visit.js';
+import { answeredBySaved } from '../../../lib/platform-hints.js';
+import { PLAN_UPGRADE_MESSAGE, planName } from '../../../lib/plan-catalog.js';
+import { LANGUAGES } from '../../constants.js';
+import './journey.css';
+
+const Logo = () => (
+  <span className="pj-brand">
+    <span className="pj-tile"><svg width="14" height="14" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2 9.5 6 2.5 10 9.5" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
+    Pathway
+  </span>
+);
+
+export default function ChatShell(props) {
+  const { candTab, navItems, isPlanLocked, onNav, currentPlan, name, initials, greeting, title, children, onHelp, onSignOut,
+    send, setInput, chat, setChat, profile, setProfile, scores, programs, chosenSchools, cvText, insights, sessionLoading, busy,
+    work, setWork, attachCv, stopWork, retryWork, restartWork, startStory, setShowContactModal, setCandTab, planRequest, language, setLanguage, resetSession } = props;
+  const [drawer, setDrawer] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [confirmNew, setConfirmNew] = useState(false);
+  const [progressOpen, setProgress] = useState(false);
+  const [stepsOpen, setSteps] = useState(false);
+  const onAdvisor = candTab === 'advisor' || candTab === 'studentProfile';
+
+  useEffect(() => {
+    const onKey = event => { if (event.key === 'Escape') { setDrawer(false); setMenu(false); setProgress(false); setSteps(false); } };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+
+  const goal = sessionLoading ? null : goalState({ ...props, plan: currentPlan });
+  const focusInput = () => setTimeout(() => document.getElementById('pp-input')?.focus(), 0);
+  const showList = () => document.querySelector('.pj-list')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const schools = () => (programs?.length ? showList() : send('Recommend my portfolio'));
+
+  // The one next action, done the way the rest of the product does it.
+  const take = (step) => {
+    setSteps(false);
+    if (step.request) { setShowContactModal(step.request); return; }
+    if (step.story) { startStory(); focusInput(); return; }
+    if (step.message) { send(step.message); return; }
+    if (step.tab === 'schools') { showList(); return; }
+    if (step.tab === 'advisor') { send('What do you still need from me?'); return; }
+    if (step.doc === 'editor') { send('What essays do I need, and where should I start?'); return; }
+    if (step.tab === 'plan') { send(`Help me with this step: ${step.title}. Give me one small thing I can do first.`); return; }
+    setCandTab(step.tab);
+  };
+
+  const summary = analysisSummary({ scores, scoreDetails: insights?.scoreDetails, profile, cvText, chat, plan: currentPlan });
+  const renderResult = () => (summary && !chosenSchools?.length ? (
+    <ResultCard summary={summary} cvText={cvText} notice={profile?.notice}
+      onSchools={programs?.length ? null : schools}
+      onHave={programs?.length ? null : () => send('I have schools in mind')}
+      onWrong={() => { setInput('Correct this: '); focusInput(); }} />
+  ) : null);
+
+  // A free candidate who has chosen schools sees what comes next and its price.
+  const paywall = [...(chat || [])].reverse().find(message => message.role === 'ai')?.text?.includes(PLAN_UPGRADE_MESSAGE);
+  const payment = !sessionLoading && currentPlan === 'free' && chosenSchools?.length && paywall
+    ? profile?.paymentDismissed === chat.length
+      ? <p className="pp-note">Your work is saved.</p>
+      : <PaymentCard schools={chosenSchools} mba={String(profile?.degree || '').toUpperCase() === 'MBA'} request={planRequest}
+          onRequest={() => setShowContactModal('ai')} onCompare={() => onNav('settings')}
+          onLater={() => setProfile(prev => ({ ...(prev || {}), paymentDismissed: chat.length }))} />
+    : null;
+
+  const askQuestions = () => {
+    stopWork();
+    setWork(null);
+    setProfile(prev => ({ ...(prev || {}), noCv: true, firstVisit: true, pendingWork: null }));
+    setChat(prev => [...prev, { role: 'ai', channel: 'web', text: firstWorkQuestion() }]);
+  };
+
+  const journey = {
+    hasResult: !!summary, work, goal, take, renderResult, askQuestions, attach: attachCv, stop: stopWork, retry: retryWork, restart: restartWork,
+    progressOpen, closeProgress: () => setProgress(false),
+  };
+
+  const savedAnswers = text => answeredBySaved(text, { profile, programs, chosenSchools });
+  // Earlier questions stay, so each answer in the chat still has its question.
+  const pastText = text => (currentPlan === 'free' ? text : String(text || '').replace(PLAN_UPGRADE_MESSAGE, '').replace(PLAN_UPGRADE_MESSAGE.split(' → ')[0], '').trim());
+
+  const go = (key) => { setDrawer(false); setMenu(false); onNav(key); };
+  const lockName = key => (key === 'chat' ? 'AI + Strategy' : 'AI plan');
+
+  return (
+    <div className="pj" data-drawer={drawer || undefined}>
+      <div className="pj-scrim pj-menu-scrim" onClick={() => setDrawer(false)} />
+      <nav className="pj-side" aria-label="Main menu" id="pj-side">
+        <Logo />
+        <ul>
+          {navItems.map(item => {
+            const current = candTab === item.key || (item.key === 'advisor' && onAdvisor) || (item.key === 'workspace' && ['analysis', 'documents', 'documentDepository', 'scholarships'].includes(candTab));
+            const locked = isPlanLocked(item.key);
+            return (
+              <li key={item.key}>
+                <button type="button" aria-current={current ? 'page' : undefined} data-locked={locked || undefined} onClick={() => go(item.key)}>
+                  {item.icon}
+                  <span>{item.label}</span>
+                  {item.key === 'chat' && props.unreadReplies > 0 && <em aria-label={`${props.unreadReplies} unread`}>{props.unreadReplies}</em>}
+                  {locked && <small><LockIcon />{lockName(item.key)}</small>}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="pj-plan">
+          <b>{planName(currentPlan)} plan</b>
+          {currentPlan !== 'ai_strategy' && <button type="button" className="pj-link" onClick={() => go('settings')}>See plans</button>}
+        </div>
+      </nav>
+
+      <div className="pj-main">
+        <header className="pj-top">
+          <button type="button" className="pj-burger" aria-label="Menu" aria-expanded={drawer} aria-controls="pj-side" onClick={() => setDrawer(true)}>
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+          </button>
+          <h1>{onAdvisor ? <><span className="pj-desk">{greeting}</span><span className="pj-phone">Advisor</span></> : title}</h1>
+          {onAdvisor && profile?.category && <button type="button" className="pj-btn" onClick={() => setProgress(true)}>Progress</button>}
+          <CandidateBell
+            alerts={props.candidateAlerts} storageKey={props.bellKey} reminders={props.reminders} setReminders={props.setReminders}
+            coachReminders={props.coachReminders} onAcknowledge={props.acknowledgeReminder}
+            onOpenReminder={(id) => { props.setOpenReminderId(id); onNav('advisor'); }} now={props.now}
+          />
+          <div className="pj-account">
+            <button type="button" className="pj-avatar" aria-label="Account menu" aria-expanded={menu} onClick={() => { setMenu(value => !value); setConfirmNew(false); }}>{initials}</button>
+            {menu && (
+              <>
+                <div className="pj-away" onClick={() => setMenu(false)} />
+                <div className="pj-menu">
+                  <p><b>{name}</b><span>{planName(currentPlan)} plan</span></p>
+                  <button type="button" onClick={() => go('settings')}>Settings and billing</button>
+                  <button type="button" onClick={() => { setMenu(false); onHelp(); }}>Help</button>
+                  <label>Language<select value={language} onChange={event => setLanguage(event.target.value)}>{LANGUAGES.map(item => <option key={item}>{item}</option>)}</select></label>
+                  {confirmNew
+                    ? <div className="pj-confirm"><span>Start a new session? This chat is cleared.</span><div className="pj-row"><button type="button" className="pj-btn pj-primary" onClick={() => { setMenu(false); resetSession(); }}>Start new</button><button type="button" className="pj-link" onClick={() => setConfirmNew(false)}>Cancel</button></div></div>
+                    : <button type="button" onClick={() => setConfirmNew(true)}>New session</button>}
+                  <button type="button" onClick={() => { setMenu(false); onSignOut(); }}>Sign out</button>
+                </div>
+              </>
+            )}
+          </div>
+        </header>
+
+        {onAdvisor ? (
+          <main className="pj-chat">
+            {goal && (
+              <div className="pj-goal">
+                <button type="button" aria-expanded={stepsOpen} onClick={() => setSteps(value => !value)}>
+                  <b>{goal.title}</b><span>{goal.now}</span>
+                  <i aria-hidden="true">{GOAL_STEPS.map((label, index) => <u key={label} data-done={index + 1 < goal.current || undefined} data-current={index + 1 === goal.current || undefined} />)}</i>
+                </button>
+                {stepsOpen && (
+                  <ol>
+                    {goal.steps.map(step => <li key={step.label} data-done={step.done || undefined} aria-current={step.current ? 'step' : undefined}><span>{step.label}</span><small>{step.done ? 'Done' : step.current ? 'Now' : 'Next'}</small></li>)}
+                  </ol>
+                )}
+              </div>
+            )}
+            <ErrorBoundary resetKey={candTab}>
+              <Advisor {...props} column journey={journey} payment={payment} savedAnswers={savedAnswers} history={pastText}
+                actions={{ 'Upload my CV': () => document.querySelector('.pj input[type=file]')?.click() }} firstVisit={!!profile?.firstVisit && !scores} />
+            </ErrorBoundary>
+          </main>
+        ) : <main className="pj-screen">{children}</main>}
+      </div>
+    </div>
+  );
+}

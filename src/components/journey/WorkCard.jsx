@@ -1,0 +1,87 @@
+// What is being waited for, shown where the answer will appear, and what to do
+// when it did not work. Only true things are ticked.
+import React, { useEffect, useState } from 'react';
+import { OkIcon } from '../platform/icons.jsx';
+
+const clock = seconds => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+
+function useElapsed(since, running) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (!running) return undefined;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [since, running]);
+  return since ? Math.max(0, Math.floor((now - since) / 1000)) : 0;
+}
+
+const Row = ({ done, children }) => <li data-done={done || undefined}>{done ? <OkIcon /> : <i className="pj-ring" aria-hidden="true" />}<span>{children}</span></li>;
+
+const Card = ({ title, elapsed, children, tone }) => (
+  <section className="pj-work" data-tone={tone} data-latest aria-label={title}>
+    <p className="pj-work-title"><b role="status">{title}</b>{elapsed >= 10 && <span aria-hidden="true">{clock(elapsed)}</span>}</p>
+    {children}
+  </section>
+);
+
+export default function WorkCard({ work, onRetry, onRestart, onQuestions, onChoose, onRest }) {
+  const [patient, setPatient] = useState(0);
+  const running = work?.status === 'running' || work?.status === 'reading';
+  const elapsed = useElapsed(work?.startedAt, running);
+  if (!work) return null;
+  const cv = work.kind === 'cv';
+  const list = !cv && /school|portfolio|program/i.test(work.text || '');
+  const slow = elapsed >= 75 && patient !== work.startedAt;
+
+  if (running) {
+    return (
+      <Card title={cv ? 'Reading your CV' : list ? 'Building your school list' : 'Thinking'} elapsed={elapsed}>
+        {cv ? (
+          <ul>
+            {work.fileName && <Row done={work.read}>{work.read ? `Text read from ${work.fileName}` : `Reading ${work.fileName}`}</Row>}
+            {work.status === 'running' && <Row done={work.saved}>{work.saved ? 'Your CV is saved' : 'Saving your CV'}</Row>}
+            {work.status === 'running' && <Row>Reading your background</Row>}
+          </ul>
+        ) : <ul><Row>{list ? 'Matching schools to your profile' : 'Writing a reply'}</Row></ul>}
+        {list && elapsed < 30 && <p className="pj-quiet-text">This can take a few minutes.</p>}
+        {work.cutOff && <p>Only part of your CV was read. Check the result, or paste the rest.</p>}
+        {cv && elapsed < 30 && <p className="pj-quiet-text">This can take a minute or more.</p>}
+        {elapsed >= 30 && !slow && <p className="pj-quiet-text">{cv && work.saved ? 'Still working. Your CV is saved, so nothing is lost if you reload.' : 'Still working.'}</p>}
+        {slow && (
+          <>
+            <p>Taking longer than usual.</p>
+            <div className="pj-row">
+              <button type="button" className="pj-btn" onClick={onRestart}>Try again</button>
+              <button type="button" className="pj-link" onClick={() => setPatient(work.startedAt)}>Keep waiting</button>
+            </div>
+          </>
+        )}
+      </Card>
+    );
+  }
+  if (work.status === 'cut') {
+    return <Card title="This answer was cut short."><div className="pj-row"><button type="button" className="pj-btn" onClick={onRest}>Ask for the rest</button></div></Card>;
+  }
+  if (work.status === 'unread') {
+    return (
+      <Card title={work.problem} tone="problem">
+        <div className="pj-row">
+          <button type="button" className="pj-btn pj-primary" onClick={onChoose}>Choose another file</button>
+          <button type="button" className="pj-link" onClick={onQuestions}>Answer three questions instead</button>
+        </div>
+      </Card>
+    );
+  }
+  const title = work.status === 'stopped' ? 'Stopped. Your message is kept.'
+    : cv ? 'I couldn’t finish reading your CV. It is saved.' : work.problem || 'Your message did not get a reply. It is kept.';
+  return (
+    <Card title={title} tone="problem">
+      <div className="pj-row">
+        <button type="button" className="pj-btn pj-primary" onClick={onRetry}>{work.status === 'failed' || cv ? 'Try again' : 'Send again'}</button>
+        {cv && <button type="button" className="pj-link" onClick={onChoose}>Choose another file</button>}
+        {cv && <button type="button" className="pj-link" onClick={onQuestions}>Answer three questions instead</button>}
+      </div>
+    </Card>
+  );
+}

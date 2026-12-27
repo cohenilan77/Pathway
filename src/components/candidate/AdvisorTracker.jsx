@@ -91,7 +91,7 @@ export default function AdvisorTracker({ tracker, name, reminders, now, onAsk, o
         </div>
       )}
       {timeline && (
-        <section>
+        <section className="pa-path">
           <div className="pa-hd"><h3>Path to applying</h3>{timeline.year && <span>{timeline.year}</span>}</div>
           {timeline.rows.length > 0 && (
             <div className="pa-plan">

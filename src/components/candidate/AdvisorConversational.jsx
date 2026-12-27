@@ -97,7 +97,7 @@ function contextualChips({ scores, programs, chosenSchools, narrative, narrative
 
 // What the advisor is doing right now, in a few words.
 function shortStatusLabel(message, elapsed) {
-  if (elapsed >= 60) return 'Almost done';
+  if (elapsed >= 60) return 'Still working';
   const text = String(message || '');
   if (/\b(cv|resume|résumé|file|document|transcript|upload)\b/i.test(text)) return 'Reading CV';
   if (/\b(school|schools|program|programs|university|universities|portfolio|match)\b/i.test(text)) return 'Checking schools';
@@ -302,7 +302,7 @@ export default function AdvisorConversational({
   setShowCvModal, cvText, narrative, setNarrative, chosenSchools, setChosenSchools, confirmTargetSchools, setCandTab, authUser, signOut,
   essays, tasks, completedTasks, setCompletedTasks, undergrad, setUndergradTaskStatus, plan,
   reminders, setReminders, openReminderId, setOpenReminderId, failedTurn, retryLastTurn, resumedQuestion,
-  column = false, hint = null, onHint, savedAnswers, history = text => text, payment = null, result = null, actions = null, firstVisit = false,
+  column = false, hint = null, onHint, savedAnswers, history = text => text, payment = null, result = null, actions = null, firstVisit = false, journey = null,
 }) {
   const bodyRef = useRef(null);
   const focusRef = useRef(null);
@@ -443,7 +443,7 @@ export default function AdvisorConversational({
   const prevCv = useRef(!!cvText);
   const prevChosen = useRef(chosenSchools?.length || 0);
   useEffect(() => {
-    if (!!cvText && !prevCv.current && lastUserText.startsWith('Here is my CV')) {
+    if (!journey && !!cvText && !prevCv.current && lastUserText.startsWith('Here is my CV')) {
       setMilestones(m => [...m, { id: `cv-${Date.now()}`, anchor: visibleChat.length, text: column ? 'CV saved. Your profile is up to date.' : 'CV saved — profile updated' }]);
     }
     prevCv.current = !!cvText;
@@ -658,12 +658,21 @@ export default function AdvisorConversational({
     return (
       <>
         <AdvisorColumn
-          view={{ visibleChat, lastIndex, milestones, markNotes, activeReminder, showNarrativeCTA, showProgramRecovery, showChips, chips, busy, input, cvText, failedTurn, reminderStep, showEndForNow, isUndergrad, category: profile?.category, firstName, resumedQuestion, reminders, now, hasPrograms, isConfirmed, programCount: normalizedPrograms.length, latestAiText, hint, savedAnswers, history, payment, result, firstVisit, waiting: isOpenQuestion(lastMessage) && (!scores || isIntakeQuestion(lastMessage.text)) }}
+          view={{ visibleChat, lastIndex, milestones, markNotes, activeReminder, showNarrativeCTA, showProgramRecovery, showChips, chips, busy, input, cvText, failedTurn, reminderStep, showEndForNow, isUndergrad, category: profile?.category, firstName, resumedQuestion, reminders, now, hasPrograms, isConfirmed, programCount: normalizedPrograms.length, latestAiText, hint, savedAnswers, history, payment, result: journey ? journey.renderResult() : result, firstVisit, waiting: isOpenQuestion(lastMessage) && (!scores || isIntakeQuestion(lastMessage.text)), journey }}
           on={{ hint: onHint, option: handleInlineOption, reply, send, retry: retryLastTurn, setInput, setReminderStep, setReminders, endChat: handleEndChat, cv: () => setShowCvModal(true), narrative: () => setShowNarrativeModal(true), schools: () => setCandTab('schools'), finishReminder, answerReminder, closeReminder, moveReminder: id => { setReminders(list => moveReminder(list, id, tomorrowMorning())); setOpenReminderId?.(null); } }}
-          parts={{ NumberAnswer, ToolStatusLine, openingLine, isAction: option => ACTION_OPTION.test(option), isUnsure: option => UNSURE_OPTION.test(option) }}
+          parts={{ NumberAnswer, ToolStatusLine, programList, openingLine, isAction: option => ACTION_OPTION.test(option), isUnsure: option => UNSURE_OPTION.test(option) }}
           bodyRef={bodyRef}
           inputRef={inputRef}
         />
+        {journey?.progressOpen && (
+          <>
+            <div className="pj-scrim" onClick={journey.closeProgress} />
+            <aside className="pj-drawer pa-root" aria-label="Your progress">
+              <header><h2>Progress</h2><button type="button" className="pj-link" onClick={journey.closeProgress} autoFocus>Close</button></header>
+              <div className="pa-track"><AdvisorTracker tracker={tracker} name={firstName} reminders={reminders} now={now} onAsk={prompt => { journey.closeProgress(); startAnswer(prompt); }} onToggle={toggleStep} onRemind={remindStep} /></div>
+            </aside>
+          </>
+        )}
         {narrativeModal}
       </>
     );

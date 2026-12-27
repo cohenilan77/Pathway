@@ -24,7 +24,8 @@ import { LANGUAGES } from '../../constants.js';
 import { downloadAsPdf, downloadAsDocx } from '../../lib/documentExport.js';
 import CandidateBell from './CandidateBell.jsx';
 import PlatformShell from '../platform/PlatformShell.jsx';
-import { usesPlatformShell } from '../../lib/platformShell.js';
+import { usesNewJourney, usesPlatformShell } from '../../lib/platformShell.js';
+import ChatShell from '../journey/ChatShell.jsx';
 import { useNow } from '../../lib/useNow.js';
 import { activeReminders } from '../../../lib/undergrad/candidate-view.js';
 import { getTrackConfig } from '../../trackConfig.js';
@@ -1416,6 +1417,75 @@ export default function CandidatePortal(props) {
     );
   }
 
+  const content = (
+        <ErrorBoundary resetKey={candTab}>
+        {candTab === 'dashboard' && <Dashboard {...props} onTalkToHuman={() => handleNavClick('chat')} />}
+        {!usesNewJourney(trackConfig.key) && (candTab === 'advisor' || candTab === 'studentProfile') && <Advisor {...props} openReminderId={openReminderId} setOpenReminderId={setOpenReminderId} />}
+        {candTab === 'analysis' && !isUndergrad && !useConsolidatedLayout && <Analysis {...props} />}
+
+        {/* Workspace — the re-homed destination for every old Undergrad output
+            page. Nothing here is new/rebuilt: same components, same props,
+            just presented behind one shared horizontal sub-nav. */}
+        {isUndergrad && WORKSPACE_TAB_KEYS.includes(candTab) && (
+          <WorkspaceHub tabs={WORKSPACE_TABS} activeKey={workspaceActiveKey} onSelect={setCandTab}>
+            {['analysis', 'universities', 'universityList'].includes(candTab) && <UndergradSchoolsPage {...props} />}
+            {candTab === 'ugRoadmap' && <UndergradRoadmap {...props} />}
+            {candTab === 'activities' && <UndergradJourneyPage type="activities" {...props} />}
+            {candTab === 'testing' && <UndergradJourneyPage type="testing" {...props} />}
+            {candTab === 'essays' && <EssayDocuments {...props} />}
+            {candTab === 'documents' && <DocumentDepositoryPage documents={documents} setCandTab={setCandTab} send={send} archiveDocument={archiveDocument} showToast={showToast} />}
+            {candTab === 'scholarships' && <Scholarships {...props} />}
+            {candTab === 'applications' && <UndergradJourneyPage type="applications" {...props} />}
+          </WorkspaceHub>
+        )}
+
+        {/* Grad/MBA/PhD/Personal Development Workspace consolidation — only
+            when useConsolidatedLayout is on for this track. Same three
+            components/props these tracks already render standalone below,
+            just presented behind one shared horizontal sub-nav, mirroring
+            the Undergrad block above. */}
+        {!isUndergrad && useConsolidatedLayout && GRAD_WORKSPACE_TAB_KEYS.includes(candTab) && (
+          <WorkspaceHub tabs={GRAD_WORKSPACE_TABS} activeKey={gradWorkspaceActiveKey} onSelect={setCandTab}>
+            {candTab === 'analysis' && <Analysis {...props} />}
+            {candTab === 'documents' && <Documents {...props} />}
+            {candTab === 'documentDepository' && <DocumentDepositoryPage documents={documents} setCandTab={setCandTab} send={send} archiveDocument={archiveDocument} showToast={showToast} />}
+            {candTab === 'scholarships' && <Scholarships {...props} />}
+          </WorkspaceHub>
+        )}
+
+        {/* Calendar stays a Dashboard deep-link (its mini-calendar card opens
+            this full tracker), not a Workspace tab, per the migration map. */}
+        {candTab === 'calendar' && isUndergrad && <UndergradTracker {...props} />}
+
+        {candTab === 'documents' && !isUndergrad && !useConsolidatedLayout && <Documents {...props} />}
+        {candTab === 'documentDepository' && !isUndergrad && !useConsolidatedLayout && <DocumentDepositoryPage documents={documents} setCandTab={setCandTab} send={send} archiveDocument={archiveDocument} showToast={showToast} />}
+        {candTab === 'community' && <CommunityHub {...props} />}
+        {candTab === 'settings' && <Settings {...props} />}
+        {candTab === 'chat' && hasChatAccess && (isUndergrad ? <LiveChatHub {...props} /> : <Chat {...props} />)}
+        </ErrorBoundary>
+  );
+
+  // The improved menu and chat layout: the same screens and rules, one centred chat.
+  if (usesNewJourney(trackConfig.key)) {
+    return (
+      <>
+        {needsCandidateDetailsConfirm(authUser, profile) && <ConfirmDetailsStep authUser={authUser} saveUserDetails={saveUserDetails} />}
+        <ChatShell
+          {...savedView(props)}
+          openReminderId={openReminderId} setOpenReminderId={setOpenReminderId} now={now}
+          navItems={navItems} isPlanLocked={isPlanLocked} onNav={handleNavClick} currentPlan={currentPlan}
+          name={name} initials={initials} greeting={`Good ${tod}, ${first}`} title={tabLabels[candTab]}
+          candidateAlerts={candidateAlerts} coachReminders={coachReminders} unreadReplies={unreadReplies}
+          bellKey={`pathway_candidate_alerts_${authUser?.id || authUser?.email || name}`}
+          onHelp={handleHelp} onSignOut={handleSignOut}
+        >
+          {content}
+        </ChatShell>
+        {showHelp && <HelpModal authToken={authToken} sessionId={sessionId} onClose={() => setShowHelp(false)} />}
+      </>
+    );
+  }
+
   return (
     <div className="pw-shell" style={{ display: 'flex', height: '100vh', overflow: 'hidden', background: 'linear-gradient(180deg,#f2f6ff 0%,#eef4ff 100%)', fontFamily: "'Albert Sans',system-ui,sans-serif", color: '#38456b', WebkitFontSmoothing: 'antialiased' }}>
       {/* First-run track picker (replaces the old opening chat "which path?" turn) */}
@@ -1593,51 +1663,7 @@ export default function CandidatePortal(props) {
           </div>
         </header>
 
-        <ErrorBoundary resetKey={candTab}>
-        {candTab === 'dashboard' && <Dashboard {...props} onTalkToHuman={() => handleNavClick('chat')} />}
-        {(candTab === 'advisor' || candTab === 'studentProfile') && <Advisor {...props} openReminderId={openReminderId} setOpenReminderId={setOpenReminderId} />}
-        {candTab === 'analysis' && !isUndergrad && !useConsolidatedLayout && <Analysis {...props} />}
-
-        {/* Workspace — the re-homed destination for every old Undergrad output
-            page. Nothing here is new/rebuilt: same components, same props,
-            just presented behind one shared horizontal sub-nav. */}
-        {isUndergrad && WORKSPACE_TAB_KEYS.includes(candTab) && (
-          <WorkspaceHub tabs={WORKSPACE_TABS} activeKey={workspaceActiveKey} onSelect={setCandTab}>
-            {['analysis', 'universities', 'universityList'].includes(candTab) && <UndergradSchoolsPage {...props} />}
-            {candTab === 'ugRoadmap' && <UndergradRoadmap {...props} />}
-            {candTab === 'activities' && <UndergradJourneyPage type="activities" {...props} />}
-            {candTab === 'testing' && <UndergradJourneyPage type="testing" {...props} />}
-            {candTab === 'essays' && <EssayDocuments {...props} />}
-            {candTab === 'documents' && <DocumentDepositoryPage documents={documents} setCandTab={setCandTab} send={send} archiveDocument={archiveDocument} showToast={showToast} />}
-            {candTab === 'scholarships' && <Scholarships {...props} />}
-            {candTab === 'applications' && <UndergradJourneyPage type="applications" {...props} />}
-          </WorkspaceHub>
-        )}
-
-        {/* Grad/MBA/PhD/Personal Development Workspace consolidation — only
-            when useConsolidatedLayout is on for this track. Same three
-            components/props these tracks already render standalone below,
-            just presented behind one shared horizontal sub-nav, mirroring
-            the Undergrad block above. */}
-        {!isUndergrad && useConsolidatedLayout && GRAD_WORKSPACE_TAB_KEYS.includes(candTab) && (
-          <WorkspaceHub tabs={GRAD_WORKSPACE_TABS} activeKey={gradWorkspaceActiveKey} onSelect={setCandTab}>
-            {candTab === 'analysis' && <Analysis {...props} />}
-            {candTab === 'documents' && <Documents {...props} />}
-            {candTab === 'documentDepository' && <DocumentDepositoryPage documents={documents} setCandTab={setCandTab} send={send} archiveDocument={archiveDocument} showToast={showToast} />}
-            {candTab === 'scholarships' && <Scholarships {...props} />}
-          </WorkspaceHub>
-        )}
-
-        {/* Calendar stays a Dashboard deep-link (its mini-calendar card opens
-            this full tracker), not a Workspace tab, per the migration map. */}
-        {candTab === 'calendar' && isUndergrad && <UndergradTracker {...props} />}
-
-        {candTab === 'documents' && !isUndergrad && !useConsolidatedLayout && <Documents {...props} />}
-        {candTab === 'documentDepository' && !isUndergrad && !useConsolidatedLayout && <DocumentDepositoryPage documents={documents} setCandTab={setCandTab} send={send} archiveDocument={archiveDocument} showToast={showToast} />}
-        {candTab === 'community' && <CommunityHub {...props} />}
-        {candTab === 'settings' && <Settings {...props} />}
-        {candTab === 'chat' && hasChatAccess && (isUndergrad ? <LiveChatHub {...props} /> : <Chat {...props} />)}
-        </ErrorBoundary>
+        {content}
       </div>
 
       {showHelp && <HelpModal authToken={authToken} sessionId={sessionId} onClose={() => setShowHelp(false)} />}

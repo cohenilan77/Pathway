@@ -37,7 +37,8 @@ import { isIntakeQuestion, isRequestText, isSchoolListRequest, wantsNewList } fr
 import { excludedFrom, exclusionChange, exclusionReply, keepReply, removalQuestion } from '../lib/exclusions.js';
 import { statedExclusions } from '../lib/intake-reading.js';
 import { withPlanner } from '../lib/planner.js';
-import { PLATFORM_SHELL, usesPlatformShell } from './lib/platformShell.js';
+import { JOURNEY_V2, PLATFORM_SHELL, usesNewJourney, usesPlatformShell } from './lib/platformShell.js';
+import { goalContext, goalState } from '../lib/goal.js';
 import { keepChosen, savedListTab } from '../lib/platform-view.js';
 import { followChoice } from '../lib/planner.js';
 import { CV_OPTION, CV_QUESTION, firstWorkQuestion, isCvQuestion, isOpeningQuestion, nextWorkQuestion, openingChoice, openingQuestion, saysNoCv, workField } from '../lib/first-visit.js';
@@ -80,7 +81,7 @@ const WELCOME_MESSAGE = {
 
 function buildInitialChat(language, name, profile) {
   // The platform shell asks what they are applying for in the chat itself.
-  if (usesPlatformShell(getTrackConfig(profile || {}).key)) {
+  if (usesNewJourney(getTrackConfig(profile || {}).key)) {
     const hello = language && language !== 'English' && WELCOME_MESSAGE[language] ? `${WELCOME_MESSAGE[language]}\n` : '';
     return [{ role: 'ai', channel: 'web', text: `${hello}${openingQuestion(name)}` }];
   }
@@ -522,6 +523,9 @@ export default function App() {
   // The turn that got no reply, so the candidate can send it again in one tap.
   const [failedTurn, setFailedTurn] = useState(null);
   const [retryTurn, setRetryTurn] = useState(null);
+  const [work, setWork] = useState(null); // What is being waited for, or what went wrong with it.
+  const abortRef = useRef(null);
+  const stoppedRef = useRef(false);
   // Set when a returning candidate lands on a question they had not answered.
   const [resumedQuestion, setResumedQuestion] = useState(false);
   const [override, setOverride] = useState(0);
@@ -696,7 +700,8 @@ export default function App() {
         const loadedEssays = data?.essays || {};
 
         const returnWelcomeKey = `pathway_return_welcome_${user?.id || data?.sessionId || 'candidate'}`;
-        const returnMessage = sessionStorage.getItem(returnWelcomeKey) ? null : buildReturningCandidateMessage({
+        // The new journey says where they are in its goal line; no welcome line is added.
+        const returnMessage = sessionStorage.getItem(returnWelcomeKey) || usesNewJourney(getTrackConfig(loadedProfile || {}).key) ? null : buildReturningCandidateMessage({
           user,
           profile: loadedProfile,
           scores: loadedScores,
@@ -709,12 +714,12 @@ export default function App() {
           chat: loadedChat,
           undergrad: data?.undergrad,
           plan: user?.plan || 'free',
-          step: usesPlatformShell(getTrackConfig(loadedProfile || {}).key)
+          step: usesNewJourney(getTrackConfig(loadedProfile || {}).key)
             ? nextStep({ ...savedView(data || {}), profile: loadedProfile, plan: user?.plan || 'free', planRequest: openRequest }) : undefined,
         });
         setChat(returnMessage ? [...loadedChat, { role: 'ai', channel: 'web', text: returnMessage }] : loadedChat);
         // Nothing was left unfinished on the day the new plan starts.
-        const switchedOn = usesPlatformShell(getTrackConfig(loadedProfile || {}).key) && justSwitchedOn(loadedProfile, user?.plan || 'free');
+        const switchedOn = usesNewJourney(getTrackConfig(loadedProfile || {}).key) && justSwitchedOn(loadedProfile, user?.plan || 'free');
         if (switchedOn) sessionStorage.setItem(returnWelcomeKey, '1');
         if (!switchedOn && !sessionStorage.getItem(returnWelcomeKey) && loadedChat.length > 1 && hasPendingQuestion(loadedChat)) {
           setResumedQuestion(true);
@@ -723,6 +728,13 @@ export default function App() {
         if (returnMessage) sessionStorage.setItem(returnWelcomeKey, '1');
         setReminders(normalizeReminders(data?.reminders));
         setFailedTurn(null);
+        // A message still unanswered shows its waiting, failed or stopped card.
+        setWork(null);
+        const unanswered = loadedChat.filter(m => m.role === 'user' || m.role === 'ai').at(-1);
+        if (unanswered?.role === 'user' && unanswered.sourceMessageId?.startsWith('u-') && usesNewJourney(getTrackConfig(loadedProfile || {}).key)) {
+          const kind = isCvSubmissionMessage(unanswered.text) ? 'cv' : 'message';
+          setWork({ kind, rid: unanswered.sourceMessageId.slice(2), text: unanswered.text, startedAt: unanswered.at || Date.now(), status: unanswered.state || 'running', resumed: !unanswered.state, saved: true });
+        }
         setSessionId(data?.sessionId || createSessionId());
         setProfile(loadedProfile);
         setScores(loadedScores);
@@ -973,7 +985,7 @@ export default function App() {
     setTasks(null); setCompletedTasks({});
     setPrograms(null); setChosenSchools(null); setCvText(''); setCvFile(null); setEssayText(''); setEssaySchool('');
     setEssayQuestion(''); setRewriteNote(null); setEssays({}); setDocuments([]); setInterviews({});
-    setInsights(null); setEssayReviews({}); setReviewError(null); setPlanner({}); setNarrative(null); setNarrativeText(null); setNarrativeTextUpdatedAt(null); setNarrativeCoaching(null); setStrategy(null); setUndergrad(null); setReminders([]); setFailedTurn(null); setOverride(0);
+    setInsights(null); setEssayReviews({}); setReviewError(null); setPlanner({}); setNarrative(null); setNarrativeText(null); setNarrativeTextUpdatedAt(null); setNarrativeCoaching(null); setStrategy(null); setUndergrad(null); setReminders([]); setFailedTurn(null); setWork(null); setOverride(0);
     if (auth?.token) {
       sessionSaver.reset(auth.token, { sessionId: nextSessionId, staffEdits });
     }
@@ -1031,6 +1043,7 @@ export default function App() {
     if (exclusion) setProfile(currentProfile);
 
     // The first visit's own questions are fixed, so no AI is called for them.
+    const guided = usesNewJourney(getTrackConfig(profile || {}).key);
     const inShell = usesPlatformShell(getTrackConfig(profile || {}).key);
     const lastSaid = [...chat].reverse().find(m => m.role === 'ai')?.text || '';
     const answerLocally = (reply, patch) => {
@@ -1043,7 +1056,7 @@ export default function App() {
       const reply = keepReply(raw_t, lastSaid) || removalQuestion(raw_t, excludedFrom(profile));
       if (reply) { answerLocally(reply); return; }
     }
-    const atOpening = inShell && !profile?.category && isOpeningQuestion(lastSaid);
+    const atOpening = guided && !profile?.category && isOpeningQuestion(lastSaid);
     if (atOpening) {
       const choice = openingChoice(raw_t);
       if (choice && (choice.category === 'Graduate' || choice.category === 'Postgraduate / Doctoral')) {
@@ -1052,12 +1065,12 @@ export default function App() {
         return;
       }
     }
-    if (inShell && isCvQuestion(lastSaid)) {
+    if (guided && isCvQuestion(lastSaid)) {
       if (raw_t === CV_OPTION) { setShowCvModal(true); return; }
       if (saysNoCv(raw_t)) { answerLocally(firstWorkQuestion(), { noCv: true }); return; }
     }
     let workPatch = null;
-    if (inShell && profile?.firstVisit && workField(lastSaid) && !raw_t.includes('?')) {
+    if (guided && profile?.firstVisit && workField(lastSaid) && !raw_t.includes('?')) {
       workPatch = workAnswer(lastSaid, raw_t);
       const next = nextWorkQuestion(lastSaid);
       if (workPatch && next) { answerLocally(next, workPatch); return; }
@@ -1108,7 +1121,7 @@ export default function App() {
       }
       if (choice) {
         graduateDegreeProfile = { ...(profile || {}), category: 'Graduate', degree: choice.degree };
-        if (inShell && profile?.firstVisit) { answerLocally(CV_QUESTION, graduateDegreeProfile); return; }
+        if (guided && profile?.firstVisit) { answerLocally(CV_QUESTION, graduateDegreeProfile); return; }
       }
     }
 
@@ -1220,7 +1233,8 @@ export default function App() {
     // The school list is part of the free plan, so offer it before any upgrade.
     const upgradeMessage = isUndergradCandidate ? PLAN_UPGRADE_MESSAGE_UNDERGRAD
       : validateProgramList(programs).count ? PLAN_UPGRADE_MESSAGE : LIST_WAITING_PROMPT;
-    if (plan === 'free' && freeExhausted && !isTargetSelection && !requestsFirstProgramList) {
+    const isCorrection = guided && /^correct this:/i.test(raw_t);
+    if (plan === 'free' && freeExhausted && !isTargetSelection && !requestsFirstProgramList && !isCorrection) {
       const reply = exclusion ? exclusionReply(exclusion, { hasList: !!programs?.length }) : upgradeMessage;
       setChat(prev => [...prev, { role: 'user', channel: 'web', text: raw_t }, { role: 'ai', channel: 'web', text: reply }]);
       setInput('');
@@ -1236,18 +1250,37 @@ export default function App() {
     // saved — handled deterministically by confirmTargetSchools() and by the
     // parsed <CHOSEN_SCHOOLS> handling below.
 
-    const userMsg = { role: 'user', channel: 'web', text: t };
+    // What the person is waiting for. A request has one id from the page to the
+    // server and back, and a retry keeps it, so nothing appears twice.
+    const journey = usesNewJourney(getTrackConfig(requestProfile || {}).key);
+    const requestId = requestExtras.requestId || globalThis.crypto?.randomUUID?.() || `req-${Date.now()}`;
+    const userMsg = journey
+      ? { role: 'user', channel: 'web', text: t, sourceMessageId: `u-${requestId}`, at: Date.now() }
+      : { role: 'user', channel: 'web', text: t };
     // If re-submitting CV, replace the previous CV message to avoid duplicates in context
     const isCvSubmission = isCvSubmissionMessage(t);
     const baseChat = isCvSubmission
       ? chat.filter(m => !(m.role === 'user' && m.text.startsWith('Here is my CV')))
       : chat;
-    const newChat = [...baseChat, userMsg];
+    const asked = journey ? chat.findIndex(m => m.sourceMessageId === userMsg.sourceMessageId) : -1;
+    const newChat = asked >= 0 ? [...chat.slice(0, asked), userMsg] : [...baseChat, userMsg];
     setChat(newChat);
     setInput('');
     setFailedTurn(null);
     setResumedQuestion(false);
     setBusy(true);
+
+    stoppedRef.current = false;
+    // The message is marked so that a reload shows the same failed or stopped card.
+    const markAsked = state => setChat(prev => prev.map(m => (m.sourceMessageId === userMsg.sourceMessageId ? { ...m, state } : m)));
+    if (journey) {
+      setWork(prev => ({
+        ...(isCvSubmission && prev?.status === 'reading' ? prev : {}),
+        kind: isCvSubmission ? 'cv' : 'message', status: 'running', rid: requestId,
+        startedAt: isCvSubmission && prev?.status === 'reading' ? prev.startedAt : userMsg.at, text: t, extras: requestExtras,
+      }));
+      if (isCvSubmission) setProfile(prev => (prev ? { ...prev, notice: null } : prev));
+    }
 
     // School-list requests run AdvisorAgent's up-to-4-attempt retry loop
     // server-side (api/advisor.js / api/chat.js maxDuration is 280s on
@@ -1256,7 +1289,8 @@ export default function App() {
     // ceiling plus a small buffer instead of aborting before the server
     // itself could have finished.
     const SCHOOL_LIST_TIMEOUT_MS = 290000;
-    const ADVISOR_TIMEOUT_MS = 90000;
+    const ADVISOR_TIMEOUT_MS = journey ? 100000 : 90000;
+    const CV_TIMEOUT_MS = 180000;
     const isSchoolListTimeoutPhase = requestsFirstProgramList || explicitRegenerateProgramList;
     // Reading a CV is two model steps on the server, so it gets the same limit.
     const allowsLongWait = isSchoolListTimeoutPhase || isCvSubmission;
@@ -1264,6 +1298,7 @@ export default function App() {
     if (scores && (isExplicitListRequest || explicitRegenerateProgramList)) setBuildingList(true);
 
     const controller = new AbortController();
+    abortRef.current = controller;
     const timeoutId = setTimeout(() => {
       console.warn('[program-list]', {
         event: 'frontend_request_timeout',
@@ -1271,7 +1306,7 @@ export default function App() {
         phase: isSchoolListTimeoutPhase ? (requestsFirstProgramList ? 'first_request' : 'explicit_regenerate') : 'continuation',
       });
       controller.abort();
-    }, allowsLongWait ? SCHOOL_LIST_TIMEOUT_MS : ADVISOR_TIMEOUT_MS);
+    }, journey && isCvSubmission ? CV_TIMEOUT_MS : allowsLongWait ? SCHOOL_LIST_TIMEOUT_MS : ADVISOR_TIMEOUT_MS);
 
     try {
       const stage = buildStageContext(stepIdx, requestProfile, scores, programs, essays, tasks, strengths, chat[0]?.timestamp, weaknesses);
@@ -1290,11 +1325,22 @@ export default function App() {
         }
       }
 
+      if (journey && !isCvSubmission) {
+        systemContext += goalContext({ profile: requestProfile, scores, programs, chosenSchools, narrative, narrativeText, cvText, essays, interviews, tasks, completedTasks, plan, chat: newChat });
+      }
+      // The CV is saved before the slow part, and the screen says so.
+      if (journey && isCvSubmission) {
+        await new Promise(resolve => setTimeout(resolve, 60));
+        const saved = await Promise.race([sessionSaver.flush(), new Promise(resolve => setTimeout(() => resolve('late'), 8000))]);
+        setWork(prev => prev && { ...prev, saved: saved === 'saved' });
+      }
+
       const callAdvisor = () => fetch('/api/advisor', {
         method: 'POST',
         signal: controller.signal,
         headers: {
           'Content-Type': 'application/json',
+          'X-Request-Id': requestId,
           ...(auth?.token ? { Authorization: `Bearer ${auth.token}` } : {}),
         },
         body: JSON.stringify({
@@ -1424,7 +1470,7 @@ export default function App() {
         }
         let programListFailure = false;
         // Only the redesigned screens can show a school kept from an earlier list.
-        const keepsChoices = !isUndergrad && usesPlatformShell(getTrackConfig(parsed.profile || requestProfile || {}).key);
+        const keepsChoices = !isUndergrad && usesNewJourney(getTrackConfig(parsed.profile || requestProfile || {}).key);
         if (parsed.programs?.length) {
           const programCalibration = {
             scores: parsed.scores || scores,
@@ -1602,19 +1648,37 @@ export default function App() {
           }).state);
         }
 
+        if (journey) {
+          setWork(data.metadata?.cutOff && !isCvSubmission ? { kind: 'message', status: 'cut' } : null);
+        }
         setChat(prev => {
           // Every message gets a visible reply, even when it repeats the last one.
           const last = prev[prev.length - 1];
+          if (journey) {
+            const id = `a-${requestId}`;
+            const reply = { role: 'ai', channel: 'web', text: displayText.replace(/[^.!?\n]*\bAnalysis tab\b[^.!?\n]*[.!?]?/g, '').trim() || 'Your school list is ready below.', sourceMessageId: id };
+            return prev.some(m => m.sourceMessageId === id) ? prev.map(m => (m.sourceMessageId === id ? reply : m)) : [...prev, reply];
+          }
           return last?.role === 'ai' && last.text === displayText
             ? prev
             : [...prev, { role: 'ai', channel: 'web', text: displayText }];
         });
+      } else if (journey) {
+        markAsked('failed');
+        setWork(prev => ({ ...prev, status: 'failed' }));
       } else {
         const message = 'Your message did not get a reply. Nothing is lost, please try again.';
         setChat(prev => [...prev, { role: 'ai', channel: 'web', text: message }]);
         setFailedTurn({ text: t, extras: requestExtras, message });
       }
     } catch (error) {
+      if (journey) {
+        // A lost connection says nothing about the server, which may still answer.
+        const lost = !stoppedRef.current && (error?.name === 'AbortError' || error?.name === 'TypeError');
+        if (!lost) markAsked(stoppedRef.current ? 'stopped' : 'failed');
+        setWork(prev => prev && { ...prev, status: stoppedRef.current ? 'stopped' : lost ? 'running' : 'failed', resumed: lost, problem: error?.userMessage });
+        return;
+      }
       const message = buildAdvisorFallbackMessage({
         errorName: error?.name,
         userMessage: error?.userMessage,
@@ -1719,6 +1783,154 @@ export default function App() {
       extraText: [sourceBundle.pastedText, sourceBundle.additionalText].filter(Boolean).join('\n\n'),
     });
   }, [cvDraft, cvFileTextDraft, cvFileDraft, cvExtra, send, saveDocument]);
+
+  const attachCv = useCallback(async (file) => {
+    if (!file || busy) return;
+    const ext = file.name.split('.').pop().toLowerCase();
+    const card = { kind: 'cv', fileName: file.name, size: file.size };
+    const fail = (problem) => setWork({ ...card, status: 'unread', problem });
+    if (file.size > MAX_UPLOAD_BYTES) { fail('That file is over 3 MB. Choose a smaller PDF or Word file.'); return; }
+    if (!['pdf', 'docx', 'txt', 'rtf'].includes(ext)) { fail('Choose a PDF or a Word (.docx) file.'); return; }
+    stoppedRef.current = false;
+    setWork({ ...card, status: 'reading', startedAt: Date.now() });
+    setBusy(true);
+    let text = '';
+    let stored = { name: file.name, size: file.size, type: file.type || 'text/plain' };
+    let cutOff = false;
+    try {
+      if (ext === 'pdf' || ext === 'docx') {
+        const mediaType = ext === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+        const base64 = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result).split(',')[1]);
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+        const controller = new AbortController();
+        abortRef.current = controller;
+        const timer = setTimeout(() => controller.abort(), 100000);
+        const res = await fetch('/api/parse-file', {
+          method: 'POST', signal: controller.signal,
+          headers: { 'Content-Type': 'application/json', 'X-Request-Id': globalThis.crypto?.randomUUID?.() || `file-${Date.now()}`, ...(auth?.token ? { Authorization: `Bearer ${auth.token}` } : {}) },
+          body: JSON.stringify({ base64, mediaType, fileName: file.name, conversationId: sessionId }),
+        }).finally(() => clearTimeout(timer));
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'unreadable');
+        text = String(data.text || '');
+        stored = data.file || { name: file.name, size: file.size, type: mediaType };
+        cutOff = !!data.cutOff;
+      } else text = await file.text();
+    } catch {
+      setBusy(false);
+      if (stoppedRef.current) setWork({ ...card, status: 'unread', problem: 'Stopped. Your file was not sent.' });
+      else fail(`We could not read ${file.name}. Choose it again, or another file.`);
+      return;
+    }
+    setBusy(false);
+    if (text.trim().length < 200) { fail(`There was too little text in ${file.name} to read. It may be a scanned picture.`); return; }
+    const bundle = buildProfileSourceBundle({ fileText: text });
+    setCvText(bundle.combinedOriginal);
+    setCvFile(stored);
+    saveDocument({ name: stored.name || file.name, type: 'resume', source: 'Upload', status: 'Ready', text: bundle.combinedOriginal, file: stored, linkedWorkflow: 'my_cv' });
+    setWork(prev => ({ ...prev, read: true, cutOff }));
+    send(bundle.advisorMessage, { profileSources: bundle, cvExtraction: bundle.fileText, extraText: '' });
+  }, [busy, auth?.token, sessionId, saveDocument, send]);
+
+  const stopWork = useCallback(() => { stoppedRef.current = true; abortRef.current?.abort(); }, []);
+
+  const fetchSaved = useCallback(async () => fetch('/api/session', { headers: { Authorization: `Bearer ${auth?.token}` } })
+    .then(res => (res.ok ? res.json() : null)).then(body => body?.data || null).catch(() => null), [auth?.token]);
+
+  // The reply the server kept for a request, shown if it has arrived.
+  const showSavedReply = useCallback(async (rid) => {
+    const data = await fetchSaved();
+    const reply = data?.chat?.find(m => m.sourceMessageId === `a-${rid}`);
+    if (!reply) return false;
+    await refreshSession();
+    setChat(prev => {
+      if (prev.some(m => m.sourceMessageId === reply.sourceMessageId)) return prev;
+      const at = prev.findIndex(m => m.sourceMessageId === `u-${rid}`);
+      return at < 0 ? [...prev, reply] : [...prev.slice(0, at + 1), reply, ...prev.slice(at + 1)];
+    });
+    setWork(null);
+    return true;
+  }, [fetchSaved, refreshSession]);
+
+  const retryWork = useCallback(async () => {
+    if (busy || !work?.text || retryingRef.current) return;
+    retryingRef.current = true;
+    try {
+      // It may have arrived after all; then nothing is sent again.
+      if (await showSavedReply(work.rid)) return;
+      const bundle = isCvSubmissionMessage(work.text) && !work.extras?.profileSources
+        ? buildProfileSourceBundle({ pastedText: cvText }) : null;
+      setRetryTurn({ text: work.text, extras: { ...(work.extras || {}), ...(bundle ? { profileSources: bundle } : {}), requestId: work.rid } });
+    } finally { retryingRef.current = false; }
+  }, [busy, work, cvText, showSavedReply]);
+
+  // Waiting without a live request (after a reload, a second tab or a lost
+  // connection): the saved session is read until the reply is there.
+  useEffect(() => {
+    if (!work?.resumed || work.status !== 'running' || !auth?.token) return undefined;
+    const limit = work.kind === 'cv' ? 180000 : /school|portfolio|program/i.test(work.text) ? 290000 : 100000;
+    const check = async () => {
+      if (await showSavedReply(work.rid)) return;
+      if (Date.now() - work.startedAt > limit) setWork(prev => prev && { ...prev, status: 'failed' });
+    };
+    check();
+    const timer = setInterval(check, 4000);
+    return () => clearInterval(timer);
+  }, [work?.resumed, work?.status, work?.rid, auth?.token, showSavedReply]);
+
+  // A reply that arrives after Stop, or through another tab, closes the card.
+  useEffect(() => {
+    if (work?.rid && work.status !== 'running' && chat.some(m => m.sourceMessageId === `a-${work.rid}`)) setWork(null);
+  }, [chat, work]);
+
+  // Leaving while a file is being read loses it, so the browser asks first.
+  useEffect(() => {
+    if (work?.status !== 'reading') return undefined;
+    const warn = event => { event.preventDefault(); event.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [work?.status]);
+
+  // "Try again" on a request that is taking too long: it is stopped, then sent again.
+  const restartRef = useRef(false);
+  const restartWork = useCallback(() => { restartRef.current = true; stopWork(); }, [stopWork]);
+  useEffect(() => {
+    if (!restartRef.current || busy || !work || work.status === 'running' || work.status === 'reading') return;
+    restartRef.current = false;
+    retryWork();
+  }, [busy, work, retryWork]);
+
+  // A few personal sentences for the result card, asked for once the result is there.
+  const noticeAsked = useRef('');
+  useEffect(() => {
+    if (!auth?.token || !sessionHydrated || !scores || !cvText || profile?.notice || busy) return;
+    if (!usesNewJourney(getTrackConfig(profile || {}).key) || noticeAsked.current === cvText) return;
+    noticeAsked.current = cvText;
+    (async () => {
+      try {
+        await new Promise(resolve => setTimeout(resolve, 60));
+        await sessionSaver.flush();
+        const res = await fetch('/api/advisor', {
+          method: 'POST', signal: AbortSignal.timeout(30000),
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${auth.token}` },
+          body: JSON.stringify({ action: 'cv_notice', cvText, conversationId: sessionId }),
+        });
+        const data = await res.json();
+        if (data.notice) setProfile(prev => (prev ? { ...prev, notice: data.notice } : prev));
+      } catch { /* The card is complete without it. */ }
+    })();
+  }, [auth?.token, sessionHydrated, scores, cvText, profile, busy, sessionId, sessionSaver]);
+
+  // The furthest step reached is kept, so the goal line never goes back.
+  useEffect(() => {
+    if (!sessionHydrated || !profile?.category || !usesNewJourney(getTrackConfig(profile).key)) return;
+    const { current } = goalState({ profile, scores, programs, chosenSchools, narrative, narrativeText, cvText, essays, interviews, tasks, completedTasks, plan });
+    if (current > (profile.goalStep || 1)) setProfile(prev => (prev ? { ...prev, goalStep: current } : prev));
+  }, [sessionHydrated, profile, scores, programs, chosenSchools, narrative, narrativeText, cvText, essays, interviews, tasks, completedTasks, plan]);
 
   const handleFileUpload = useCallback((e) => {
     const file = e.target.files[0];
@@ -1880,8 +2092,8 @@ export default function App() {
   // The day a plan is switched on the advisor says where to begin, once. An
   // account first seen already paid is only recorded.
   useEffect(() => {
-    if (!PLATFORM_SHELL || !sessionHydrated || hydratedToken !== auth?.token || !profile?.category) return;
-    if (!usesPlatformShell(getTrackConfig(profile).key) || profile.lastSeenPlan === plan) return;
+    if (!(PLATFORM_SHELL || JOURNEY_V2) || !sessionHydrated || hydratedToken !== auth?.token || !profile?.category) return;
+    if (!usesNewJourney(getTrackConfig(profile).key) || profile.lastSeenPlan === plan) return;
     const seen = profile.lastSeenPlan;
     setProfile(prev => ({ ...(prev || {}), lastSeenPlan: plan }));
     if (seen && planRank(plan) > planRank(seen)) setChat(prev => [...prev, { role: 'ai', channel: 'web', text: firstPaidMessage(plan, profile, strategist) }]);
@@ -2049,7 +2261,7 @@ export default function App() {
     authUser: auth?.user || null, authToken: auth?.token || null, authError, authBusy, adminSecret,
     requiresOAuthDetails, saveUserDetails, saveProfileFields, updateAuthUser, setProfile,
     login, register, adminAuth,
-    go, signOut, send, sendIdleCheckin, submitCv, handleFileUpload, rewriteEssay, analyzeEssay, rewriteNote, undoRewrite, applySuggestion, dismissRewriteNote, strategistUnread, setStrategistUnread, selectEssaySchool, resetSession, showToast,
+    go, signOut, send, sendIdleCheckin, submitCv, handleFileUpload, work, setWork, attachCv, stopWork, retryWork, restartWork, rewriteEssay, analyzeEssay, rewriteNote, undoRewrite, applySuggestion, dismissRewriteNote, strategistUnread, setStrategistUnread, selectEssaySchool, resetSession, showToast,
     noop: () => showToast('This section is coming soon.'),
     forgot: () => { setAuthError(''); setScreen('password-reset'); },
   };
