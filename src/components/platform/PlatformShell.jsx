@@ -365,7 +365,7 @@ export default function PlatformShell(props) {
   let screen;
   if (work === 'plan') {
     screen = (
-      <PlanScreen {...props} essaysLocked={isPlanLocked('documents')} plan={plan} onMove={moveTask} onTask={changeTask} onDone={finishTask} onLimit={value => { remember({ changes: { limit: planner?.limit ?? null } }); savePlan({ limit: value }); }}
+      <PlanScreen {...props} step={step} onStep={takeStep} essaysLocked={isPlanLocked('documents')} plan={plan} onMove={moveTask} onTask={changeTask} onDone={finishTask} onLimit={value => { remember({ changes: { limit: planner?.limit ?? null } }); savePlan({ limit: value }); }}
         intro={<>
           {result}
           {/* On a phone the advisor is a tab away, so the plan offer is here too. */}

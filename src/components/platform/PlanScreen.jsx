@@ -80,7 +80,7 @@ function Detail({ task, row, now, reminders, setReminders, onMove, onTask, onDon
   );
 }
 
-export default function PlanScreen({ plan, now, sessionLoading, planner, savePlanner, reminders, setReminders, onMove, onTask, onDone, onLimit, onUndo, canUndo, problem, onOpenEssay, onProfile, onSchools, onAsk, intro, essaysLocked }) {
+export default function PlanScreen({ plan, now, sessionLoading, planner, savePlanner, reminders, setReminders, onMove, onTask, onDone, onLimit, onUndo, canUndo, problem, onOpenEssay, onProfile, onSchools, onAsk, step, onStep, intro, essaysLocked }) {
   const [open, setOpen] = useState(null);
   const [drag, setDrag] = useState(null);
   const gesture = useRef(null);
@@ -149,9 +149,12 @@ export default function PlanScreen({ plan, now, sessionLoading, planner, savePla
         {intro}
         {head}
         <div className="pp-empty">
-          <p>Nothing to plan yet. Choose your schools and your tasks appear here.</p>
+          {/* Before there are schools, the plan names the same first step as the rest of the product. */}
+          <p>{step && step.id !== 'choose' ? `Nothing to plan yet. First: ${step.title.charAt(0).toLowerCase()}${step.title.slice(1)}.` : 'Nothing to plan yet. Choose your schools and your tasks appear here.'}</p>
           <div className="pp-row">
-            <button type="button" className="pp-btn pp-primary" onClick={onSchools}>Go to Schools</button>
+            {step && step.id !== 'choose'
+              ? <button type="button" className="pp-btn pp-primary" onClick={onStep}>{step.actionLabel}</button>
+              : <button type="button" className="pp-btn pp-primary" onClick={onSchools}>Go to Schools</button>}
             <button type="button" className="pp-btn" onClick={onAsk}>Ask the advisor</button>
           </div>
         </div>
