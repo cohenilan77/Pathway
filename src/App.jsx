@@ -454,7 +454,11 @@ export default function App() {
   const [toast, setToast] = useState('');
   const [chat, setChat] = useState(INITIAL_CHAT);
   const [sessionId, setSessionId] = useState(createSessionId);
-  const [input, setInput] = useState('');
+  // A reply typed in a tab that had to reload comes back in the box.
+  const [input, setInput] = useState(() => sessionStorage.getItem('pathway_unsent') || '');
+  useEffect(() => { sessionStorage.removeItem('pathway_unsent'); }, []);
+  const typedRef = useRef('');
+  typedRef.current = input;
   const [busy, setBusy] = useState(false);
   const [profile, setProfile] = useState(null);
   const [scores, setScores] = useState(null);
@@ -533,6 +537,16 @@ export default function App() {
     const updates = sessionSaver.absorb(latest, local, sent);
     const setters = { chat: setChat, profile: setProfile, scores: setScores, strengths: setStrengths, weaknesses: setWeaknesses, tasks: setTasks, programs: setPrograms, chosenSchools: setChosenSchools, essays: setEssays, documents: setDocuments, interviews: setInterviews, insights: setInsights, narrative: setNarrative, narrativeText: setNarrativeText, narrativeTextUpdatedAt: setNarrativeTextUpdatedAt, narrativeCoaching: setNarrativeCoaching, strategy: setStrategy };
     for (const [field, value] of Object.entries(updates)) setters[field]?.(value);
+    if (updates.editor) {
+      setEssayText(updates.editor.text);
+      setEssayQuestion(updates.editor.question);
+    }
+    if (updates.otherDraft) {
+      // Typing here stays in the editor; the version saved elsewhere is kept too.
+      const { school, text } = updates.otherDraft;
+      saveDocument({ name: `Other version - Essay - ${school}`, type: 'essay', source: 'Another tab', status: 'Ready', text, linkedSchool: school, linkedWorkflow: 'essay_editor' });
+      showToast('This essay also changed elsewhere. That version is in Documents.');
+    }
     if (updates.scores?.overall !== undefined) setOverride(latest.override || updates.scores.overall);
     const failed = failedTurnRef.current;
     if (!local.scores && updates.scores && failed && !busyRef.current) {
@@ -548,7 +562,11 @@ export default function App() {
         applyStaffUpdatesRef.current?.(body, token);
         if (body?.latest) applyLatestRef.current?.(body.latest, token, sent);
       },
-      onStale: () => window.location.reload(),
+      onStale: ({ unsent }) => {
+        const keep = [unsent, typedRef.current].filter(Boolean).join('\n');
+        if (keep) sessionStorage.setItem('pathway_unsent', keep);
+        window.location.reload();
+      },
     });
   }
   const sessionSaver = sessionSaverRef.current;

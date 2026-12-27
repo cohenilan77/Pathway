@@ -174,3 +174,57 @@ test('a newer server copy is shown, but never over unsaved or just-sent work', (
   assert.equal(updates.chat, undefined);
   assert.equal(saver.stateVersion(), 4);
 });
+
+const essay = (text) => ({ Wharton: { question: 'Why MBA?', text } });
+const openEditor = () => {
+  const { saver } = harness();
+  saver.setBase({ essays: essay('Version one'), essaySchool: 'Wharton', essayText: 'Version one' });
+  return saver;
+};
+const newer = { essays: essay('Version two'), stateVersion: 2 };
+
+test('an untouched essay editor follows a newer copy of its essay', () => {
+  const updates = openEditor().absorb(newer, { essays: essay('Version one'), essaySchool: 'Wharton', essayText: 'Version one' });
+  assert.deepEqual(updates.editor, { text: 'Version two', question: 'Why MBA?' });
+  assert.equal(updates.otherDraft, undefined);
+});
+
+test('typing is left in the editor and the newer copy is handed back to keep', () => {
+  const updates = openEditor().absorb(newer, { essays: essay('Version one'), essaySchool: 'Wharton', essayText: 'Typed here' });
+  assert.equal(updates.editor, undefined);
+  assert.deepEqual(updates.otherDraft, { school: 'Wharton', text: 'Version two' });
+});
+
+test('an essay that did not change elsewhere leaves the editor alone', () => {
+  const updates = openEditor().absorb({ essays: essay('Version one'), stateVersion: 2 }, { essays: essay('Version one'), essaySchool: 'Wharton', essayText: 'Typed here' });
+  assert.equal(updates.editor, undefined);
+  assert.equal(updates.otherDraft, undefined);
+});
+
+for (const [name, statuses] of [['once', [500]], ['twice', [500, 500]]]) {
+  test(`"New session" during a save that fails is still sent (failing ${name})`, async () => {
+    const { saver, sent, seen } = harness(statuses, { latency: 10 });
+    saver.schedule('a', { n: 1 });
+    saver.flush();
+    await tick(2);
+    saver.reset('a', { n: 2 });
+    await tick(90);
+    assert.equal(sent.at(-1).data, 2);
+    assert.equal(seen.at(-1), 'saved');
+    assert.equal(seen.includes('failed'), name === 'twice');
+  });
+}
+
+test('a replaced tab is told which typed messages were never saved', async () => {
+  const told = [];
+  const saver = createSessionSaver({
+    delayMs: 1,
+    fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({ ok: true, stale: true }) }),
+    onStale: (info) => told.push(info),
+  });
+  const chat = [{ role: 'user', text: 'yes' }, { role: 'ai', text: 'Tell me more.' }];
+  saver.setBase({ chat });
+  saver.schedule('a', { chat: [...chat, { role: 'ai', text: 'Welcome back.' }, { role: 'user', text: 'yes' }, { role: 'user', text: 'and this' }] });
+  await saver.flush();
+  assert.deepEqual(told, [{ unsent: 'yes\nand this' }]);
+});

@@ -7,7 +7,8 @@
 //
 // onSaved receives the server's answer and the changes it accepted.
 // onStatus receives 'saved' | 'failed' | 'signed-out' | 'too-large'.
-// onStale is called when this tab belongs to a session that has been replaced.
+// onStale is called when this tab belongs to a session that has been replaced,
+// with the typed messages the server never accepted.
 import { diffSession, mergeSession, same } from '../../lib/session-merge.js';
 
 // Browsers allow a request to outlive the page only up to 64 KB.
@@ -36,6 +37,18 @@ export function createSessionSaver({
 
   const clearTimer = () => { clearTimeout(timer); timer = null; };
 
+  // What the person typed that the server never accepted.
+  function unsentMessages(chat) {
+    const key = (message) => `${message?.role}|${message?.text}`;
+    const held = new Map();
+    for (const message of base.chat || []) held.set(key(message), (held.get(key(message)) || 0) + 1);
+    return (chat || []).filter((message) => {
+      const left = held.get(key(message)) || 0;
+      held.set(key(message), left - 1);
+      return left <= 0 && message?.role === 'user';
+    }).map((message) => message.text).join('\n');
+  }
+
   async function post(job, { onlyIfSmall = false } = {}) {
     const { token, data, reset } = job;
     const { staffEdits, ...fields } = data;
@@ -56,7 +69,7 @@ export function createSessionSaver({
       });
       if (res.ok) {
         const answer = await res.json?.().catch(() => null);
-        if (answer?.stale) { onStale(); return 'stale'; }
+        if (answer?.stale) { onStale({ unsent: unsentMessages(fields.chat) }); return 'stale'; }
         if (reset) base = { ...fields };
         else for (const field of Object.keys(changes)) base[field] = fields[field];
         if (!answer?.latest) {
@@ -88,7 +101,10 @@ export function createSessionSaver({
         continue;
       }
       if (pending && !job.reset) continue; // A newer version is waiting; try that instead.
-      if (job.cancelled) return status;
+      if (job.cancelled) {
+        if (replacement || pending) continue; // "New session" replaced it; send that.
+        return status;
+      }
       if (!job.reset) pending = job;
       if (status === 'failed') {
         clearTimer();
@@ -149,6 +165,15 @@ export function createSessionSaver({
       const mine = diffSession(base, local);
       const updates = {};
       let chatHeld = false;
+      // The essay in the editor, against what this tab last knew of it.
+      const school = local.essaySchool;
+      const known = base.essays?.[school]?.text || '';
+      const theirs = school ? latest?.essays?.[school] : null;
+      const typed = local.essayText || '';
+      if (theirs && (theirs.text || '') !== known && (theirs.text || '') !== typed) {
+        if (!typed || typed === known) updates.editor = { text: theirs.text || '', question: theirs.question || '' };
+        else updates.otherDraft = { school, text: theirs.text || '' };
+      }
       for (const field of SHARED_FIELDS) {
         if (latest?.[field] === undefined) continue;
         if (field === 'chat') {
