@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { PLAN_CATALOG } from '../../../lib/plan-catalog.js';
 import { renderFormattedText } from '../../lib/formatText.jsx';
 import { saveBlob, downloadAsPdf, downloadAsDocx } from '../../lib/documentExport.js';
 import { chatT, chatDir, formatChatDate } from '../../lib/chatI18n.js';
@@ -105,6 +106,34 @@ function AdminMetricCard({ label, value, color = '#141b34', detail }) {
       <div style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: '.5px', color: '#9098b5', marginBottom: 8, position: 'relative' }}>{label}</div>
       <div style={{ fontSize: 28, fontWeight: 800, color, lineHeight: 1, position: 'relative' }}>{value}</div>
       {detail && <div style={{ fontSize: 12, color: '#9098b5', marginTop: 8, position: 'relative' }}>{detail}</div>}
+    </div>
+  );
+}
+
+export function PlanRequestsCard({ requests, canHandle, onHandle }) {
+  return (
+    <div style={{ ...cardShell, padding: 24 }}>
+      <SectionTitle eyebrow="UPGRADES" title="Plan Requests" />
+      {!requests.length && <div style={{ fontSize: 13, color: '#6b7392' }}>No plan requests yet.</div>}
+      {requests.map((request) => (
+        <div key={request.id} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, padding: '11px 0', borderTop: '1px solid #f1eadd', fontSize: 13 }}>
+          <div style={{ flex: 1, minWidth: 220 }}>
+            <div style={{ fontWeight: 800, color: '#141b34' }}>{request.name || request.email}</div>
+            <div style={{ color: '#6b7392' }}>
+              {[request.contactEmail || request.email, request.phone].filter(Boolean).join(' · ')}
+            </div>
+            {request.message && <div style={{ color: '#6b7392' }}>{request.message}</div>}
+          </div>
+          <div style={{ fontWeight: 700, color: '#5b46e0' }}>{PLAN_CATALOG.find((plan) => plan.key === request.plan)?.name || request.plan}</div>
+          <div style={{ color: '#6b7392' }}>{new Date(request.createdAt).toLocaleString()}</div>
+          <div style={{ fontWeight: 700, color: request.status === 'new' ? '#c77f0a' : '#19c08a' }}>
+            {request.status === 'new' ? 'New' : 'Handled'}{request.emailSent ? '' : ' · email not sent'}
+          </div>
+          {canHandle && request.status === 'new' && (
+            <button onClick={() => onHandle(request.id)} style={{ ...btnGhost, padding: '6px 12px', fontSize: 12 }}>Mark handled</button>
+          )}
+        </div>
+      ))}
     </div>
   );
 }
@@ -265,6 +294,7 @@ export default function AdminPortal({ adminTab, setAdminTab, signOut, showToast,
   const [users, setUsers] = useState([]);
   const [usersLoading, setUsersLoading] = useState(false);
   const [usersError, setUsersError] = useState('');
+  const [planRequests, setPlanRequests] = useState([]);
   const [candidateSort, setCandidateSort] = useState({ column: 'candidate', direction: 'asc' });
   const [selectedUserId, setSelectedUserId] = useState(null);
   const [selectedData, setSelectedData] = useState(null); // { user, data }
@@ -323,12 +353,26 @@ export default function AdminPortal({ adminTab, setAdminTab, signOut, showToast,
     fetch('/api/admin-users', { headers: adminHeaders })
       .then(r => r.json())
       .then(d => {
-        if (d.users) setUsers(d.users);
+        if (d.users) { setUsers(d.users); setPlanRequests(d.planRequests || []); }
         else setUsersError(d.error || 'Failed to load candidates.');
       })
       .catch(() => setUsersError('Failed to load candidates.'))
       .finally(() => setUsersLoading(false));
   }, [adminSecret, authToken]);
+
+  const handlePlanRequest = async (requestId) => {
+    try {
+      const res = await fetch('/api/admin-user-action', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...adminHeaders },
+        body: JSON.stringify({ action: 'handle_plan_request', requestId }),
+      });
+      if (!res.ok) throw new Error('failed');
+      fetchUsers();
+    } catch {
+      showToast('Could not update the plan request.');
+    }
+  };
 
   const candidateUsers = users.filter(u => (u.role || 'candidate') === 'candidate');
   const consultantUsers = users.filter(u => u.role === 'consultant');
@@ -1060,6 +1104,8 @@ export default function AdminPortal({ adminTab, setAdminTab, signOut, showToast,
                   <AdminMetricCard key={kpi.label} {...kpi} value={usersLoading ? '...' : kpi.value} />
                 ))}
               </div>
+
+              <PlanRequestsCard requests={planRequests} canHandle={canManageUsers} onHandle={handlePlanRequest} />
 
               <div style={{ display: 'grid', gridTemplateColumns: 'minmax(280px,1fr) minmax(280px,1fr)', gap: 18 }}>
                 <div style={{ ...cardShell, padding: 24 }}>

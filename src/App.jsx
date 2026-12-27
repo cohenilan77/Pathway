@@ -1802,7 +1802,7 @@ export default function App() {
         </div>
       )}
 
-      {showContactModal && <ContactModal onClose={() => setShowContactModal(false)} profile={profile} user={auth?.user} requestedPlan={showContactModal} />}
+      {showContactModal && <ContactModal onClose={() => setShowContactModal(false)} profile={profile} user={auth?.user} token={auth?.token} requestedPlan={showContactModal} />}
 
       {screen === 'login' && <Login {...sharedProps} />}
       {screen === 'password-reset' && <PasswordReset token={resetToken} go={(next) => {

@@ -3,7 +3,7 @@ import { PLAN_CATALOG } from '../../lib/plan-catalog.js';
 
 const CONTACT_EMAIL = 'cohenilan@gmail.com';
 
-export default function ContactModal({ onClose, profile, user, requestedPlan }) {
+export default function ContactModal({ onClose, profile, user, token, requestedPlan }) {
   // Opened without a plan it is a general enquiry (true), not a plan key.
   const requested = PLAN_CATALOG.find(item => item.key === requestedPlan);
   const planName = requested?.name;
@@ -15,7 +15,7 @@ export default function ContactModal({ onClose, profile, user, requestedPlan }) 
     message: planName ? `I'd like to switch to the ${planName} plan.` : '',
   });
 
-  const [status, setStatus] = useState('idle'); // idle | sending | sent | error
+  const [status, setStatus] = useState('idle'); // idle | sending | sent | saved | error
 
   const handleChange = (e) => {
     setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
@@ -32,10 +32,12 @@ export default function ContactModal({ onClose, profile, user, requestedPlan }) 
     try {
       const res = await fetch('/api/contact', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify(requested ? { ...form, plan: requested.key } : form),
       });
-      setStatus(res.ok ? 'sent' : 'error');
+      const data = res.ok ? await res.json().catch(() => ({})) : null;
+      // "saved" without an email means staff can see it but were not alerted.
+      setStatus(!res.ok ? 'error' : data.saved && data.emailed === false ? 'saved' : 'sent');
     } catch {
       setStatus('error');
     }
@@ -119,7 +121,7 @@ export default function ContactModal({ onClose, profile, user, requestedPlan }) 
           >
             {requested?.priceSuffix && `${requested.price} ${requested.priceSuffix}, ${requested.period}. `}
             {requested && 'Sending this does not charge you or change your plan. '}
-            We will contact you within one business day.
+            {status !== 'saved' && 'We will contact you within one business day.'}
           </p>
         </div>
 
@@ -133,8 +135,18 @@ export default function ContactModal({ onClose, profile, user, requestedPlan }) 
           </div>
         )}
 
+        {status === 'saved' && (
+          <div role="status" style={{ padding: '40px', textAlign: 'center' }}>
+            <h3 style={{ fontFamily: "'Playfair Display',serif", fontSize: 22, fontWeight: 700, color: '#16233f', margin: '0 0 10px' }}>Request saved</h3>
+            <p style={{ fontSize: 14, color: '#7a8295', margin: '0 0 24px', lineHeight: 1.6 }}>
+              Your request is saved for our team, but the email alerting them did not send. For a quicker reply, you can also <a href={mailtoHref} style={{ color: '#16233f', fontWeight: 700 }}>email us</a> at {CONTACT_EMAIL}.
+            </p>
+            <button onClick={onClose} style={{ background: '#16233f', color: '#faf7f2', border: 'none', borderRadius: 10, padding: '12px 28px', fontSize: 14, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>Close</button>
+          </div>
+        )}
+
         {/* Form */}
-        {status !== 'sent' && <form onSubmit={handleSubmit} style={{ padding: '32px 40px 0' }}>
+        {status !== 'sent' && status !== 'saved' && <form onSubmit={handleSubmit} style={{ padding: '32px 40px 0' }}>
           <div style={{ display: 'flex', gap: 16, marginBottom: 18 }}>
             <div style={{ flex: 1 }}>
               <label style={labelStyle}>Full Name</label>

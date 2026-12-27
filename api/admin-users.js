@@ -1,6 +1,7 @@
 import { canAccessCandidate, getActor } from '../lib/admin.js';
 import { ensureSuperAdminAccount, getAllUserIds, getUserById, getUserData, publicUser, findPossibleDuplicates, ROLES } from '../lib/db.js';
 import { countUnread } from '../lib/chat.js';
+import { listPlanRequests } from '../lib/plan-requests.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'GET') {
@@ -47,5 +48,10 @@ export default async function handler(req, res) {
       };
     })
   );
-  res.status(200).json({ actor: publicUser(actor), users: users.filter(Boolean) });
+  const visible = users.filter(Boolean);
+  // Consultants see requests from their own candidates only.
+  const visibleIds = new Set(visible.map((user) => user.id));
+  const planRequests = (await listPlanRequests())
+    .filter((request) => actor.role === ROLES.admin || visibleIds.has(request.userId));
+  res.status(200).json({ actor: publicUser(actor), users: visible, planRequests });
 }

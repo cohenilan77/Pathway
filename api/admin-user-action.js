@@ -2,6 +2,7 @@ import { canAccessCandidate, canManageUsers, getActor } from '../lib/admin.js';
 import { createManagedUser, deleteUser, getUserById, getUserData, publicUser, resetUserPassword, setUserData, setUserSuspended, updateManagedUser, ROLES } from '../lib/db.js';
 import { bearerToken } from '../lib/session-auth.js';
 import { markStaffEdit } from '../lib/staff-edits.js';
+import { updatePlanRequest } from '../lib/plan-requests.js';
 import { NARRATIVE_TEXT_MIN, NARRATIVE_TEXT_MAX } from '../lib/agents/tools/narrative-coach-tools.js';
 
 const AI_INSTRUCTION_MAX_LENGTH = 500;
@@ -96,6 +97,12 @@ export default async function handler(req, res) {
     if (action === 'create') {
       const created = await createManagedUser(user || {});
       res.status(200).json({ ok: true, user: publicUser(created) });
+      return;
+    }
+    if (action === 'handle_plan_request') {
+      const updated = await updatePlanRequest(req.body?.requestId, { status: 'handled', handledAt: Date.now(), handledBy: actor.id });
+      if (!updated) res.status(404).json({ error: 'Plan request not found.' });
+      else res.status(200).json({ ok: true, planRequest: updated });
       return;
     }
     if (!userId) {
