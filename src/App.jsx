@@ -33,8 +33,8 @@ import { normalizeUndergradAdvisorOutput } from '../lib/undergrad/advisor-output
 import { normalizeReminders } from '../lib/reminders.js';
 import { ensureUndergradState, completeTask } from '../lib/undergrad/store.js';
 import { syncRoadmap } from '../lib/undergrad/agents/roadmap-agent.js';
-import { isRequestText, isSchoolListRequest, wantsNewList } from '../lib/candidate-facts.js';
-import { exclusionChange, exclusionReply } from '../lib/exclusions.js';
+import { isIntakeQuestion, isRequestText, isSchoolListRequest, wantsNewList } from '../lib/candidate-facts.js';
+import { excludedFrom, exclusionChange, exclusionReply, keepReply, removalQuestion } from '../lib/exclusions.js';
 import { statedExclusions } from '../lib/intake-reading.js';
 import { withPlanner } from '../lib/planner.js';
 import { PLATFORM_SHELL, usesPlatformShell } from './lib/platformShell.js';
@@ -1036,6 +1036,11 @@ export default function App() {
       setChat(prev => [...prev, { role: 'user', channel: 'web', text: raw_t }, { role: 'ai', channel: 'web', text: reply }]);
       setInput('');
     };
+    // A possible removal that is not plain gets one short question first.
+    if (profile && !exclusion && !isCvSubmissionMessage(raw_t) && !isIntakeQuestion(lastSaid)) {
+      const reply = keepReply(raw_t, lastSaid) || removalQuestion(raw_t, excludedFrom(profile));
+      if (reply) { answerLocally(reply); return; }
+    }
     const atOpening = inShell && !profile?.category && isOpeningQuestion(lastSaid);
     if (atOpening) {
       const choice = openingChoice(raw_t);
