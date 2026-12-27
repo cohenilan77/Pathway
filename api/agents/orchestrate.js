@@ -1,27 +1,22 @@
-import { getUserIdByToken, getUserById, ROLES } from '../../lib/db.js';
+import { getUserById, ROLES } from '../../lib/db.js';
+import { canAccessCandidate } from '../../lib/admin.js';
+import { requireAiAccess } from '../../lib/ai-access.js';
 import { MainAgent } from '../../lib/agents/MainAgent.js';
 import { getAgentArchitecture } from '../../lib/agent-architecture.js';
 import { isUndergradProfile, recomputeUndergradScores } from '../../lib/undergrad/recompute-scores.js';
-
-function getToken(req) {
-  const header = req.headers.authorization || '';
-  if (header.toLowerCase().startsWith('bearer ')) return header.slice(7).trim();
-  return null;
-}
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const token = getToken(req);
-  if (!token) return res.status(401).json({ error: 'Unauthorized' });
-
-  const userId = await getUserIdByToken(token);
-  if (!userId) return res.status(401).json({ error: 'Invalid session' });
-
-  const user = await getUserById(userId);
-  if (!user) return res.status(401).json({ error: 'User not found' });
+  const user = await requireAiAccess(req, res, {
+    name: 'chat',
+    chat: String(req.body?.message || ''),
+    reply: (text) => ({ ok: true, agent: 'AccessGate', text, statePatch: null }),
+  });
+  if (!user) return;
+  const userId = user.id;
 
   const isCandidate = user.role === ROLES.candidate;
   const isStaff = user.role === ROLES.consultant || user.role === ROLES.admin;
@@ -53,6 +48,9 @@ export default async function handler(req, res) {
   const candidateId = isCandidate
     ? userId
     : (requestedCandidateId || userId);
+  if (candidateId !== userId && !canAccessCandidate(user, await getUserById(candidateId))) {
+    return res.status(403).json({ error: 'You do not have access to this candidate.' });
+  }
 
   try {
     const agent = new MainAgent();

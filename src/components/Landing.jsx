@@ -1,7 +1,7 @@
 import React from 'react';
 import '../styles/editorial-base.css';
 import '../styles/editorial-landing.css';
-import { PLAN_CARDS, WHY_PATHWAY, PROCESS_STEPS, PROGRAMS, UNIVERSITIES, logoUrl, TESTIMONIALS } from '../data/editorialContent';
+import { SHOW_SUCCESS_CLAIMS, PLAN_CARDS, WHY_PATHWAY, PROCESS_STEPS, PROGRAMS, UNIVERSITIES, logoUrl, TESTIMONIALS } from '../data/editorialContent';
 
 export default function Landing({ go, authUser }) {
   const primaryDestination = authUser ? 'candidate' : 'register';
@@ -20,7 +20,7 @@ export default function Landing({ go, authUser }) {
           <nav className="nav__links">
             <a className="pw-link" href="#process">Process</a>
             <a className="pw-link" href="#programs">Programs</a>
-            <a className="pw-link" href="#results">Results</a>
+            {SHOW_SUCCESS_CLAIMS && <a className="pw-link" href="#results">Results</a>}
             <a className="pw-link" href="#pricing">Pricing</a>
           </nav>
           <div className="nav__actions">
@@ -54,12 +54,14 @@ export default function Landing({ go, authUser }) {
             </a>
           </div>
           <div className="hero__proof">
-            <div className="hero__avatars">
-              <span className="hero__avatar hero__avatar--1" />
-              <span className="hero__avatar hero__avatar--2" />
-              <span className="hero__avatar hero__avatar--3" />
-            </div>
-            <strong>Now in early access</strong> · built by former admissions officers
+            {SHOW_SUCCESS_CLAIMS && (
+              <div className="hero__avatars">
+                <span className="hero__avatar hero__avatar--1" />
+                <span className="hero__avatar hero__avatar--2" />
+                <span className="hero__avatar hero__avatar--3" />
+              </div>
+            )}
+            <span><strong>Now in early access</strong>{SHOW_SUCCESS_CLAIMS && ' · built by former admissions officers'}</span>
           </div>
         </div>
         <div className="hero__art">
@@ -68,6 +70,7 @@ export default function Landing({ go, authUser }) {
             src="https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=1100&q=80"
             alt="Student working with Pathway"
           />
+          {SHOW_SUCCESS_CLAIMS && (
           <div className="hero__stat-card">
             <div className="serif hero__stat-num">88%</div>
             <div className="hero__stat-label">
@@ -76,10 +79,12 @@ export default function Landing({ go, authUser }) {
               school
             </div>
           </div>
+          )}
           <div className="hero__ai-badge">✦ Your AI guide, 24/7</div>
         </div>
       </section>
 
+      {SHOW_SUCCESS_CLAIMS && (<>
       {/* LOGO MARQUEE */}
       <section className="marquee-section">
         <div className="marquee-section__inner">
@@ -115,6 +120,7 @@ export default function Landing({ go, authUser }) {
           </div>
         </div>
       </section>
+      </>)}
 
       {/* HOW IT WORKS */}
       <section id="process" className="process">
@@ -203,7 +209,7 @@ export default function Landing({ go, authUser }) {
                 key={plan.id}
                 className={`pw-card plan-card${plan.id === 'ai_strategist' ? ' plan-card--dark' : ''}`}
               >
-                {plan.id === 'ai_strategist' && <div className="plan-card__badge">Most chosen</div>}
+                {SHOW_SUCCESS_CLAIMS && plan.id === 'ai_strategist' && <div className="plan-card__badge">Most chosen</div>}
                 <div className="plan-card__kicker">{plan.kicker}</div>
                 <h3 className="serif plan-card__name">{plan.name}</h3>
                 <p className="plan-card__blurb">{plan.blurb}</p>
@@ -238,6 +244,7 @@ export default function Landing({ go, authUser }) {
         </div>
       </section>
 
+      {SHOW_SUCCESS_CLAIMS && (<>
       {/* RESULTS */}
       <section id="results" className="results">
         <div className="results__inner">
@@ -268,6 +275,7 @@ export default function Landing({ go, authUser }) {
           </div>
         </div>
       </section>
+      </>)}
 
       {/* FINAL CTA */}
       <section className="cta-final">
@@ -296,7 +304,7 @@ export default function Landing({ go, authUser }) {
           <nav className="footer__links">
             <a className="pw-link" href="#programs">Programs</a>
             <a className="pw-link" href="#process">Process</a>
-            <a className="pw-link" href="#results">Results</a>
+            {SHOW_SUCCESS_CLAIMS && <a className="pw-link" href="#results">Results</a>}
             <button className="footer__loginlink" onClick={() => go('login')}>Log in</button>
             <button className="footer__loginlink" onClick={() => go('terms')}>Terms</button>
             <button className="footer__loginlink" onClick={() => go('privacy')}>Privacy</button>

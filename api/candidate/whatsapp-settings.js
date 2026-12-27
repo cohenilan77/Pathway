@@ -1,3 +1,4 @@
+import { isWhatsAppEnabled } from '../../lib/messaging-flags.js';
 import { getUserIdByToken, getUserById, updateUserDetails, setCandidatePhoneIndex } from '../../lib/db.js';
 import { parsePhoneNumber, isValidPhoneNumber } from 'libphonenumber-js';
 
@@ -10,6 +11,9 @@ function getToken(req) {
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
+  }
+  if (!isWhatsAppEnabled()) {
+    return res.status(403).json({ error: 'WhatsApp is not available at the moment.' });
   }
 
   const token = getToken(req);

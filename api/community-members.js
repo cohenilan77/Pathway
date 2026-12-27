@@ -1,3 +1,4 @@
+import { hasPlan, planRequiredMessage } from '../lib/plans.js';
 import { getUserIdByToken, getAllUserIds, getUserById, ROLES } from '../lib/db.js';
 
 function getInitials(name = '') {
@@ -14,6 +15,7 @@ export default async function handler(req, res) {
 
   const requestingUserId = await getUserIdByToken(match[1]);
   if (!requestingUserId) return res.status(401).json({ error: 'Invalid session' });
+  if (!hasPlan(await getUserById(requestingUserId), 'ai')) return res.status(403).json({ error: planRequiredMessage('ai') });
 
   try {
     const ids = await getAllUserIds();

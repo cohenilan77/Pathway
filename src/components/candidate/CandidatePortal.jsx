@@ -42,7 +42,8 @@ const CONSOLIDATED_WORKSPACE_TRACKS = new Set(
 const PLAN_LABELS = { free: 'Free plan', ai: 'AI', ai_strategy: 'AI + Strategy' };
 
 const PLAN_ACCESS = {
-  free: new Set(['dashboard', 'advisor', 'settings']),
+  // 'studentProfile' is the Undergraduate track's Advisor tab.
+  free: new Set(['dashboard', 'advisor', 'studentProfile', 'settings']),
   ai: new Set(['dashboard', 'advisor', 'analysis', 'documents', 'documentDepository', 'community', 'settings',
     'studentProfile', 'roadmap', 'ugRoadmap', 'calendar', 'activities', 'universities', 'universityList', 'testing', 'essays', 'applications', 'workspace']),
   ai_strategy: null, // null = all tabs
@@ -1536,7 +1537,7 @@ export default function CandidatePortal(props) {
           </div>
         </header>
 
-        {candTab === 'dashboard' && <Dashboard {...props} />}
+        {candTab === 'dashboard' && <Dashboard {...props} onTalkToHuman={() => handleNavClick('chat')} />}
         {(candTab === 'advisor' || candTab === 'studentProfile') && <Advisor {...props} />}
         {candTab === 'analysis' && !isUndergrad && !useConsolidatedLayout && <Analysis {...props} />}
 

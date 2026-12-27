@@ -107,6 +107,7 @@ export default async function handler(req, res) {
     if (!email) return fail('Could not retrieve your email address from this provider.');
 
     const user = await findOrCreateOAuthUser({ email, name, provider });
+    if (user.suspended) return fail('This account has been suspended. Please contact support.');
     const sessionToken = await createSessionToken(user.id);
     await recordLogin(user.id);
 

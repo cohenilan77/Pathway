@@ -928,7 +928,7 @@ export default function AdvisorConversational({
                 </button>
               </div>
             )}
-            <div style={{ textAlign: 'center', fontSize: 12, color: MUTED_2, marginTop: 10 }}>Confidential consultation active · End-to-end encrypted</div>
+            <div style={{ textAlign: 'center', fontSize: 12, color: MUTED_2, marginTop: 10 }}>Saved to your account. Your Pathway team can read this chat to help you.</div>
           </div>
         </section>
 

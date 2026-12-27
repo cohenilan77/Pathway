@@ -1,4 +1,5 @@
 import { getUserById, setCandidatePhoneIndex, setCandidateBSUIDIndex } from '../../lib/db.js';
+import { isWhatsAppEnabled } from '../../lib/messaging-flags.js';
 import { getStore } from '../../lib/store.js';
 import { resolveCandidate } from '../../lib/whatsapp/resolveCandidate.js';
 import { sendViaWhatsApp } from '../../lib/whatsapp/outbound.js';
@@ -11,6 +12,7 @@ import {
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+  if (!isWhatsAppEnabled()) return res.status(200).json({ status: 'disabled' });
 
   const { From, Body, ButtonText, ButtonPayload, ExternalUserId, MessageSid } = req.body || {};
   const inboundText = String(Body || ButtonText || ButtonPayload || '').trim();

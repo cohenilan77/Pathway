@@ -374,7 +374,7 @@ export default function Advisor({ STEPS, stepIdx, chat, input, setInput, send, s
                 </button>
               </div>
               <div style={{ marginTop: 8, textAlign: 'center', fontSize: 12, color: '#97a3c0', fontWeight: 500 }}>
-                Confidential consultation active. End-to-end encrypted.
+                Saved to your account. Your Pathway team can read this chat to help you.
               </div>
             </div>
 

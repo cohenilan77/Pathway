@@ -1,3 +1,4 @@
+import { requireAiAccess } from '../lib/ai-access.js';
 import { getKpiPromptSummary } from '../lib/admissions-kpi.js';
 import { computeFit } from '../lib/scoring.js';
 import { normalizeProgramList } from '../lib/program-normalizer.js';
@@ -886,18 +887,6 @@ function inferFeature(messages) {
   return 'general_chat';
 }
 
-async function resolveUserId(req) {
-  try {
-    const header = req.headers.authorization || '';
-    const match = header.match(/^Bearer (.+)$/i);
-    if (!match) return null;
-    const userId = await getUserIdByToken(match[1]);
-    return userId || null;
-  } catch {
-    return null;
-  }
-}
-
 // Checks budgets/limits defensively — any error here must never break normal chat,
 // so failures are logged and treated as "no action needed."
 async function checkUsageLimits(userId) {
@@ -974,7 +963,10 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: 'Messages array is required' });
   }
 
-  const userId = await resolveUserId(req);
+  const latestText = [...messages].reverse().find((message) => message?.role === 'user')?.text || '';
+  const aiUser = await requireAiAccess(req, res, { name: 'chat', chat: String(latestText), reply: (raw) => ({ raw }) });
+  if (!aiUser) return;
+  const userId = aiUser.id;
   if (userId) {
     const channelUser = await getUserById(userId).catch(() => null);
     if (canContinueWhatsAppAiAdvisor(channelUser)) {

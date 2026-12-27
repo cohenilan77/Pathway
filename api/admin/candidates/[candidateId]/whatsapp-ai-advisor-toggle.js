@@ -1,4 +1,5 @@
 import { canAccessCandidate, getActor } from '../../../../lib/admin.js';
+import { isWhatsAppEnabled } from '../../../../lib/messaging-flags.js';
 import { getUserById, publicUser } from '../../../../lib/db.js';
 import { pause, start } from '../../../../lib/whatsappAiAdvisor/service.js';
 
@@ -20,6 +21,8 @@ export default async function handler(req, res) {
   if (!candidate) return res.status(404).json({ error: 'Candidate not found.' });
   if (!canAccessCandidate(actor, candidate)) return res.status(403).json({ error: 'Forbidden.' });
   if (typeof req.body?.active !== 'boolean') return res.status(400).json({ error: 'active must be true or false.' });
+
+  if (!isWhatsAppEnabled()) return res.status(403).json({ error: 'WhatsApp is turned off.' });
 
   try {
     const updated = req.body.active

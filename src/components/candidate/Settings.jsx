@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { TELEGRAM_ENABLED, WHATSAPP_ENABLED } from '../../lib/messagingFlags.js';
 import WhatsAppOptIn from './WhatsAppOptIn';
 import TelegramOptIn from './TelegramOptIn';
 
@@ -27,15 +28,13 @@ const CATEGORIES = [
   { key: 'Personal Development', label: 'Personal Development', desc: 'Career change, professional upskilling, or non-degree path' },
 ];
 
-export default function Settings({ profile, plan, setPlan, setShowContactModal, resetSession, signOut, showToast, authUser, authToken, requiresOAuthDetails, saveUserDetails, updateAuthUser, setCandTab, setProfile }) {
-  const [notifStrategist, setNotifStrategist] = useState(true);
-  const [notifDigest, setNotifDigest] = useState(false);
+export default function Settings({ profile, plan, setShowContactModal, resetSession, signOut, showToast, authUser, authToken, requiresOAuthDetails, saveUserDetails, saveProfileFields, updateAuthUser, setCandTab, setProfile }) {
   const [form, setForm] = useState({
-    name: authUser?.name || profile?.name || '',
     degree: profile?.degree || '',
     gpa: profile?.gpa || '',
     gmat: profile?.gmat || '',
   });
+  const [savedForm, setSavedForm] = useState(form);
   const [savingDetails, setSavingDetails] = useState(false);
   const [passwordForm, setPasswordForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
   const [savingPassword, setSavingPassword] = useState(false);
@@ -64,7 +63,7 @@ export default function Settings({ profile, plan, setPlan, setShowContactModal, 
 
   const persistDetails = async (confirmOAuth = false) => {
     const payload = {
-      name: details.name || form.name,
+      name: details.name,
       residency: details.country,
       age: details.age,
       phone: details.phone,
@@ -78,12 +77,16 @@ export default function Settings({ profile, plan, setPlan, setShowContactModal, 
   const handleSave = async () => {
     setSavingDetails(true);
     try {
-      const prefs = JSON.parse(localStorage.getItem('pathway_prefs') || '{}');
-      localStorage.setItem('pathway_prefs', JSON.stringify({ ...prefs, profile: form, notifStrategist, notifDigest }));
       await persistDetails(false);
-      showToast('Preferences saved.');
+      // Only what was edited here, so newer answers from the chat are kept.
+      const changed = Object.fromEntries(Object.entries(form)
+        .map(([key, value]) => [key, String(value).trim()])
+        .filter(([key, value]) => value !== String(savedForm[key]).trim()));
+      if (Object.keys(changed).length) await saveProfileFields(changed);
+      setSavedForm(form);
+      showToast('Changes saved.');
     } catch (err) {
-      showToast(err.message || 'Could not save preferences.');
+      showToast(err.message || 'Could not save your changes.');
     } finally {
       setSavingDetails(false);
     }
@@ -106,16 +109,10 @@ export default function Settings({ profile, plan, setPlan, setShowContactModal, 
     }
   };
 
+  // Plans are switched on by an admin, so choosing one opens an enquiry.
   const handleSelectPlan = (key) => {
     if (key === plan) return;
-    setPlan(key);
-    const label = PLAN_DETAILS.find(p => p.key === key)?.label || key;
-    if (key === 'ai_strategy') {
-      showToast('AI + Strategy selected — connecting you with a consultant.');
-      setShowContactModal(true);
-    } else {
-      showToast(`Plan updated to ${label}.`);
-    }
+    setShowContactModal(key);
   };
 
   const handleChangePassword = async () => {
@@ -148,12 +145,6 @@ export default function Settings({ profile, plan, setPlan, setShowContactModal, 
     }
   };
 
-  const Toggle = ({ on, onToggle }) => (
-    <span onClick={onToggle} style={{ width: 42, height: 24, borderRadius: 12, background: on ? 'linear-gradient(135deg,#3a63ff,#6d8cff)' : '#e3ebfa', position: 'relative', flexShrink: 0, cursor: 'pointer', display: 'inline-block', transition: 'background .2s', boxShadow: on ? '0 4px 10px rgba(58,99,255,.32)' : 'none' }}>
-      <span style={{ position: 'absolute', top: 3, left: on ? 21 : 3, width: 18, height: 18, borderRadius: '50%', background: '#f2f6ff', transition: 'left .2s' }} />
-    </span>
-  );
-
   const inputStyle = { width: '100%', border: '1.5px solid #dbe4f7', borderRadius: 12, padding: '12px 14px', fontSize: 14, fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box', color: '#111a33', background: '#eef4ff' };
 
   const lockedCardStyle = requiresOAuthDetails ? { opacity: 0.3, pointerEvents: 'none', userSelect: 'none', position: 'relative' } : { position: 'relative' };
@@ -182,7 +173,7 @@ export default function Settings({ profile, plan, setPlan, setShowContactModal, 
         )}
 
         <h1 style={{ fontSize: 32, fontWeight: 800, color: '#111a33', margin: '0 0 8px', letterSpacing: '-.5px' }}>Settings</h1>
-          <p style={{ fontSize: 14.5, color: '#5a6a8f', margin: '0 0 28px', fontWeight: 500 }}>{requiresOAuthDetails ? 'Confirm your candidate details before continuing.' : 'Manage your private office preferences.'}</p>
+          <p style={{ fontSize: 14.5, color: '#5a6a8f', margin: '0 0 28px', fontWeight: 500 }}>{requiresOAuthDetails ? 'Confirm your candidate details before continuing.' : 'Manage your account and application details.'}</p>
 
         {/* Plan */}
         <div style={{ background: '#f2f6ff', border: '1px solid #dbe4f7', borderRadius: 20, padding: 28, marginBottom: 18, boxShadow: '0 18px 40px rgba(30,45,90,.06)', ...lockedCardStyle }}>
@@ -209,7 +200,7 @@ export default function Settings({ profile, plan, setPlan, setShowContactModal, 
                     cursor: active ? 'default' : 'pointer', fontFamily: 'inherit',
                     boxShadow: active ? 'none' : '0 8px 16px rgba(58,99,255,.3)',
                   }}>
-                    {active ? 'Current Plan' : 'Select'}
+                    {active ? 'Current Plan' : 'Request this plan'}
                   </button>
                 </div>
               );
@@ -254,12 +245,8 @@ export default function Settings({ profile, plan, setPlan, setShowContactModal, 
         <div style={{ background: '#f2f6ff', border: '1px solid #dbe4f7', borderRadius: 20, padding: 28, marginBottom: 18, boxShadow: '0 18px 40px rgba(30,45,90,.06)', ...lockedCardStyle }}>
           {requiresOAuthDetails && <LockOverlay />}
           <h3 style={{ fontSize: 18, fontWeight: 800, color: '#111a33', margin: '0 0 6px', letterSpacing: '-.3px' }}>Profile</h3>
-          <p style={{ fontSize: 13, color: '#8b97b8', margin: '0 0 18px' }}>Auto-filled from your advisor conversation. Override manually here.</p>
+          <p style={{ fontSize: 13, color: '#8b97b8', margin: '0 0 18px' }}>Filled in from your advisor chat. Correct anything here and your advisor will use it.</p>
           <div className="pw-settings-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-            <div>
-              <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, color: '#38456b', marginBottom: 7 }}>Full Name</label>
-              <input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="Your name" style={inputStyle} />
-            </div>
             <div>
               <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, color: '#38456b', marginBottom: 7 }}>Target Degree</label>
               <input value={form.degree} onChange={e => setForm(f => ({ ...f, degree: e.target.value }))} placeholder="MBA, MPS ITP, MFA, MSc, PhD..." style={inputStyle} />
@@ -323,7 +310,7 @@ export default function Settings({ profile, plan, setPlan, setShowContactModal, 
         {/* Security */}
         <div style={{ background: '#f2f6ff', border: '1px solid #dbe4f7', borderRadius: 20, padding: 28, marginBottom: 18, boxShadow: '0 18px 40px rgba(30,45,90,.06)' }}>
           <h3 style={{ fontSize: 18, fontWeight: 800, color: '#111a33', margin: '0 0 6px', letterSpacing: '-.3px' }}>Security</h3>
-          <p style={{ fontSize: 13, color: '#8b97b8', margin: '0 0 18px' }}>Change your password using the normal encrypted authentication system.</p>
+          <p style={{ fontSize: 13, color: '#8b97b8', margin: '0 0 18px' }}>Changing your password signs you out on every other device.</p>
           <div className="pw-settings-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
             <div>
               <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, color: '#38456b', marginBottom: 7 }}>Current Password</label>
@@ -343,31 +330,11 @@ export default function Settings({ profile, plan, setPlan, setShowContactModal, 
           </button>
         </div>
 
-        {/* Notifications */}
-        <div style={{ background: '#f2f6ff', border: '1px solid #dbe4f7', borderRadius: 20, padding: 28, marginBottom: 24, boxShadow: '0 18px 40px rgba(30,45,90,.06)', ...lockedCardStyle }}>
-          {requiresOAuthDetails && <LockOverlay />}
-          <h3 style={{ fontSize: 18, fontWeight: 800, color: '#111a33', margin: '0 0 6px', letterSpacing: '-.3px' }}>Notifications</h3>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 0', borderBottom: '1px solid #dbe4f7' }}>
-            <div>
-              <div style={{ fontSize: 14, fontWeight: 700, color: '#111a33' }}>Strategist updates</div>
-              <div style={{ fontSize: 12.5, color: '#8b97b8', marginTop: 2 }}>Get notified when your advisor reviews a document.</div>
-            </div>
-            <Toggle on={notifStrategist} onToggle={() => setNotifStrategist(v => !v)} />
-          </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 0' }}>
-            <div>
-              <div style={{ fontSize: 14, fontWeight: 700, color: '#111a33' }}>Weekly score digest</div>
-              <div style={{ fontSize: 12.5, color: '#8b97b8', marginTop: 2 }}>A summary of your competitiveness metrics.</div>
-            </div>
-            <Toggle on={notifDigest} onToggle={() => setNotifDigest(v => !v)} />
-          </div>
-        </div>
-
         {/* WhatsApp Messaging */}
-        {!requiresOAuthDetails && <WhatsAppOptIn user={authUser} onSave={updateAuthUser} disabled={false} />}
+        {WHATSAPP_ENABLED && !requiresOAuthDetails && <WhatsAppOptIn user={authUser} onSave={updateAuthUser} disabled={false} />}
 
         {/* Telegram Messaging */}
-        {!requiresOAuthDetails && <TelegramOptIn user={authUser} onSave={updateAuthUser} disabled={false} />}
+        {TELEGRAM_ENABLED && !requiresOAuthDetails && <TelegramOptIn user={authUser} onSave={updateAuthUser} disabled={false} />}
 
         <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
           {requiresOAuthDetails ? (

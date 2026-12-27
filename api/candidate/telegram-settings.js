@@ -1,3 +1,4 @@
+import { isTelegramEnabled } from '../../lib/messaging-flags.js';
 import { getUserById, getUserIdByToken, setCandidateTelegramIdIndex } from '../../lib/db.js';
 import { getStore } from '../../lib/store.js';
 import { sendViaTelegram } from '../../lib/telegram/outbound.js';
@@ -11,6 +12,9 @@ function getToken(req) {
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
+  }
+  if (!isTelegramEnabled()) {
+    return res.status(403).json({ error: 'Telegram is not available at the moment.' });
   }
 
   const token = getToken(req);

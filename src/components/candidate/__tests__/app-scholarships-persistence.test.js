@@ -19,7 +19,7 @@ test('App.jsx tracks scholarships state, loads it on session GET, and re-saves i
   assert.match(appSrc, /if \(typedPatch\.scholarships\) setScholarships\(typedPatch\.scholarships\);/);
 
   // Present in the debounced session-save POST body...
-  const saveBodyIdx = appSrc.indexOf("body: JSON.stringify({\n          data: { sessionId,");
+  const saveBodyIdx = appSrc.indexOf('snapshotRef.current = { sessionId, chat,');
   assert.ok(saveBodyIdx > -1, 'could not locate the session-save POST body');
   const saveBodySnippet = appSrc.slice(saveBodyIdx, saveBodyIdx + 700);
   assert.match(saveBodySnippet, /\bscholarships\b/);

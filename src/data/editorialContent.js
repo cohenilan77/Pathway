@@ -1,3 +1,7 @@
+// Success numbers, school logos, credentials and testimonials stay hidden until
+// Pathway has proof and permission for each one. Set to true to show them again.
+export const SHOW_SUCCESS_CLAIMS = false;
+
 export const PLAN_CARDS = [
   {
     id: 'freemium',
@@ -60,8 +64,8 @@ export const WHY_PATHWAY = [
     desc: 'It tells you exactly what to fix and how — not just "make it more compelling."',
   },
   {
-    title: 'Data beats gut',
-    desc: "Recommendations built on thousands of real admits — not one advisor's opinion.",
+    title: 'Reasons, not hunches',
+    desc: 'School suggestions come with the reasons behind them, so you can question and change them.',
   },
   {
     title: 'Everything in one place',

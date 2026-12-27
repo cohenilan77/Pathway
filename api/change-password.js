@@ -12,7 +12,8 @@ export default async function handler(req, res) {
     return;
   }
 
-  const userId = await getUserIdByToken(getToken(req));
+  const token = getToken(req);
+  const userId = await getUserIdByToken(token);
   if (!userId) {
     res.status(401).json({ error: 'Unauthorized.' });
     return;
@@ -20,7 +21,7 @@ export default async function handler(req, res) {
 
   const { currentPassword, newPassword } = req.body || {};
   try {
-    await changeUserPassword(userId, currentPassword, newPassword);
+    await changeUserPassword(userId, currentPassword, newPassword, { keepToken: token });
     res.status(200).json({ ok: true });
   } catch (err) {
     res.status(400).json({ error: err.message || 'Could not change password.' });

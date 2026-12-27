@@ -1,5 +1,5 @@
 import { createAnthropicClient } from '../lib/anthropic-client.js';
-import { getUserIdByToken } from '../lib/db.js';
+import { requireAiAccess } from '../lib/ai-access.js';
 import { recordUsage } from '../lib/usage.js';
 
 const client = createAnthropicClient();
@@ -43,11 +43,6 @@ export const TEST_CHUNKS = {
     { id: 'reading-a', sections: { Reading: 5 }, difficulties: { easy: 1, medium: 2, hard: 2 } },
   ],
 };
-
-function resolveUserId(req) {
-  const match = (req.headers.authorization || '').match(/^Bearer (.+)$/i);
-  return match ? getUserIdByToken(match[1]) : null;
-}
 
 function extractPayload(response) {
   const toolResult = (response.content || []).find((block) => block.type === 'tool_use' && block.name === 'submit_questions');
@@ -323,8 +318,9 @@ export default async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
-  const userId = await resolveUserId(req);
-  if (!userId) return res.status(401).json({ error: 'Sign in to generate a test simulation.' });
+  const aiUser = await requireAiAccess(req, res, { name: 'test-simulation', plan: 'ai', limit: 10 });
+  if (!aiUser) return;
+  const userId = aiUser.id;
 
   const testType = String(req.body?.testType || '').toLowerCase();
   if (!TEST_BLUEPRINTS[testType]) return res.status(400).json({ error: 'testType must be sat or act.' });

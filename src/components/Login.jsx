@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import '../styles/editorial-base.css';
 import '../styles/editorial-auth.css';
+import { SHOW_SUCCESS_CLAIMS } from '../data/editorialContent';
 
-export default function Login({ showPw, setShowPw, remember, setRemember, go, forgot, login, adminAuth, authError, authBusy }) {
+export default function Login({ showPw, setShowPw, go, forgot, login, adminAuth, authError, authBusy }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
@@ -25,11 +26,12 @@ export default function Login({ showPw, setShowPw, remember, setRemember, go, fo
           <span className="serif auth__logo-text">Pathway</span>
         </button>
         <div className="auth__quote-wrap">
-          <div className="serif auth__quote-mark">&ldquo;</div>
+          {SHOW_SUCCESS_CLAIMS && <div className="serif auth__quote-mark">&ldquo;</div>}
           <blockquote className="serif auth__quote">
             Navigating the world's elite institutions feels different when you have a strategist
             and an AI co-pilot in your corner.
           </blockquote>
+          {SHOW_SUCCESS_CLAIMS && (
           <div className="auth__quote-person">
             <span className="auth__quote-avatar" />
             <div>
@@ -37,6 +39,7 @@ export default function Login({ showPw, setShowPw, remember, setRemember, go, fo
               <div className="auth__quote-meta">Admitted to Stanford GSB</div>
             </div>
           </div>
+          )}
         </div>
         <div className="auth__copy">© 2026 Pathway Admissions</div>
       </div>
@@ -111,16 +114,7 @@ export default function Login({ showPw, setShowPw, remember, setRemember, go, fo
             </button>
           </div>
 
-          <button className="auth__remember" onClick={() => setRemember((r) => !r)}>
-            <span className={`auth__remember-box${remember ? ' auth__remember-box--checked' : ''}`}>
-              {remember && (
-                <svg viewBox="0 0 24 24" width="12" height="12" style={{ fill: 'none', stroke: '#faf7f2', strokeWidth: 3, strokeLinecap: 'round', strokeLinejoin: 'round' }}>
-                  <path d="m5 12 5 5 9-11" />
-                </svg>
-              )}
-            </span>
-            <span className="auth__remember-label">Secure this station for 30 days</span>
-          </button>
+          <p className="auth__remember-label">You stay signed in for 30 days. On a shared computer, sign out when you finish.</p>
 
           <button onClick={submit} disabled={authBusy} className="pw-cta auth__submit auth__submit--forest">
             {authBusy ? 'Please wait…' : 'Enter'}

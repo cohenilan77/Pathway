@@ -115,7 +115,7 @@ export default function Register({ go, register, forgot, authError, authBusy }) 
         </button>
         <div className="auth__pitch-wrap">
           <h2 className="serif auth__pitch-title">
-            Join 180+ students building their path with AI — and people when it counts.
+            Build your path with AI — and people when it counts.
           </h2>
           <div className="auth__pitch-list">
             <div className="auth__pitch-item">

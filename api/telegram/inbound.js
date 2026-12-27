@@ -1,4 +1,5 @@
 import { getUserById, setCandidateTelegramIdIndex, getCandidateLoginStatus } from '../../lib/db.js';
+import { isTelegramEnabled } from '../../lib/messaging-flags.js';
 import { getStore } from '../../lib/store.js';
 import { resolveCandidate } from '../../lib/telegram/resolveCandidate.js';
 import { sendViaTelegram } from '../../lib/telegram/outbound.js';
@@ -13,6 +14,8 @@ import {
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+  // Answer 200 so Telegram does not keep retrying, and do nothing else.
+  if (!isTelegramEnabled()) return res.status(200).json({ status: 'disabled' });
 
   const update = req.body || {};
   const message = update.message || {};

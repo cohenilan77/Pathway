@@ -32,6 +32,7 @@ export default async function handler(req, res) {
         sessionActive: Array.isArray(data?.chat) && data.chat.length > 1,
         stepIdx: data?.stepIdx || 0,
         scores: data?.scores || null,
+        programCount: Array.isArray(data?.programs) ? data.programs.length : 0,
         degree: data?.profile?.degree || null,
         category: data?.profile?.category || null,
         topInsight: data?.strengths?.[0] || null,
