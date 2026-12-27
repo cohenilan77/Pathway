@@ -1,7 +1,8 @@
 import React from 'react';
 import '../styles/editorial-base.css';
 import '../styles/editorial-landing.css';
-import { SHOW_SUCCESS_CLAIMS, PLAN_CARDS, WHY_PATHWAY, PROCESS_STEPS, PROGRAMS, UNIVERSITIES, logoUrl, TESTIMONIALS } from '../data/editorialContent';
+import { PLAN_CATALOG } from '../../lib/plan-catalog.js';
+import { SHOW_SUCCESS_CLAIMS, WHY_PATHWAY, PROCESS_STEPS, PROGRAMS, UNIVERSITIES, logoUrl, TESTIMONIALS } from '../data/editorialContent';
 
 export default function Landing({ go, authUser }) {
   const primaryDestination = authUser ? 'candidate' : 'register';
@@ -47,7 +48,7 @@ export default function Landing({ go, authUser }) {
           </p>
           <div className="hero__ctas">
             <button className="pw-cta btn-cta-copper" onClick={() => go(primaryDestination)}>
-              Get Pathway AI
+              Start free
             </button>
             <a className="pw-link hero__see-link" href="#pricing">
               See the three ways <span>→</span>
@@ -198,26 +199,26 @@ export default function Landing({ go, authUser }) {
         <div className="packages__inner">
           <div className="packages__head">
             <div className="eyebrow eyebrow--center">Three ways to get there</div>
-            <h2 className="serif packages__title">Start free, go self-serve, or bring a strategist along.</h2>
+            <h2 className="serif packages__title">Start free, continue with AI, or add a strategist.</h2>
             <p className="packages__sub">
-              Same intelligence underneath. You choose how much access and human help you want on top.
+              Every plan starts with a free account. You choose how much help you want after that.
             </p>
           </div>
           <div className="packages__grid">
-            {PLAN_CARDS.map((plan) => (
+            {PLAN_CATALOG.map((plan) => (
               <div
-                key={plan.id}
-                className={`pw-card plan-card${plan.id === 'ai_strategist' ? ' plan-card--dark' : ''}`}
+                key={plan.key}
+                className={`pw-card plan-card${plan.key === 'ai_strategy' ? ' plan-card--dark' : ''}`}
               >
-                {SHOW_SUCCESS_CLAIMS && plan.id === 'ai_strategist' && <div className="plan-card__badge">Most chosen</div>}
+                {SHOW_SUCCESS_CLAIMS && plan.key === 'ai_strategy' && <div className="plan-card__badge">Most chosen</div>}
                 <div className="plan-card__kicker">{plan.kicker}</div>
                 <h3 className="serif plan-card__name">{plan.name}</h3>
-                <p className="plan-card__blurb">{plan.blurb}</p>
+                <p className="plan-card__blurb">{plan.summary}</p>
                 <div className="serif plan-card__price">
                   {plan.price}
                   {plan.priceSuffix && <span className="plan-card__price-suffix"> {plan.priceSuffix}</span>}
                 </div>
-                <div className="plan-card__price-note">{plan.priceNote}</div>
+                <div className="plan-card__price-note">{plan.period}</div>
                 <div className="plan-card__features">
                   {plan.features.map((f) => (
                     <div className="plan-card__feature" key={f}>
@@ -226,18 +227,19 @@ export default function Landing({ go, authUser }) {
                     </div>
                   ))}
                 </div>
-                {plan.note && (
+                {plan.limit && (
                   <div className="plan-card__note">
                     <span className="plan-card__note-icon">!</span>
-                    {plan.note}
+                    {plan.limit}
                   </div>
                 )}
                 <button
-                  className={`pw-cta plan-card__cta plan-card__cta--${plan.id}`}
+                  className={`pw-cta plan-card__cta plan-card__cta--${plan.key}`}
                   onClick={() => go(primaryDestination)}
                 >
                   {plan.cta}
                 </button>
+                {plan.ctaNote && <p className="plan-card__cta-note">{plan.ctaNote}</p>}
               </div>
             ))}
           </div>

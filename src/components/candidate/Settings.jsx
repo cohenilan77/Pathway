@@ -2,24 +2,7 @@ import React, { useState } from 'react';
 import { TELEGRAM_ENABLED, WHATSAPP_ENABLED } from '../../lib/messagingFlags.js';
 import WhatsAppOptIn from './WhatsAppOptIn';
 import TelegramOptIn from './TelegramOptIn';
-
-export const PLAN_DETAILS = [
-  {
-    key: 'free',
-    label: 'Free',
-    description: 'Chat through profile, analysis, and program selection.',
-  },
-  {
-    key: 'ai',
-    label: 'AI',
-    description: 'The full AI-guided process — narrative, CV, essays, and mock interviews.',
-  },
-  {
-    key: 'ai_strategy',
-    label: 'AI + Strategy',
-    description: 'Everything in AI, plus 1:1 access to a human admissions consultant and Live Chat.',
-  },
-];
+import PlanCards from './PlanCards.jsx';
 
 const CATEGORIES = [
   { key: 'Undergraduate', label: 'Undergraduate', desc: 'Bachelor\'s degree programs' },
@@ -110,11 +93,6 @@ export default function Settings({ profile, plan, setShowContactModal, resetSess
   };
 
   // Plans are switched on by an admin, so choosing one opens an enquiry.
-  const handleSelectPlan = (key) => {
-    if (key === plan) return;
-    setShowContactModal(key);
-  };
-
   const handleChangePassword = async () => {
     if (!authToken) {
       showToast('Please sign in again to change your password.');
@@ -178,34 +156,8 @@ export default function Settings({ profile, plan, setShowContactModal, resetSess
         {/* Plan */}
         <div style={{ background: '#f2f6ff', border: '1px solid #dbe4f7', borderRadius: 20, padding: 28, marginBottom: 18, boxShadow: '0 18px 40px rgba(30,45,90,.06)', ...lockedCardStyle }}>
           {requiresOAuthDetails && <LockOverlay />}
-          <h3 style={{ fontSize: 18, fontWeight: 800, color: '#111a33', margin: '0 0 6px', letterSpacing: '-.3px' }}>Plan</h3>
-          <p style={{ fontSize: 13, color: '#8b97b8', margin: '0 0 18px' }}>Choose how much of the process you want to unlock.</p>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 14 }}>
-            {PLAN_DETAILS.map(p => {
-              const active = plan === p.key;
-              return (
-                <div key={p.key} style={{
-                  display: 'flex', flexDirection: 'column',
-                  border: active ? '2px solid #6d8cff' : '1.5px solid #dbe4f7',
-                  background: active ? '#eef4ff' : '#f2f6ff',
-                  borderRadius: 16, padding: '20px 18px',
-                }}>
-                  <div style={{ fontSize: 15.5, fontWeight: 700, color: '#111a33', marginBottom: 8 }}>{p.label}</div>
-                  <div style={{ fontSize: 12.5, color: '#5a6a8f', lineHeight: 1.5, marginBottom: 18, flex: 1 }}>{p.description}</div>
-                  <button onClick={() => handleSelectPlan(p.key)} disabled={active} style={{
-                    background: active ? 'none' : 'linear-gradient(135deg,#3a63ff,#6d8cff)',
-                    color: active ? '#8b97b8' : '#f2f6ff',
-                    border: active ? '1.5px solid #dbe4f7' : 'none',
-                    borderRadius: 12, padding: '10px 0', fontSize: 13, fontWeight: 700,
-                    cursor: active ? 'default' : 'pointer', fontFamily: 'inherit',
-                    boxShadow: active ? 'none' : '0 8px 16px rgba(58,99,255,.3)',
-                  }}>
-                    {active ? 'Current Plan' : 'Request this plan'}
-                  </button>
-                </div>
-              );
-            })}
-          </div>
+          <h3 style={{ fontSize: 18, fontWeight: 800, color: '#111a33', margin: '0 0 6px', letterSpacing: '-.3px' }}>Plans</h3>
+          <PlanCards plan={plan} setShowContactModal={setShowContactModal} />
         </div>
 
         {/* Journey / Category */}

@@ -14,6 +14,7 @@ import { buildProfileSourceBundle } from '../lib/profile-source-bundle.js';
 import { calculateCandidateOverall } from '../lib/candidate-kpi-schemas.js';
 import { resolveOpeningPathChoice } from '../lib/onboarding.js';
 import { createSessionSaver } from './lib/sessionSaver.js';
+import { getPlan, PLAN_UPGRADE_MESSAGE } from '../lib/plan-catalog.js';
 import { undergradFreeExhausted, PLAN_UPGRADE_MESSAGE_UNDERGRAD } from '../lib/undergrad-free-tier.js';
 import {
   needsGraduateDegree,
@@ -38,13 +39,6 @@ import { upcomingTestDatesPromptLine } from './lib/testDates.js';
 import { DEFAULT_STEPS as STEPS, UNDERGRAD_STEPS, TRACK_CONFIG, getTrackConfig, resolveTrack } from './trackConfig.js';
 export { STEPS, UNDERGRAD_STEPS, TRACK_CONFIG };
 
-export const PLANS = {
-  free: { label: 'Free' },
-  ai: { label: 'AI' },
-  ai_strategy: { label: 'AI + Strategy' },
-};
-
-const PLAN_UPGRADE_MESSAGE = "You've reached the end of the Free plan. Please upgrade in Settings to continue with AI guidance, or choose AI + Strategy to add Live Chat with your consultant.";
 const SAVE_PROBLEM = {
   failed: 'Your latest changes are not saved yet. Keep this page open while we retry.',
   'signed-out': 'Your latest changes are not saved because your login has ended. Copy anything important, then sign in again.',
@@ -361,7 +355,7 @@ function loadPlan() {
     const s = localStorage.getItem('pathway_plan');
     if (s === 'aiStrategist') return 'ai_strategy';
     if (s === 'pathwayAI') return 'ai';
-    return s && PLANS[s] ? s : 'free';
+    return getPlan(s).key;
   } catch { return 'free'; }
 }
 
