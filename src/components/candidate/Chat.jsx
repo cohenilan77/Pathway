@@ -72,6 +72,8 @@ const OPTIONS_PATTERN = /→\s*(.+)$/;
       if (!res.ok) throw new Error(d.error || chatT(language, 'failedToSendMessage'));
       fetchMessages();
     } catch (e) {
+      // Give the words back, unless something new has been typed meanwhile.
+      setInput(current => current || text);
       showToast(e.message || chatT(language, 'failedToSendMessage'));
     } finally {
       setSending(false);

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import Dashboard from './Dashboard.jsx';
+import ErrorBoundary from '../shared/ErrorBoundary.jsx';
 import Advisor from './Advisor.jsx';
 import Analysis from './Analysis.jsx';
 import Documents from './Documents.jsx';
@@ -1537,6 +1538,7 @@ export default function CandidatePortal(props) {
           </div>
         </header>
 
+        <ErrorBoundary resetKey={candTab}>
         {candTab === 'dashboard' && <Dashboard {...props} onTalkToHuman={() => handleNavClick('chat')} />}
         {(candTab === 'advisor' || candTab === 'studentProfile') && <Advisor {...props} openReminderId={openReminderId} setOpenReminderId={setOpenReminderId} />}
         {candTab === 'analysis' && !isUndergrad && !useConsolidatedLayout && <Analysis {...props} />}
@@ -1580,6 +1582,7 @@ export default function CandidatePortal(props) {
         {candTab === 'community' && <CommunityHub {...props} />}
         {candTab === 'settings' && <Settings {...props} />}
         {candTab === 'chat' && hasChatAccess && (isUndergrad ? <LiveChatHub {...props} /> : <Chat {...props} />)}
+        </ErrorBoundary>
       </div>
 
       {showHelp && <HelpModal authToken={authToken} sessionId={sessionId} onClose={() => setShowHelp(false)} />}
