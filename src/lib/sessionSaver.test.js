@@ -228,3 +228,21 @@ test('a replaced tab is told which typed messages were never saved', async () =>
   await saver.flush();
   assert.deepEqual(told, [{ unsent: 'yes\nand this' }]);
 });
+
+// The server stores essays in English; the writer's tab keeps their own words.
+test('the English copy of your own essay is not taken for another tab\'s work', async () => {
+  const spanish = { essays: essay('Mi borrador'), essaySchool: 'Wharton', essayText: 'Mi borrador' };
+  const english = { essays: essay('My draft'), stateVersion: 3 };
+  for (const answer of [{ ok: true, translated: { Wharton: 'My draft' } }, { ok: true, latest: english }]) {
+    const saver = createSessionSaver({ delayMs: 1, fetchImpl: async () => ({ ok: true, status: 200, json: async () => answer }), onSaved: (body, _token, sent) => { if (body.latest) saver.absorb(body.latest, spanish, sent); } });
+    saver.setBase({});
+    saver.schedule('a', spanish);
+    await saver.flush();
+    const later = saver.absorb(english, { ...spanish, essayText: 'Mi borrador, con más' });
+    assert.equal(later.otherDraft, undefined, JSON.stringify(answer));
+    assert.equal(later.editor, undefined);
+    // A real change made elsewhere is still noticed.
+    const changed = saver.absorb({ essays: essay('Written elsewhere'), stateVersion: 4 }, { ...spanish, essayText: 'Mi borrador, con más' });
+    assert.deepEqual(changed.otherDraft, { school: 'Wharton', text: 'Written elsewhere' });
+  }
+});

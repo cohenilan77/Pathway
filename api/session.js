@@ -148,8 +148,14 @@ async function writeSession(user, userId, body, translated) {
   await touchActivity(userId);
 
   const behind = merging && (Number(body.stateVersion || 0) < Number(current.stateVersion || 0) || (writesChat && olderChat));
+  // Essays stored in other words than sent (translated): the tab keeps the
+  // writer's words, and needs to know what the server's copy of them says.
+  const translatedEssays = Object.fromEntries(Object.entries(data.essays || {})
+    .filter(([school, entry]) => entry?.text && merged.essays?.[school]?.text !== entry.text)
+    .map(([school]) => [school, merged.essays?.[school]?.text || '']));
   return {
     ok: true,
+    ...(Object.keys(translatedEssays).length ? { translated: translatedEssays } : {}),
     stateVersion: merged.stateVersion,
     chatVersion: merged.chatVersion,
     ...(behind ? { latest: merged } : {}),

@@ -34,6 +34,8 @@ export function createSessionSaver({
   let base = {};
   let stateVersion = 0;
   let chatVersion = 0;
+  // Per school, the server's wording of this tab's essay where it differs.
+  let serverEssay = {};
 
   const clearTimer = () => { clearTimeout(timer); timer = null; };
 
@@ -72,6 +74,10 @@ export function createSessionSaver({
         if (answer?.stale) { onStale({ unsent: unsentMessages(fields.chat) }); return 'stale'; }
         if (reset) base = { ...fields };
         else for (const field of Object.keys(changes)) base[field] = fields[field];
+        for (const school of Object.keys(changes.essays || {})) {
+          if (answer?.translated?.[school] !== undefined) serverEssay[school] = answer.translated[school];
+          else delete serverEssay[school];
+        }
         if (!answer?.latest) {
           if (answer?.stateVersion !== undefined) stateVersion = answer.stateVersion;
           // Only a tab that just sent the chat knows it matches the server's.
@@ -135,6 +141,7 @@ export function createSessionSaver({
       cancel();
       base = { ...data };
       stateVersion = Number(data.stateVersion || 0);
+      serverEssay = {};
       chatVersion = Number(data.chatVersion || 0);
     },
     stateVersion: () => stateVersion,
@@ -167,11 +174,16 @@ export function createSessionSaver({
       let chatHeld = false;
       // The essay in the editor, against what this tab last knew of it.
       const school = local.essaySchool;
-      const known = base.essays?.[school]?.text || '';
+      const own = base.essays?.[school]?.text || '';
+      // Compare like with like: the server's copy against what it last held.
+      const known = serverEssay[school] ?? own;
       const theirs = school ? latest?.essays?.[school] : null;
       const typed = local.essayText || '';
-      if (theirs && (theirs.text || '') !== known && (theirs.text || '') !== typed) {
-        if (!typed || typed === known) updates.editor = { text: theirs.text || '', question: theirs.question || '' };
+      const echo = theirs && sent.essays?.[school];
+      if (echo) serverEssay[school] = theirs.text || '';
+      else if (theirs && (theirs.text || '') !== known && (theirs.text || '') !== typed) {
+        delete serverEssay[school];
+        if (!typed || typed === own) updates.editor = { text: theirs.text || '', question: theirs.question || '' };
         else updates.otherDraft = { school, text: theirs.text || '' };
       }
       for (const field of SHARED_FIELDS) {
