@@ -130,6 +130,8 @@ async function handler(req, res) {
       optimizedInputChars: headroomStats.optimizedInputChars,
       estimatedCompressionPercent: estimateCompressionPercent(headroomStats.originalInputChars, headroomStats.optimizedInputChars),
     }).catch((e) => console.error('Failed to record usage:', e));
+    // Nothing back says the read failed, not that the file is empty.
+    if (!extractedText.trim()) return res.status(502).json({ error: 'Failed to extract text' });
     return res.status(200).json({ text, file, ...(response.stop_reason === 'max_tokens' ? { cutOff: true } : {}) });
   } catch (err) {
     console.error('parse-file error:', err.message);

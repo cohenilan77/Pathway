@@ -27,7 +27,7 @@ const Card = ({ title, elapsed, children, tone }) => (
   </section>
 );
 
-export default function WorkCard({ work, onRetry, onRestart, onQuestions, onChoose, onRest, onStop, onSignIn, onContact }) {
+export default function WorkCard({ work, onRetry, onRestart, onQuestions, onChoose, onPaste, onRest, onStop, onSignIn, onContact }) {
   const [patient, setPatient] = useState(0);
   const running = work?.status === 'running' || work?.status === 'reading';
   const elapsed = useElapsed(work?.startedAt, running);
@@ -77,6 +77,18 @@ export default function WorkCard({ work, onRetry, onRestart, onQuestions, onChoo
       <Card title={title} tone="problem">
         {text && <p>{text}</p>}
         <div className="pj-row"><button type="button" className="pj-btn pj-primary" onClick={run}>{label}</button></div>
+      </Card>
+    );
+  }
+  // The read itself failed: the same file may well be read the next time.
+  if (work.status === 'unread' && work.file) {
+    return (
+      <Card title={work.problem} tone="problem">
+        <div className="pj-row">
+          <button type="button" className="pj-btn pj-primary" onClick={() => onRetry(work.file)}>Try again</button>
+          <button type="button" className="pj-link" onClick={onPaste}>Paste the text</button>
+          <button type="button" className="pj-link" onClick={onChoose}>Choose another file</button>
+        </div>
       </Card>
     );
   }
