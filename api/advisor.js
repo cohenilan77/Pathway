@@ -10,7 +10,7 @@ import { updateCandidateProfile } from '../lib/agents/tools/update.js';
 import { appendMessage } from '../lib/chat.js';
 import { recordCandidateActivity } from '../lib/candidate-activity.js';
 import { applyDeterministicKpiToResponse, buildDeterministicAdvisorContext, mergeSourcedEvidence } from '../lib/deterministic-kpi-response.js';
-import { buildCandidateFacts, buildComplementaryQuestion, isCvText, isIntakeQuestion, isSchoolListRequest, stripStructuredBlocks } from '../lib/candidate-facts.js';
+import { buildCandidateFacts, buildComplementaryQuestion, isCvText, isIntakeQuestion, isIntakeDetour, isAdvanceRequest, isSchoolListRequest, stripStructuredBlocks } from '../lib/candidate-facts.js';
 import { mergeCandidateState, shouldRequestProfileUpload } from '../lib/candidate-state.js';
 import { responseAttemptsScoring } from '../lib/onboarding.js';
 import { normalizeProfileFacts } from '../lib/profile-facts.js';
@@ -113,12 +113,15 @@ function finalizeUndergradKpiResponse(response, candidateState) {
 const LIST_RETRY_REPLY = `${PROGRAM_GENERATION_FAILURE_REPLY} → Build my school list now`;
 
 // When the candidate asked something, their answer comes before the next step.
-function answerFirst(raw, message) {
-  if (!String(message).includes('?') || isCvText(message)) return '';
-  const answer = stripStructuredBlocks(raw, ['PROFILE', 'SCORES', 'STRENGTHS', 'WEAKNESSES', 'TASKS', 'PROGRAMS', 'INSIGHTS', 'CHOSEN_SCHOOLS'])
+export function answerFirst(raw, message, asked = String(message).includes('?')) {
+  if (!asked || isCvText(message)) return '';
+  // Saved drafts and results travel as data: they are not edited like prose.
+  const kept = String(raw || '').match(/<(ESSAY|INTERVIEW_RESULT)>[\s\S]*?<\/\1>/gi) || [];
+  const answer = stripStructuredBlocks(raw, ['PROFILE', 'SCORES', 'STRENGTHS', 'WEAKNESSES', 'TASKS', 'PROGRAMS', 'INSIGHTS', 'CHOSEN_SCHOOLS', 'ESSAY', 'INTERVIEW_RESULT'])
     // The next question follows, so drop the one the model asked itself.
     .split('→')[0].replace(/[^.!?\n]*\?/g, '').trim();
-  return answer ? `${answer}\n\n` : '';
+  const text = [...kept, answer].filter(Boolean).join('');
+  return text ? `${text}\n\n` : '';
 }
 
 async function finalizeKpiResponse(response, candidateState, candidateId) {
@@ -204,11 +207,13 @@ async function finalizeKpiResponse(response, candidateState, candidateId) {
   const latestUserText = String(candidateState?.message || [...(candidateState?.messages || [])].reverse().find(message => message?.role === 'user')?.text || '');
   const priorScoresExist = !!(candidateState?.scores && Object.keys(candidateState.scores).length);
   const schoolRequest = isSchoolListRequest(latestUserText);
-  // Someone who asks a question back has not answered yet: ask the same again.
+  // Someone who asks for something else has not answered yet: reply to that,
+  // then ask the same again.
   const lastAiText = [...(candidateState?.messages || [])].reverse().find(item => item?.role === 'ai' || item?.role === 'assistant')?.text;
-  const askedBack = latestUserText.includes('?') && !isCvText(latestUserText) && isIntakeQuestion(lastAiText);
+  const askedBack = (!schoolRequest && isIntakeDetour(lastAiText, latestUserText))
+    || (latestUserText.includes('?') && !isCvText(latestUserText) && isIntakeQuestion(lastAiText));
   const nextQuestion = askedBack ? lastAiText.split('\n').pop() : buildComplementaryQuestion(candidateFacts);
-  const matchingQuestion = nextQuestion && `${answerFirst(modelRaw, latestUserText)}${nextQuestion}`;
+  const matchingQuestion = nextQuestion && `${answerFirst(modelRaw, latestUserText, askedBack || latestUserText.includes('?'))}${nextQuestion}`;
 
   // A source-backed profile gets at most one matching-critical follow-up. Mark
   // those exact fields as asked in the persisted profile so they cannot reopen
@@ -465,7 +470,7 @@ async function continueIntake(state, message, candidateId) {
   if (isUndergradProfile(state.profile) || Object.keys(state.scores || {}).length) return null;
   if (message.includes('?') || message.length > 300 || isSchoolListRequest(message)) return null;
   const lastAi = [...(state.messages || [])].reverse().find(item => item?.role === 'ai' || item?.role === 'assistant');
-  if (!isIntakeQuestion(lastAi?.text)) return null;
+  if (!isIntakeQuestion(lastAi?.text) || isIntakeDetour(lastAi.text, message)) return null;
   const response = await finalizeKpiResponse(makeAdvisorResponse({
     architecture: 'hybrid', agent: 'AdvisorAgent', raw: '', statePatch: { profile: state.profile || {} },
   }), state, candidateId);
