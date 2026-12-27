@@ -6,7 +6,7 @@ import { removeReminder } from '../../../lib/reminders.js';
 
 function Reasons({ items }) {
   if (!items.length) return <small>Nothing recorded</small>;
-  return <div className="pp-reason"><span title={items[0]}>{items[0]}</span>{items.length > 1 && <span className="pp-more">{`+${items.length - 1}`}</span>}</div>;
+  return <div className="pp-reason"><span>{items[0]}</span>{items.length > 1 && <span className="pp-more">{`+${items.length - 1}`}</span>}</div>;
 }
 
 export function Due({ row, name, reminder, onSave, onRemoveReminder }) {

@@ -1,16 +1,33 @@
 // Plan: hours a day against the candidate's own limit, one row per chosen
 // school, tasks as bars and typed deadlines as lines. A bar moves by dragging
 // or with the arrow keys. On a phone it is a list of days.
-import React, { useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { DAYS, dayKey, dayName, hoursText, lanes } from '../../../lib/plan.js';
 import { dateChange, dateReminder, reminderForDate } from '../../../lib/planner.js';
 import { addReminder, findReminder, formatReminderTime, removeReminder, reminderChoices } from '../../../lib/reminders.js';
 import { Due } from './SchoolsScreen.jsx';
 
 const DAY_NUMBERS = Array.from({ length: DAYS }, (_, day) => day);
-// A bar too short for its name carries it beside itself, and needs that room.
-const SHORT = 3;
-const room = task => (task.days < SHORT ? Math.min(DAYS - task.start, task.days + 5) : task.days);
+// A name that does not fit in its bar is written beside it, never cut. These are
+// its width in pixels and the space it takes, so that nothing covers it.
+const textWidth = title => title.length * 7.6 + 18;
+const LINE = 18;
+export function fitLabel(task, start, dayWidth) {
+  const need = textWidth(task.title);
+  const bar = task.days * dayWidth - 2;
+  if (need <= bar) return { from: start, to: start + task.days, height: 32 };
+  const right = (DAYS - start - task.days) * dayWidth - 8;
+  const left = start * dayWidth - 8;
+  const side = right >= Math.min(need, 200) || right >= left ? 'right' : 'left';
+  const width = Math.max(60, Math.min(need, 320, side === 'right' ? right : left));
+  const days = Math.ceil((width + 8) / dayWidth);
+  return {
+    side, width,
+    from: side === 'left' ? Math.max(0, start - days) : start,
+    to: side === 'left' ? start + task.days : Math.min(DAYS, start + task.days + days),
+    height: Math.max(32, Math.ceil(need / width) * LINE + 4),
+  };
+}
 const place = (start, days) => ({ left: `${(start / DAYS) * 100}%`, width: `${(days / DAYS) * 100}%` });
 
 function Limit({ limit, onLimit }) {
@@ -67,6 +84,14 @@ export default function PlanScreen({ plan, now, sessionLoading, planner, savePla
   const [drag, setDrag] = useState(null);
   const gesture = useRef(null);
   const dragged = useRef(false);
+  const [dayWidth, setDayWidth] = useState(30);
+  const watch = useRef(null);
+  const track = useCallback((node) => {
+    watch.current?.disconnect();
+    if (!node || typeof ResizeObserver === 'undefined') return;
+    watch.current = new ResizeObserver(([entry]) => { if (entry.contentRect.width) setDayWidth(entry.contentRect.width / DAYS); });
+    watch.current.observe(node);
+  }, []);
 
   if (sessionLoading || !plan) return <><div className="pp-head"><div><h1>Plan</h1></div></div><p className="pp-empty" role="status">Loading your plan…</p></>;
 
@@ -149,10 +174,14 @@ export default function PlanScreen({ plan, now, sessionLoading, planner, savePla
         <div className="pp-gantt-in">
           <div className="pp-g pp-g-days">
             <span />
-            <div>{DAY_NUMBERS.map(day => (
-              <span key={day} className={day === 0 ? 'pp-today' : ''} title={dayName(day, now)}>
-                {dayName(day, now, { day: 'numeric' })}
-                <small>{day === 0 ? 'Today' : dayKey(day, now).endsWith('-01') ? dayName(day, now, { month: 'short' }) : '\u00a0'}</small>
+            <div ref={track}>{DAY_NUMBERS.map(day => (
+              <span key={day} className={day === 0 ? 'pp-today' : ''} title={dayName(day, now, { weekday: 'long', day: 'numeric', month: 'long' })}>
+                <span className="pp-vh">{dayName(day, now, { weekday: 'long', day: 'numeric', month: 'long' })}</span>
+                <span aria-hidden="true">
+                  <small>{dayName(day, now, { weekday: 'short' }).slice(0, 2)}</small>
+                  {dayName(day, now, { day: 'numeric' })}
+                  <small>{day === 0 ? 'Today' : dayKey(day, now).endsWith('-01') ? dayName(day, now, { month: 'short' }) : '\u00a0'}</small>
+                </span>
               </span>
             ))}</div>
           </div>
@@ -162,27 +191,31 @@ export default function PlanScreen({ plan, now, sessionLoading, planner, savePla
               {plan.loads.map((hours, day) => (
                 <i key={day} className={plan.over.includes(day) ? 'pp-over' : ''} style={{ height: `${(hours / top) * 76}px` }}>{plan.over.includes(day) && <em>{hoursText(hours)}</em>}</i>
               ))}
-              {plan.limit != null && <b style={{ bottom: `${(plan.limit / top) * 76}px` }}><span className="pp-vh">Limit</span></b>}
+              {plan.limit != null && <b style={{ bottom: `${(plan.limit / top) * 76}px` }}><span>{`${hoursText(plan.limit)} h limit`}</span></b>}
             </div>
           </div>
           {plan.rows.map(row => {
             const own = active.filter(task => task.row === row.key);
-            const { placed, count } = lanes(own.map(task => ({ ...task, days: room(task) })));
+            const fits = Object.fromEntries(own.map(task => [task.id, fitLabel(task, task.start, dayWidth)]));
+            const { placed, count } = lanes(own.map(task => ({ ...task, start: fits[task.id].from, days: fits[task.id].to - fits[task.id].from })));
             const lane = Object.fromEntries(placed.map(task => [task.id, task.lane]));
+            const heights = Array.from({ length: count }, (_, i) => Math.max(32, ...placed.filter(task => task.lane === i).map(task => fits[task.id].height)));
+            const tops = heights.map((_, i) => heights.slice(0, i).reduce((sum, h) => sum + h + 6, 3));
+            const dated = row.due != null && row.due >= 0 && row.due < DAYS;
             return (
               <div className="pp-g pp-g-row" key={row.key || 'all'}>
                 <span><span dir="auto">{row.label}</span>{row.key && due(row)}</span>
-                <div style={{ height: `${count * 38 + 6 + (row.due != null && row.due >= 0 && row.due < DAYS ? 20 : 0)}px` }}>
+                <div style={{ height: `${heights.reduce((sum, h) => sum + h + 6, 0) + (dated ? 20 : 0)}px` }}>
                   {own.map(task => (
                     <button type="button" key={task.id}
-                      className={`pp-bar${task.days < SHORT ? ' pp-short' : ''}${startOf(task) > DAYS - 6 ? ' pp-left' : ''}${startOf(task) === 0 ? ' pp-now' : ''}${row.due != null && startOf(task) + task.days > Math.max(0, row.due) ? ' pp-lateness' : ''}${drag?.id === task.id ? ' pp-drag' : ''}`}
-                      style={{ ...place(startOf(task), task.days), top: `${lane[task.id] * 38 + 3}px` }}
+                      className={`pp-bar${fits[task.id].side ? ' pp-short' : ''}${fits[task.id].side === 'left' ? ' pp-left' : ''}${startOf(task) === 0 ? ' pp-now' : ''}${row.due != null && startOf(task) + task.days > Math.max(0, row.due) ? ' pp-lateness' : ''}${drag?.id === task.id ? ' pp-drag' : ''}`}
+                      style={{ ...place(startOf(task), task.days), top: `${tops[lane[task.id]]}px`, height: `${heights[lane[task.id]]}px` }}
                       aria-label={`${task.title}, ${row.label}, starts ${dayName(task.start, now)}, ${task.days} days, ${hoursText(task.hours)} hours a day. Arrow keys move it`}
                       aria-pressed={open === task.id}
                       onPointerDown={event => down(event, task)} onPointerMove={event => move(event, task)} onPointerUp={() => up(task)} onPointerCancel={() => { gesture.current = null; setDrag(null); }}
                       onKeyDown={event => keys(event, task)}
                       onClick={() => { if (dragged.current) { dragged.current = false; return; } setOpen(task.id); }}
-                    ><span dir="auto">{task.title}</span></button>
+                     ><span dir="auto" style={fits[task.id].side ? { width: `${fits[task.id].width}px` } : undefined}>{task.title}</span></button>
                   ))}
                   {row.due != null && row.due >= 0 && row.due < DAYS && <div className="pp-deadline" style={{ left: `${(row.due / DAYS) * 100}%` }}><span>{`Due ${dayName(row.due, now)}`}</span></div>}
                 </div>
@@ -203,8 +236,8 @@ export default function PlanScreen({ plan, now, sessionLoading, planner, savePla
               return (
                 <div className="pp-day-task" key={task.id}>
                   <button type="button" className="pp-day-name" onClick={() => setOpen(task.id)}>{task.title}<small>{`${row.label}, about ${hoursText(task.hours)} h`}</small></button>
-                  <button type="button" className="pp-btn" aria-label={`Move ${task.title} a day earlier`} disabled={task.start <= 0} onClick={() => onMove(task, task.start - 1)}>&lsaquo;</button>
-                  <button type="button" className="pp-btn" aria-label={`Move ${task.title} a day later`} disabled={task.start >= DAYS - task.days} onClick={() => onMove(task, task.start + 1)}>&rsaquo;</button>
+                  <button type="button" className="pp-btn" aria-label={`Move ${task.title} a day earlier`} disabled={task.start <= 0} onClick={() => onMove(task, task.start - 1)}>Earlier</button>
+                  <button type="button" className="pp-btn" aria-label={`Move ${task.title} a day later`} disabled={task.start >= DAYS - task.days} onClick={() => onMove(task, task.start + 1)}>Later</button>
                 </div>
               );
             })}

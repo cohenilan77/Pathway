@@ -14,6 +14,7 @@ export default function ScreenHint({ hint, onAction }) {
           {hint.insert && <ins>{hint.insert}</ins>}
         </div>
       )}
+      {hint.caution && <p className="pp-note">{hint.caution}</p>}
       {hint.actions?.length > 0 && (
         <div className="pp-acts">
           {hint.actions.map(action => <button type="button" key={action.label} disabled={action.disabled} onClick={() => onAction(action)}>{action.label}</button>)}

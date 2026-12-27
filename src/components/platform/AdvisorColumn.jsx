@@ -77,7 +77,7 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
                   <div className="pp-say" data-latest={latest || undefined}>
                     {latest && !activeReminder
                       ? question(message, parsed)
-                      : <div dir="auto">{renderFormattedText(parsed ? parsed.mainText : message.text)}</div>}
+                      : <div dir="auto">{renderFormattedText(view.history(parsed ? parsed.mainText : message.text))}</div>}
                   </div>
                 )}
               {milestone && <p className="pp-mile">{milestone.text}</p>}

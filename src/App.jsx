@@ -492,7 +492,10 @@ export default function App() {
   const [interviews, setInterviews] = useState({});
   const [insights, setInsights] = useState(null);
   // The last feedback on a draft, shown in AI Insights.
-  const [essayReview, setEssayReview] = useState(null);
+  // One review per school. `essayReview` is the one for the open draft, or the
+  // latest, which is what the old layout shows.
+  const [essayReviews, setEssayReviews] = useState({});
+  const [reviewError, setReviewError] = useState(null);
   // Deadlines and plan changes typed in the platform shell.
   const [planner, setPlanner] = useState({});
   // Undergrad Candidate-Building Engine state (roadmap/tasks/calendar/reminders/
@@ -545,7 +548,7 @@ export default function App() {
     if (token !== auth?.token) return;
     const local = snapshotRef.current || {};
     const updates = sessionSaver.absorb(latest, local, sent);
-    const setters = { chat: setChat, profile: setProfile, scores: setScores, strengths: setStrengths, weaknesses: setWeaknesses, tasks: setTasks, programs: setPrograms, chosenSchools: setChosenSchools, essays: setEssays, documents: setDocuments, interviews: setInterviews, insights: setInsights, essayReview: setEssayReview, planner: setPlanner, narrative: setNarrative, narrativeText: setNarrativeText, narrativeTextUpdatedAt: setNarrativeTextUpdatedAt, narrativeCoaching: setNarrativeCoaching, strategy: setStrategy };
+    const setters = { chat: setChat, profile: setProfile, scores: setScores, strengths: setStrengths, weaknesses: setWeaknesses, tasks: setTasks, programs: setPrograms, chosenSchools: setChosenSchools, essays: setEssays, documents: setDocuments, interviews: setInterviews, insights: setInsights, essayReviews: setEssayReviews, reminders: value => setReminders(normalizeReminders(value)), planner: setPlanner, narrative: setNarrative, narrativeText: setNarrativeText, narrativeTextUpdatedAt: setNarrativeTextUpdatedAt, narrativeCoaching: setNarrativeCoaching, strategy: setStrategy };
     for (const [field, value] of Object.entries(updates)) setters[field]?.(value);
     if (updates.editor) {
       setEssayText(updates.editor.text);
@@ -710,7 +713,8 @@ export default function App() {
         setScholarships(Array.isArray(data?.scholarships) ? data.scholarships : []);
         setInterviews(data?.interviews || {});
         setInsights(data?.insights || null);
-        setEssayReview(data?.essayReview || null);
+        // A review saved before there was one per school is filed under its school.
+        setEssayReviews(data?.essayReviews || (data?.essayReview ? { [data.essayReview.school || '']: data.essayReview } : {}));
         setPlanner(data?.planner || {});
         setNarrative(data?.narrative || null);
         setNarrativeText(data?.narrativeText || null);
@@ -782,9 +786,9 @@ export default function App() {
 
   useEffect(() => {
     if (!auth?.token || hydratedToken !== auth.token) return;
-    snapshotRef.current = { sessionId, chat, stepIdx, profile, scores, strengths, weaknesses, tasks, completedTasks, programs: normalizeProgramList(programs, { scores, scoreDetails: insights?.scoreDetails }) || programs, chosenSchools, cvText, cvFile, essayText, essaySchool, essayQuestion, essays, documents, scholarships, interviews, insights, essayReview, planner, narrative, narrativeText, narrativeTextUpdatedAt, narrativeCoaching, strategy, undergrad, reminders, override, staffEdits };
+    snapshotRef.current = { sessionId, chat, stepIdx, profile, scores, strengths, weaknesses, tasks, completedTasks, programs: normalizeProgramList(programs, { scores, scoreDetails: insights?.scoreDetails }) || programs, chosenSchools, cvText, cvFile, essayText, essaySchool, essayQuestion, essays, documents, scholarships, interviews, insights, essayReviews, planner, narrative, narrativeText, narrativeTextUpdatedAt, narrativeCoaching, strategy, undergrad, reminders, override, staffEdits };
     if (chat.length > 1 || profile) sessionSaver.schedule(auth.token, snapshotRef.current);
-  }, [auth?.token, sessionId, chat, stepIdx, profile, scores, strengths, weaknesses, tasks, completedTasks, programs, chosenSchools, cvText, cvFile, essayText, essaySchool, essayQuestion, essays, documents, scholarships, interviews, insights, essayReview, planner, narrative, narrativeText, narrativeTextUpdatedAt, narrativeCoaching, strategy, undergrad, reminders, override, staffEdits, hydratedToken, sessionSaver]);
+  }, [auth?.token, sessionId, chat, stepIdx, profile, scores, strengths, weaknesses, tasks, completedTasks, programs, chosenSchools, cvText, cvFile, essayText, essaySchool, essayQuestion, essays, documents, scholarships, interviews, insights, essayReviews, planner, narrative, narrativeText, narrativeTextUpdatedAt, narrativeCoaching, strategy, undergrad, reminders, override, staffEdits, hydratedToken, sessionSaver]);
 
   // Send what is waiting when the page is hidden or closed.
   useEffect(() => {
@@ -940,7 +944,7 @@ export default function App() {
     setTasks(null); setCompletedTasks({});
     setPrograms(null); setChosenSchools(null); setCvText(''); setCvFile(null); setEssayText(''); setEssaySchool('');
     setEssayQuestion(''); setRewriteNote(null); setEssays({}); setDocuments([]); setInterviews({});
-    setInsights(null); setEssayReview(null); setPlanner({}); setNarrative(null); setNarrativeText(null); setNarrativeTextUpdatedAt(null); setNarrativeCoaching(null); setStrategy(null); setUndergrad(null); setReminders([]); setFailedTurn(null); setOverride(0);
+    setInsights(null); setEssayReviews({}); setReviewError(null); setPlanner({}); setNarrative(null); setNarrativeText(null); setNarrativeTextUpdatedAt(null); setNarrativeCoaching(null); setStrategy(null); setUndergrad(null); setReminders([]); setFailedTurn(null); setOverride(0);
     if (auth?.token) {
       sessionSaver.reset(auth.token, { sessionId: nextSessionId, staffEdits });
     }
@@ -1762,6 +1766,7 @@ export default function App() {
     if (busy) return;
     const askedIn = sessionId;
     setBusy(true);
+    setReviewError(null);
     try {
       const res = await fetch('/api/essay-review', {
         method: 'POST',
@@ -1771,7 +1776,7 @@ export default function App() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.review) throw new Error(data.error);
       if (snapshotRef.current?.sessionId !== askedIn) return;
-      setEssayReview({ ...data.review, school: essaySchool, reviewedAt: Date.now() });
+      setEssayReviews(prev => ({ ...prev, [essaySchool || '']: { ...data.review, school: essaySchool, reviewedAt: Date.now() } }));
       setDocTab('insights');
       setChat(prev => [...prev,
         { role: 'user', channel: 'web', text: essaySchool ? chatT(language, 'essayReviewAskedSchool').replace('{school}', () => essaySchool) : chatT(language, 'essayReviewAsked') },
@@ -1779,12 +1784,21 @@ export default function App() {
       return { ok: true };
     } catch (error) {
       const message = error.message || 'The feedback did not come through. Please try again.';
-      showToast(message);
+      // The platform shell says it beside the draft; a second notice adds nothing.
+      if (usesPlatformShell(getTrackConfig(profile || {}).key)) setReviewError({ school: essaySchool || '', message });
+      else showToast(message);
       return { ok: false, error: message };
     } finally {
       setBusy(false);
     }
   }, [essayText, essaySchool, essayQuestion, strategy, narrativeText, busy, sessionId, auth?.token, showToast, language, profile]);
+
+  const essayReview = essayReviews[essaySchool || '']
+    || Object.values(essayReviews).filter(Boolean).sort((a, b) => (b.reviewedAt || 0) - (a.reviewedAt || 0))[0]
+    || null;
+  const setEssayReview = useCallback((change) => {
+    setEssayReviews(prev => (prev[essaySchool || ''] ? { ...prev, [essaySchool || '']: change(prev[essaySchool || '']) } : prev));
+  }, [essaySchool]);
 
   const saveEssayToDocuments = useCallback(() => {
     if (!essayText.trim()) { showToast('Paste your essay text first.'); return; }
@@ -1922,7 +1936,7 @@ export default function App() {
     sessionLoading: !!auth?.token && hydratedToken !== auth.token,
     STEPS: currentSteps, UNDERGRAD_STEPS, stepIdx,
     currentConfig, currentTrack,
-    profile, scores, setScores, strengths, weaknesses, programs, chosenSchools, setChosenSchools, reopenProgramSelection, confirmTargetSchools, insights, essayReview, setEssayReview, setEssays, planner, savePlanner,
+    profile, scores, setScores, strengths, weaknesses, programs, chosenSchools, setChosenSchools, reopenProgramSelection, confirmTargetSchools, insights, essayReview, setEssayReview, reviewError, setEssays, planner, savePlanner,
     tasks, completedTasks, setCompletedTasks,
     cvText, setCvText, cvFile, setCvFile,
     essayText, setEssayText,

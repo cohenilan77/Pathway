@@ -302,7 +302,7 @@ export default function AdvisorConversational({
   setShowCvModal, cvText, narrative, setNarrative, chosenSchools, setChosenSchools, confirmTargetSchools, setCandTab, authUser, signOut,
   essays, tasks, completedTasks, setCompletedTasks, undergrad, setUndergradTaskStatus, plan,
   reminders, setReminders, openReminderId, setOpenReminderId, failedTurn, retryLastTurn, resumedQuestion,
-  column = false, hint = null, onHint, savedAnswers,
+  column = false, hint = null, onHint, savedAnswers, history = text => text,
 }) {
   const bodyRef = useRef(null);
   const focusRef = useRef(null);
@@ -654,7 +654,7 @@ export default function AdvisorConversational({
     return (
       <>
         <AdvisorColumn
-          view={{ visibleChat, lastIndex, milestones, markNotes, activeReminder, showNarrativeCTA, showProgramRecovery, showChips, chips, busy, input, cvText, failedTurn, reminderStep, showEndForNow, isUndergrad, category: profile?.category, firstName, resumedQuestion, reminders, now, hasPrograms, isConfirmed, programCount: normalizedPrograms.length, latestAiText, hint, savedAnswers, waiting: isOpenQuestion(lastMessage) && (!scores || isIntakeQuestion(lastMessage.text)) }}
+          view={{ visibleChat, lastIndex, milestones, markNotes, activeReminder, showNarrativeCTA, showProgramRecovery, showChips, chips, busy, input, cvText, failedTurn, reminderStep, showEndForNow, isUndergrad, category: profile?.category, firstName, resumedQuestion, reminders, now, hasPrograms, isConfirmed, programCount: normalizedPrograms.length, latestAiText, hint, savedAnswers, history, waiting: isOpenQuestion(lastMessage) && (!scores || isIntakeQuestion(lastMessage.text)) }}
           on={{ hint: onHint, option: handleInlineOption, reply, send, retry: retryLastTurn, setInput, setReminderStep, setReminders, endChat: handleEndChat, cv: () => setShowCvModal(true), narrative: () => setShowNarrativeModal(true), schools: () => setCandTab('schools'), finishReminder, answerReminder, closeReminder, moveReminder: id => { setReminders(list => moveReminder(list, id, tomorrowMorning())); setOpenReminderId?.(null); } }}
           parts={{ NumberAnswer, ToolStatusLine, openingLine, isAction: option => ACTION_OPTION.test(option), isUnsure: option => UNSURE_OPTION.test(option) }}
           bodyRef={bodyRef}

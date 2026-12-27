@@ -28,12 +28,11 @@ export default function EssaysScreen(props) {
   const {
     essayText, setEssayText, essaySchool, setEssaySchool, essayQuestion, setEssayQuestion, essays, selectEssaySchool,
     chosenSchools, programs, profile, documents, saveEssayToDocuments, rewriteEssay, analyzeEssay, rewriteNote, undoRewrite,
-    applySuggestion, dismissRewriteNote, essayReview, insights, busy, sessionLoading, noteIndex, onSelectNote, noteCard, onNoteAction, onDocuments,
+    applySuggestion, dismissRewriteNote, essayReview, reviewError, insights, busy, sessionLoading, noteIndex, onSelectNote, noteCard, onNoteAction, onDocuments,
   } = props;
   const textRef = useRef(null);
   const promptRef = useRef(null);
   const [reading, setReading] = useState(false);
-  const [problem, setProblem] = useState('');
   const [schoolName, setSchoolName] = useState('');
   useGrow(textRef, essayText);
   useGrow(promptRef, essayQuestion);
@@ -47,8 +46,8 @@ export default function EssaysScreen(props) {
   useEffect(() => {
     if (!sessionLoading && !essaySchool && !essayText.trim() && names[0]) selectEssaySchool(names[0]);
   }, [sessionLoading, names[0]]);
-  useEffect(() => { setProblem(''); }, [essaySchool]);
 
+  const problem = reviewError && reviewError.school === (essaySchool || '') ? reviewError.message : '';
   const review = essayReview && (essayReview.school || '') === (essaySchool || '') ? essayReview : null;
   const notes = useMemo(() => essayNotes(review, essayText), [review, essayText]);
   const pieces = useMemo(() => markPieces(essayText, notes), [essayText, notes]);
@@ -65,12 +64,10 @@ export default function EssaysScreen(props) {
   };
 
   const feedback = async () => {
-    setProblem('');
     setReading(true);
     onSelectNote(null);
-    const result = await analyzeEssay();
+    await analyzeEssay();
     setReading(false);
-    if (result && !result.ok) setProblem(result.error);
   };
   const openAt = () => {
     const field = textRef.current;
@@ -143,7 +140,7 @@ export default function EssaysScreen(props) {
             {notes.map(note => (
               <button type="button" key={note.index} aria-pressed={note.index === noteIndex} onClick={() => onSelectNote(note.index)}>
                 <span dir="auto">{note.issue || note.suggestion}</span>
-                <small>{note.done ? (note.done.kind === 'accepted' ? 'Accepted' : 'Left as it is') : note.at != null ? 'Marked in your text' : note.found ? 'Not marked: it shares words with another note' : 'No mark: the passage is not in this draft as quoted'}</small>
+                <small>{note.done ? (note.done.kind === 'accepted' ? 'Accepted' : 'Left as it is') : note.at != null ? '' : 'General note'}</small>
               </button>
             ))}
           </section>

@@ -16,7 +16,7 @@ import EssaysScreen from './EssaysScreen.jsx';
 import { LockIcon } from './icons.jsx';
 import ScreenHint from './ScreenHint.jsx';
 import { acceptNote, essayNotes, undoNote, withDone } from '../../../lib/essay-notes.js';
-import { answeredBySaved, essayHint, noteHint, planHint, profileHint, schoolsHint } from '../../../lib/platform-hints.js';
+import { answeredBySaved, essayHint, noteHint, planHint, profileHint, schoolsHint, withoutAnswered } from '../../../lib/platform-hints.js';
 import { DAYS, buildPlan, dayKey, dayName, hoursText, suggestMove, taskKey } from '../../../lib/plan.js';
 import { completeReminder, moveReminder } from '../../../lib/reminders.js';
 import { stepActions } from '../../lib/stepActions.js';
@@ -247,6 +247,7 @@ export default function PlatformShell(props) {
     }
   };
   const savedAnswers = text => answeredBySaved(text, { profile, programs, chosenSchools });
+  const pastText = text => withoutAnswered(text, { profile, programs, chosenSchools });
 
   const tabs = [
     { key: 'plan', label: 'Plan', current: work === 'plan', run: () => go('plan') },
@@ -357,7 +358,7 @@ export default function PlatformShell(props) {
         <ErrorBoundary resetKey={who}>
           {/* Stays mounted so the thread, choices and drafts survive the switch. */}
           <div className="pp-pane" hidden={who !== 'advisor'}>
-            <Advisor {...props} column hint={hint} onHint={runHint} savedAnswers={savedAnswers} sendIdleCheckin={work === 'plan' && who === 'advisor' ? sendIdleCheckin : undefined} openReminderId={openReminderId} setOpenReminderId={setOpenReminderId} />
+            <Advisor {...props} column hint={hint} onHint={runHint} savedAnswers={savedAnswers} history={pastText} sendIdleCheckin={work === 'plan' && who === 'advisor' ? sendIdleCheckin : undefined} openReminderId={openReminderId} setOpenReminderId={setOpenReminderId} />
           </div>
           {who === 'strategist' && chatAllowed && <Chat {...props} column />}
         </ErrorBoundary>
