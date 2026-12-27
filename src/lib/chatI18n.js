@@ -12,6 +12,9 @@
 
 export const CHAT_TEXT = {
   English: {
+    essayReviewAsked: 'Analyze my essay.',
+    essayReviewAskedSchool: 'Analyze my essay for {school}.',
+    essayReviewReady: 'Your essay feedback is ready in Workspace > Simulation > AI Insights.',
     liveChat: 'Live Chat',
     chat: 'Chat',
     send: 'Send',
@@ -41,6 +44,9 @@ export const CHAT_TEXT = {
     openCandidateFromList: 'Open a candidate from the Candidates list to view their live chat.',
   },
   Hebrew: {
+    essayReviewAsked: 'נתח את החיבור שלי.',
+    essayReviewAskedSchool: 'נתח את החיבור שלי עבור {school}.',
+    essayReviewReady: 'המשוב על החיבור שלך מוכן תחת Workspace > Simulation > AI Insights.',
     liveChat: 'צ\'אט חי',
     chat: 'צ\'אט',
     send: 'שלח',
@@ -70,6 +76,9 @@ export const CHAT_TEXT = {
     openCandidateFromList: 'פתח מועמד מרשימת המועמדים כדי לצפות בצ\'אט החי שלו.',
   },
   Arabic: {
+    essayReviewAsked: 'حلّل مقالي.',
+    essayReviewAskedSchool: 'حلّل مقالي المقدَّم إلى {school}.',
+    essayReviewReady: 'ملاحظاتك على المقال جاهزة في Workspace > Simulation > AI Insights.',
     liveChat: 'الدردشة المباشرة',
     chat: 'دردشة',
     send: 'إرسال',
@@ -99,6 +108,9 @@ export const CHAT_TEXT = {
     openCandidateFromList: 'افتح مرشحًا من قائمة المرشحين لعرض الدردشة المباشرة الخاصة به.',
   },
   Chinese: {
+    essayReviewAsked: '请分析我的文书。',
+    essayReviewAskedSchool: '请分析我申请 {school} 的文书。',
+    essayReviewReady: '你的文书反馈已在 Workspace > Simulation > AI Insights 中准备好。',
     liveChat: '实时聊天',
     chat: '聊天',
     send: '发送',
@@ -128,6 +140,9 @@ export const CHAT_TEXT = {
     openCandidateFromList: '从候选人列表中打开一位候选人以查看其实时聊天。',
   },
   French: {
+    essayReviewAsked: 'Analysez mon essai.',
+    essayReviewAskedSchool: 'Analysez mon essai pour {school}.',
+    essayReviewReady: 'Les retours sur votre essai sont prêts dans Workspace > Simulation > AI Insights.',
     liveChat: 'Chat en direct',
     chat: 'Chat',
     send: 'Envoyer',
@@ -157,6 +172,9 @@ export const CHAT_TEXT = {
     openCandidateFromList: 'Ouvrez un candidat depuis la liste des candidats pour voir son chat en direct.',
   },
   Spanish: {
+    essayReviewAsked: 'Analiza mi ensayo.',
+    essayReviewAskedSchool: 'Analiza mi ensayo para {school}.',
+    essayReviewReady: 'Los comentarios sobre tu ensayo están listos en Workspace > Simulation > AI Insights.',
     liveChat: 'Chat en vivo',
     chat: 'Chat',
     send: 'Enviar',
@@ -186,6 +204,9 @@ export const CHAT_TEXT = {
     openCandidateFromList: 'Abre un candidato desde la lista de candidatos para ver su chat en vivo.',
   },
   Portuguese: {
+    essayReviewAsked: 'Analise meu ensaio.',
+    essayReviewAskedSchool: 'Analise meu ensaio para {school}.',
+    essayReviewReady: 'O feedback sobre seu ensaio está pronto em Workspace > Simulation > AI Insights.',
     liveChat: 'Chat em tempo real',
     chat: 'Chat',
     send: 'Enviar',

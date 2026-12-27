@@ -14,6 +14,7 @@ import { buildProfileSourceBundle } from '../lib/profile-source-bundle.js';
 import { calculateCandidateOverall } from '../lib/candidate-kpi-schemas.js';
 import { resolveOpeningPathChoice } from '../lib/onboarding.js';
 import { createSessionSaver } from './lib/sessionSaver.js';
+import { chatT } from './lib/chatI18n.js';
 import ErrorPanel from './components/shared/ErrorPanel.jsx';
 import ErrorBoundary from './components/shared/ErrorBoundary.jsx';
 import { getPlan, PLAN_UPGRADE_MESSAGE } from '../lib/plan-catalog.js';
@@ -1728,7 +1729,7 @@ export default function App() {
       const res = await fetch('/api/essay-review', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${auth?.token}` },
-        body: JSON.stringify({ text: essayText, school: essaySchool, question: essayQuestion, narrativeText: strategy || narrativeText, conversationId: sessionId }),
+        body: JSON.stringify({ text: essayText, school: essaySchool, question: essayQuestion, narrativeText: strategy || narrativeText, conversationId: sessionId, language }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.review) throw new Error(data.error);
@@ -1736,14 +1737,14 @@ export default function App() {
       setEssayReview({ ...data.review, school: essaySchool, reviewedAt: Date.now() });
       setDocTab('insights');
       setChat(prev => [...prev,
-        { role: 'user', channel: 'web', text: `Analyze my essay${essaySchool ? ` for ${essaySchool}` : ''}.` },
-        { role: 'ai', channel: 'web', text: 'Your essay feedback is ready in Workspace > Simulation > AI Insights.' }]);
+        { role: 'user', channel: 'web', text: essaySchool ? chatT(language, 'essayReviewAskedSchool').replace('{school}', () => essaySchool) : chatT(language, 'essayReviewAsked') },
+        { role: 'ai', channel: 'web', text: chatT(language, 'essayReviewReady') }]);
     } catch (error) {
       showToast(error.message || 'The feedback did not come through. Please try again.');
     } finally {
       setBusy(false);
     }
-  }, [essayText, essaySchool, essayQuestion, strategy, narrativeText, busy, sessionId, auth?.token, showToast]);
+  }, [essayText, essaySchool, essayQuestion, strategy, narrativeText, busy, sessionId, auth?.token, showToast, language]);
 
   const saveEssayToDocuments = useCallback(() => {
     if (!essayText.trim()) { showToast('Paste your essay text first.'); return; }
