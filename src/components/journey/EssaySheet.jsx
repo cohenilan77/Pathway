@@ -3,9 +3,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import EssaysScreen from '../platform/EssaysScreen.jsx';
 import WorkCard from './WorkCard.jsx';
 import EssayExample from './EssayExample.jsx';
+import NoteCards from './NoteCards.jsx';
 import { essayNotes, acceptNote, undoNote, withDone } from '../../../lib/essay-notes.js';
-import { noteHint } from '../../../lib/platform-hints.js';
-import { shortNames } from '../../../lib/platform-view.js';
 import { getPlan } from '../../../lib/plan-catalog.js';
 import { requestLine } from '../../../lib/next-step.js';
 import '../platform/platform.css';
@@ -23,8 +22,6 @@ export default function EssaySheet(props) {
   const boxRef = useRef(null);
   useEffect(() => { closeRef.current?.focus(); }, []);
   useEffect(() => { setNoteIndex(null); }, [essaySchool, essayReview?.reviewedAt]);
-  // On a phone the note sits under the draft, so it is brought into view.
-  useEffect(() => { if (noteIndex != null) boxRef.current?.querySelector('.pp-hint')?.scrollIntoView({ block: 'nearest' }); }, [noteIndex]);
 
   // A tab opened earlier shows what was written since, before anything is typed here.
   useEffect(() => {
@@ -44,6 +41,14 @@ export default function EssaySheet(props) {
     </header>
   );
 
+  const school = essaySchool || '';
+  const review = essayReview && (essayReview.school || '') === school ? essayReview : null;
+  const notes = !locked && review ? essayNotes(review, essayText, [cvText, narrativeText, essays, (chat || []).filter(message => message?.role === 'user').map(message => message.text)]) : [];
+  // The first note still waiting is open until another is chosen; -1 is none.
+  const openIndex = noteIndex ?? notes.find(item => !item.done)?.index ?? -1;
+  // The open note's sentence is brought into view.
+  useEffect(() => { boxRef.current?.querySelector('mark.pp-picked')?.scrollIntoView({ block: 'nearest' }); }, [openIndex]);
+
   if (locked) {
     const ai = getPlan('ai');
     return (
@@ -60,20 +65,15 @@ export default function EssaySheet(props) {
     );
   }
 
-  const school = essaySchool || '';
-  const review = essayReview && (essayReview.school || '') === school ? essayReview : null;
-  const notes = review ? essayNotes(review, essayText, [cvText, narrativeText, essays, (chat || []).filter(message => message?.role === 'user').map(message => message.text)]) : [];
-  const note = notes.find(item => item.index === noteIndex) || null;
-  const hint = note && noteHint(note);
-  const name = shortNames([...new Set([...(chosenSchools || []), school])].filter(Boolean))[school] || 'Your draft';
-
   // Saved under its school as it is typed, so another tab cannot silently put
   // older text over it.
   const setDraft = (text) => {
     setEssayText(text);
     if (school) setEssays(prev => ({ ...prev, [school]: { question: essayQuestion, text } }));
   };
-  const act = (action) => {
+  const act = (action, note) => {
+    // Once dealt with, the next note opens.
+    setNoteIndex(null);
     if (action.type === 'note-keep') setEssayReview(current => withDone(current, action.index, { kind: 'kept' }));
     else if (action.type === 'note-reopen') setEssayReview(current => withDone(current, action.index, null));
     else if (action.type === 'note-accept') {
@@ -93,11 +93,11 @@ export default function EssaySheet(props) {
   return (
     <section className="pj-sheet pp" role="dialog" aria-label="Essays" ref={boxRef}>
       {head}
-      <EssaysScreen {...props} setEssayText={setDraft} sheet busy={false} analyzeEssay={reviewInChat} reviewError={null} noteIndex={noteIndex} onSelectNote={setNoteIndex} noteCard={null}
+      <EssaysScreen {...props} setEssayText={setDraft} sheet busy={false} analyzeEssay={reviewInChat} reviewError={null} noteIndex={openIndex} onSelectNote={setNoteIndex} noteCard={null}
         work={waiting && (
           <WorkCard work={{ kind: 'essay', ...waiting }} onRetry={reviewInChat} onRestart={() => reviewInChat({ again: true })} onStop={stopReview} onSignIn={props.signOut} onContact={() => props.setShowContactModal(true)} />
         )}
-        opened={hint && { ...hint, label: name, actions: actionsFor(note, hint) }} onNoteAction={act} />
+        cards={<NoteCards notes={notes} openIndex={openIndex} onOpen={setNoteIndex} actionsFor={actionsFor} onAction={act} />} />
     </section>
   );
 }

@@ -25,13 +25,26 @@ function useGrow(ref, value) {
   }, [ref, value]);
 }
 
+// The sheet folds with a button of its own; elsewhere the browser's does it.
+function Fold({ sheet, title, children }) {
+  const [open, setOpen] = useState(false);
+  if (!sheet) return <details className="pp-more-block"><summary>{title}</summary>{children}</details>;
+  return (
+    <div className="pj-fold">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(value => !value)}>{title}<span aria-hidden="true">{open ? '−' : '+'}</span></button>
+      {open && <div className="pj-fold-body">{children}</div>}
+    </div>
+  );
+}
+
 export default function EssaysScreen(props) {
   const {
     essayText, setEssayText, essaySchool, setEssaySchool, essayQuestion, setEssayQuestion, essays, selectEssaySchool,
     chosenSchools, programs, profile, documents, saveEssayToDocuments, rewriteEssay, analyzeEssay, rewriteNote, undoRewrite,
     applySuggestion, dismissRewriteNote, essayReview, reviewError, insights, busy, sessionLoading, noteIndex, onSelectNote, noteCard, onNoteAction, onDocuments,
-    // As a sheet over the chat: the draft beside its notes, one picker, and the wait shown as a card.
-    sheet, work, opened,
+    // As a sheet over the chat: the draft beside its note cards, one button per
+    // essay, and the wait shown as a card.
+    sheet, work, cards,
   } = props;
   const textRef = useRef(null);
   const promptRef = useRef(null);
@@ -86,6 +99,16 @@ export default function EssaysScreen(props) {
     if (note) onSelectNote(note.index);
   };
 
+  const tools = (
+    <div className="pp-tools">
+      <span>{plural(words, 'word')}</span>
+      {/* While feedback is out, or did not come, its card carries the button. */}
+      {!work && <button type="button" className={`pp-btn${sheet && openNotes ? '' : ' pp-primary'}`} disabled={busy || !draft} onClick={feedback}>{review ? (sheet ? 'Get new feedback' : 'Read it again') : 'Get feedback'}</button>}
+      {!sheet && <button type="button" className="pp-btn" disabled={busy || !draft} onClick={() => rewriteEssay()}>Rewrite</button>}
+      <button type="button" className="pp-btn" disabled={!draft} onClick={saveEssayToDocuments}>Save to Documents</button>
+    </div>
+  );
+
   if (sessionLoading) {
     return <><div className="pp-head"><div><h1>Essays</h1></div></div><p className="pp-empty" role="status">Loading your essays…</p></>;
   }
@@ -104,7 +127,16 @@ export default function EssaysScreen(props) {
       <div className="pp-page">
         <h1 className="pp-vh">Essays</h1>
         <Column {...column('pj-essay-draft')}>
-        {items.length > (sheet ? 0 : 1) && items[0] !== '' && (
+        {sheet && items.length > 0 && items[0] !== '' && (
+          <div className="pj-picks" role="group" aria-label="Choose an essay">
+            {items.map(name => (
+              <button type="button" key={name || 'none'} aria-pressed={name === (essaySchool || '')} onClick={() => { if (name !== essaySchool) { selectEssaySchool(name); onSelectNote(null); } }}>
+                {label(name)}<small>{status(name)}</small>
+              </button>
+            ))}
+          </div>
+        )}
+        {!sheet && items.length > 1 && items[0] !== '' && (
           <select className="pp-essay-pick" aria-label="Choose an essay" value={essaySchool || ''} onChange={event => { selectEssaySchool(event.target.value); onSelectNote(null); }}>
             {items.map(name => <option key={name || 'none'} value={name}>{`${label(name)}, ${status(name)}`}</option>)}
           </select>
@@ -115,14 +147,9 @@ export default function EssaysScreen(props) {
             <button type="submit" className="pp-btn" disabled={!schoolName.trim()}>Set school</button>
           </form>
         )}
-        <textarea ref={promptRef} className="pp-prompt" rows={1} dir="auto" value={essayQuestion} onChange={event => setEssayQuestion(event.target.value)} placeholder="Paste the essay question from the school" aria-label="Essay question" />
-        <div className="pp-tools">
-          <span>{plural(words, 'word')}</span>
-          {/* While feedback is out, or did not come, its card carries the button. */}
-          {!work && <button type="button" className="pp-btn pp-primary" disabled={busy || !draft} onClick={feedback}>{review ? 'Read it again' : 'Get feedback'}</button>}
-          {!sheet && <button type="button" className="pp-btn" disabled={busy || !draft} onClick={() => rewriteEssay()}>Rewrite</button>}
-          <button type="button" className="pp-btn" disabled={!draft} onClick={saveEssayToDocuments}>Save to Documents</button>
-        </div>
+        {sheet && <label className="pj-label" htmlFor="pj-question">Essay question</label>}
+        <textarea ref={promptRef} id={sheet ? 'pj-question' : undefined} className="pp-prompt" rows={1} dir="auto" value={essayQuestion} onChange={event => setEssayQuestion(event.target.value)} placeholder="Paste the essay question from the school" aria-label="Essay question" />
+        {!sheet && tools}
         {!sheet && reading && <p className="pp-note" role="status">Reading your draft… Your text is not changed.</p>}
         {!reading && busy && <p className="pp-note" role="status">The advisor is working…</p>}
         {problem && (
@@ -149,11 +176,12 @@ export default function EssaysScreen(props) {
           <textarea ref={textRef} id="pp-essay" rows={1} dir="auto" value={essayText} onChange={event => setEssayText(event.target.value)} onClick={openAt} placeholder="Write or paste your draft here." aria-label={`Essay draft${essaySchool ? ` for ${label(essaySchool)}` : ''}`} />
         </div>
 
+        {sheet && tools}
         </Column>
         <Column {...column('pj-essay-side')}>
         {work}
-        {opened && <ScreenHint hint={opened} onAction={onNoteAction} />}
-        {notes.length > 0 && (
+        {sheet && cards}
+        {!sheet && notes.length > 0 && (
           <section className="pp-notes" aria-label="Notes on this draft">
             {/* The heading counts only what is listed under it. */}
             <h2>{openNotes ? `${plural(openNotes, 'note')} to look at` : 'Every note looked at'}</h2>
@@ -167,15 +195,13 @@ export default function EssaysScreen(props) {
           </section>
         )}
         {(review || saved.length > 0) && (
-          <details className="pp-more-block">
-            <summary>Full feedback</summary>
+          <Fold sheet={sheet} title="Full feedback">
             {review && <EssayReview review={{ ...review, specificFeedback: [] }} />}
             {saved.map((text, i) => <p key={i} dir="auto">{text}</p>)}
-          </details>
+          </Fold>
         )}
         {versions.length > 0 && (
-          <details className="pp-more-block">
-            <summary>{`Saved versions (${versions.length})`}</summary>
+          <Fold sheet={sheet} title={`Saved versions (${versions.length})`}>
             {versions.map(doc => (
               <details key={doc.id}>
                 <summary>{doc.name}</summary>
@@ -183,7 +209,7 @@ export default function EssaysScreen(props) {
               </details>
             ))}
             {!sheet && <button type="button" className="pp-link" onClick={onDocuments}>All documents</button>}
-          </details>
+          </Fold>
         )}
         </Column>
       </div>
