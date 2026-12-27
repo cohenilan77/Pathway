@@ -163,7 +163,8 @@ export default function PlatformShell(props) {
   const [noteIndex, setNoteIndex] = useState(null);
   useEffect(() => { setNoteIndex(null); }, [essaySchool, essayReview?.reviewedAt]);
   const notes = essayReview && (essayReview.school || '') === (essaySchool || '') ? essayNotes(essayReview, essayText) : [];
-  const note = essaysTab && noteIndex != null ? notes[noteIndex] : null;
+  const noteAt = index => notes.find(item => item.index === index);
+  const note = (essaysTab && noteIndex != null && noteAt(noteIndex)) || null;
   const selectNote = (index) => {
     setNoteIndex(index);
     if (index != null) setWho('advisor');
@@ -288,13 +289,13 @@ export default function PlatformShell(props) {
     else if (action.type === 'note-show') selectNote(action.index);
     else if (action.type === 'note-keep') { setEssayReview(review => withDone(review, action.index, { kind: 'kept' })); setNoteIndex(null); }
     else if (action.type === 'note-accept') {
-      const result = acceptNote(essayText, notes[action.index]);
+      const result = acceptNote(essayText, noteAt(action.index));
       if (!result) return;
       setDraft(result.text);
       setEssayReview(review => withDone(review, action.index, { kind: 'accepted', at: result.at }));
       setNoteIndex(action.index);
     } else if (action.type === 'note-undo') {
-      const text = undoNote(essayText, notes[action.index]);
+      const text = undoNote(essayText, noteAt(action.index));
       if (text == null) { showToast('That passage has been edited since, so it is left as it is.'); return; }
       setDraft(text);
       setEssayReview(review => withDone(review, action.index, null));

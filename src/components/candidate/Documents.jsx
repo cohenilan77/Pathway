@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { downloadAsPdf, downloadAsDocx } from '../../lib/documentExport.js';
 import GMATSimulation from './GMATSimulation.jsx';
+import { insightItems, savedReview } from '../../../lib/saved-shapes.js';
 
 const docNavStyle = (active) => ({
   display: 'flex', alignItems: 'center', gap: 12, padding: '11px 14px', borderRadius: 13,
@@ -29,7 +30,9 @@ const reviewCard = { background: '#ffffff', border: '1px solid #e3ebfa', borderR
 const reviewHeading = { fontSize: 12, fontWeight: 800, letterSpacing: '.5px', textTransform: 'uppercase', color: '#8b97b8', marginBottom: 6 };
 const SCORE_LABELS = { structure: 'Structure', storytelling: 'Storytelling', authenticity: 'Authenticity', promptFit: 'Prompt fit' };
 
-export function EssayReview({ review }) {
+export function EssayReview({ review: stored }) {
+  const review = savedReview(stored);
+  if (!review) return null;
   return (
     <div dir="auto" style={{ display: 'flex', flexDirection: 'column', gap: 14, marginBottom: 14 }}>
       <div style={reviewCard}>
@@ -62,8 +65,9 @@ export default function Documents({ docTab, setDocTab, cvText, setCvText, cvFile
   // graduate-only GMAT simulator. Default (graduate) behaviour is unchanged.
   const isUndergradVariant = variant === 'undergrad';
   // What AI Insights actually holds: comments on a draft and any suggestions.
-  const insightCount = (Array.isArray(insights) ? insights.length : 0)
-    + (essayReview ? essayReview.specificFeedback.length || 1 : 0);
+  const comments = insightItems(insights);
+  const insightCount = comments.length
+    + (essayReview ? savedReview(essayReview)?.specificFeedback.length || 1 : 0);
   const [editingCv, setEditingCv] = useState(false);
   const [cvEdit, setCvEdit] = useState('');
   const [editingNarrative, setEditingNarrative] = useState(false);
@@ -494,9 +498,9 @@ export default function Documents({ docTab, setDocTab, cvText, setCvText, cvFile
             <div style={{ width: '100%', maxWidth: 580 }}>
               <h2 style={{ fontSize: 24, fontWeight: 800, color: '#111a33', margin: '0 0 24px', letterSpacing: '-.4px' }}>AI Insights</h2>
               {essayReview && <EssayReview review={essayReview} />}
-              {insights?.length > 0 || essayReview ? (
+              {comments.length > 0 || essayReview ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                  {(Array.isArray(insights) ? insights : []).map((item, i) => (
+                  {comments.map((item, i) => (
                     <div key={i} style={{
                       background: item.type === 'strength' ? '#e6faf3' : '#ffffff',
                       border: `1px solid ${item.type === 'strength' ? '#b7ecd8' : '#fff4e2'}`,

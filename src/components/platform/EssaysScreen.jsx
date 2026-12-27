@@ -2,6 +2,7 @@
 // changes the text without a click.
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { essayNotes, markPieces } from '../../../lib/essay-notes.js';
+import { insightNotes } from '../../../lib/saved-shapes.js';
 import { shortNames, visibleSchools } from '../../../lib/platform-view.js';
 import { EssayReview } from '../candidate/Documents.jsx';
 import ScreenHint from './ScreenHint.jsx';
@@ -56,6 +57,7 @@ export default function EssaysScreen(props) {
   const versions = (documents || []).filter(doc => doc.type === 'essay' && (doc.linkedSchool || '') === (essaySchool || '') && doc.status !== 'Archived')
     .sort((a, b) => Number(b.updatedAt || b.createdAt || 0) - Number(a.updatedAt || a.createdAt || 0));
   const words = count(essayText);
+  const saved = insightNotes(insights);
   const label = name => (name ? short[name] || name : 'Draft without a school');
   const status = (name) => {
     const text = name === essaySchool ? essayText : essays?.[name]?.text;
@@ -145,11 +147,11 @@ export default function EssaysScreen(props) {
             ))}
           </section>
         )}
-        {(review || insights?.length > 0) && (
+        {(review || saved.length > 0) && (
           <details className="pp-more-block">
             <summary>Full feedback</summary>
             {review && <EssayReview review={{ ...review, specificFeedback: [] }} />}
-            {(insights || []).map((item, i) => <p key={i} dir="auto">{item.text}</p>)}
+            {saved.map((text, i) => <p key={i} dir="auto">{text}</p>)}
           </details>
         )}
         {versions.length > 0 && (

@@ -1,4 +1,5 @@
 import { nextStep } from '../../../lib/next-step.js';
+import { savedView } from '../../../lib/saved-shapes.js';
 import { runStep } from '../../lib/runStep.js';
 import React, { useState } from 'react';
 import Dashboard from './Dashboard.jsx';
@@ -1376,23 +1377,25 @@ export default function CandidatePortal(props) {
   // The platform shell shows the same screens in a new frame. See
   // src/lib/platformShell.js for the switch.
   if (usesPlatformShell(trackConfig.key)) {
+    // Every screen in the shell reads saved data in the shape it expects.
+    const read = savedView(props);
     const screens = (key) => ({
-      dashboard: <Dashboard {...props} nextMove={shellMove} onTalkToHuman={() => handleNavClick('chat')} />,
-      analysis: <Analysis {...props} />,
-      documents: <Documents {...props} />,
-      documentDepository: <DocumentDepositoryPage documents={documents} setCandTab={setCandTab} send={send} archiveDocument={archiveDocument} showToast={showToast} />,
-      scholarships: <Scholarships {...props} />,
-      community: <CommunityHub {...props} />,
-      settings: <Settings {...props} />,
+      dashboard: <Dashboard {...read} nextMove={shellMove} onTalkToHuman={() => handleNavClick('chat')} />,
+      analysis: <Analysis {...read} />,
+      documents: <Documents {...read} />,
+      documentDepository: <DocumentDepositoryPage documents={read.documents} setCandTab={setCandTab} send={send} archiveDocument={archiveDocument} showToast={showToast} />,
+      scholarships: <Scholarships {...read} />,
+      community: <CommunityHub {...read} />,
+      settings: <Settings {...read} />,
     })[key] || null;
-    const step = nextStep({ ...props, plan });
-    const shellMove = step && { text: step.title, cta: step.actionLabel, run: () => runStep(step, props) };
+    const step = nextStep({ ...read, plan });
+    const shellMove = step && { text: step.title, cta: step.actionLabel, run: () => runStep(step, read) };
     // No welcome window here: the advisor asks what they are applying for.
     return (
       <>
         {needsCandidateDetailsConfirm(authUser, profile) && <ConfirmDetailsStep authUser={authUser} saveUserDetails={saveUserDetails} />}
         <PlatformShell
-          {...props}
+          {...read}
           screens={screens}
           isPlanLocked={isPlanLocked}
           currentPlan={currentPlan}

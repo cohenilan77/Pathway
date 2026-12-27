@@ -47,6 +47,7 @@ import { essayPlacement } from '../lib/essay-drafts.js';
 import { gateProgramReadyReply } from '../lib/program-ready-gate.js';
 import { PROGRAM_GENERATION_FAILURE_REPLY, hasValidProgramList, validateProgramList } from '../lib/program-validation.js';
 import { buildAdvisorFallbackMessage, isCvSubmissionMessage } from '../lib/advisor-fallback-message.js';
+import { savedView } from '../lib/saved-shapes.js';
 import { buildReturningCandidateMessage, hasPendingQuestion } from '../lib/returning-candidate.js';
 import { normalizeUndergradProfile, normalizeUndergradPrograms } from '../lib/undergrad-profile.js';
 import { upcomingTestDatesPromptLine } from './lib/testDates.js';
@@ -701,7 +702,7 @@ export default function App() {
           chat: loadedChat,
           undergrad: data?.undergrad,
           step: usesPlatformShell(getTrackConfig(loadedProfile || {}).key)
-            ? nextStep({ ...data, profile: loadedProfile, plan: user?.plan || 'free', planRequest: openRequest }) : undefined,
+            ? nextStep({ ...savedView(data || {}), profile: loadedProfile, plan: user?.plan || 'free', planRequest: openRequest }) : undefined,
         });
         setChat(returnMessage ? [...loadedChat, { role: 'ai', channel: 'web', text: returnMessage }] : loadedChat);
         if (!sessionStorage.getItem(returnWelcomeKey) && loadedChat.length > 1 && hasPendingQuestion(loadedChat)) {
