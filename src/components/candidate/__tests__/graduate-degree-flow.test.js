@@ -40,11 +40,10 @@ test('App saves the typed/clicked degree as category Graduate + degree', () => {
   assert.match(appSrc, /category: 'Graduate', degree: choice\.degree/);
 });
 
-test('App enforces stage order via computeStageAdvancement, not ad-hoc text triggers', () => {
-  assert.match(appSrc, /computeStageAdvancement\(\{/);
-  assert.ok(!appSrc.includes('function getStageAdvancementTrigger'), 'the old text-only trigger must be gone');
-  // The stage advancement passes the real state needed to gate CV/essays.
-  assert.match(appSrc, /narrative,\s*\n\s*cvText,/);
+test('App derives the stepper from saved work, not from message text', () => {
+  assert.match(appSrc, /const stepIdx = useMemo\(\(\) => completedStageIndex\(\{/);
+  assert.doesNotMatch(appSrc, /setStepIdx/);
+  assert.doesNotMatch(appSrc, /function getStageAdvancementTrigger/);
 });
 
 test('App asks the agent to explain when the candidate jumps ahead', () => {
@@ -80,5 +79,4 @@ test('locked targets make next continue narrative instead of reopening the list'
   const recoveryIdx = appSrc.indexOf('// A saved list is already the source of truth');
   assert.ok(postTargetIdx > -1 && recoveryIdx > -1 && postTargetIdx < recoveryIdx, 'post-target narrative continuation must run before list recovery');
   assert.match(appSrc, /Now let's continue your Narrative & Strategy/);
-  assert.match(appSrc, /setStepIdx\(prev => Math\.max\(prev, STEPS\.indexOf\('Narrative'\)\)\)/);
 });

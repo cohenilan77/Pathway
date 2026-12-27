@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef, useEffect } from 'react';
+import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import Login from './components/Login.jsx';
 import PasswordReset from './components/PasswordReset.jsx';
 import Register from './components/Register.jsx';
@@ -21,9 +21,9 @@ import {
   resolveGraduateDegreeChoice,
   GRADUATE_DEGREE_PROMPT,
   GRADUATE_DEGREE_OTHER_PROMPT,
-  computeStageAdvancement,
+  completedStageIndex,
   explainIfTooEarly,
-  advanceOnNarrativeLock,
+  cvStageOpen,
 } from '../lib/candidate-stage-flow.js';
 import { processUndergradInput, runScheduledNagger } from '../lib/undergrad/engine.js';
 import { normalizeUndergradAdvisorOutput } from '../lib/undergrad/advisor-output.js';
@@ -133,9 +133,8 @@ function buildStageContext(stepIdx, profile, scores, programs, essays, tasks, st
   };
 }
 
-// Stage progression is enforced by lib/candidate-stage-flow.js
-// (computeStageAdvancement), which keeps the required order and prevents a later
-// stage from starting before its prerequisite.
+// The stepper position comes from lib/candidate-stage-flow.js
+// (completedStageIndex), which reads only what the candidate has saved.
 
 // Build AI system context based on student stage for better guidance
 function buildAISystemContext(stage) {
@@ -446,7 +445,6 @@ export default function App() {
   const [sessionId, setSessionId] = useState(createSessionId);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
-  const [stepIdx, setStepIdx] = useState(0);
   const [profile, setProfile] = useState(null);
   const [scores, setScores] = useState(null);
   const [strengths, setStrengths] = useState(null);
@@ -567,7 +565,6 @@ export default function App() {
           return;
         }
         const loadedChat = data?.chat?.length ? data.chat : INITIAL_CHAT;
-        const loadedStepIdx = data?.stepIdx || 0;
         const rawLoadedProfile = data?.profile || null;
         const loadedProfile = rawLoadedProfile?.category === 'Undergraduate' ? normalizeUndergradProfile(rawLoadedProfile) : rawLoadedProfile;
         const loadedScores = data?.scores || null;
@@ -598,7 +595,6 @@ export default function App() {
         setReminders(normalizeReminders(data?.reminders));
         setFailedTurn(null);
         setSessionId(data?.sessionId || createSessionId());
-        setStepIdx(loadedStepIdx);
         setProfile(loadedProfile);
         setScores(loadedScores);
         setStrengths(loadedStrengths);
@@ -674,6 +670,11 @@ export default function App() {
   }, [screen, auth?.token, candTab]);
 
   // Persist the candidate's session to their account, debounced
+  // The stepper follows saved work, so it is derived rather than advanced.
+  const stepIdx = useMemo(() => completedStageIndex({
+    profile, scores, programs, chosenSchools, narrative, narrativeText, strategy, cvText, essays, interviews,
+  }), [profile, scores, programs, chosenSchools, narrative, narrativeText, strategy, cvText, essays, interviews]);
+
   useEffect(() => {
     if (!auth?.token || hydratedToken !== auth.token) return;
     snapshotRef.current = { sessionId, chat, stepIdx, profile, scores, strengths, weaknesses, tasks, completedTasks, programs: normalizeProgramList(programs, { scores, scoreDetails: insights?.scoreDetails }) || programs, chosenSchools, cvText, cvFile, essayText, essaySchool, essayQuestion, essays, documents, scholarships, interviews, insights, narrative, narrativeText, narrativeTextUpdatedAt, narrativeCoaching, strategy, undergrad, reminders, override, staffEdits };
@@ -809,7 +810,6 @@ export default function App() {
     const nextSessionId = createSessionId();
     setSessionId(nextSessionId);
     setChat(buildInitialChat(language));
-    setStepIdx(0);
     setProfile(null); setScores(null); setStrengths(null); setWeaknesses(null);
     setTasks(null); setCompletedTasks({});
     setPrograms(null); setChosenSchools(null); setCvText(''); setCvFile(null); setEssayText(''); setEssaySchool('');
@@ -923,7 +923,6 @@ export default function App() {
         : `Your targets are already locked in. Now let's continue your Narrative & Strategy. ${N1_QUESTION}`;
       setChat(prev => [...prev, { role: 'user', channel: 'web', text: raw_t }, { role: 'ai', channel: 'web', text: aiText }]);
       setInput('');
-      setStepIdx(prev => Math.max(prev, STEPS.indexOf('Narrative')));
       setCandTab('advisor');
       return;
     }
@@ -969,11 +968,9 @@ export default function App() {
     if (graduateDegreeProfile) {
       requestProfile = graduateDegreeProfile;
       setProfile(requestProfile);
-      setStepIdx(0);
     } else if (openingPath) {
       requestProfile = { ...(profile || {}), ...openingPath };
       setProfile(requestProfile);
-      setStepIdx(0);
       if (openingPath.category === 'Undergraduate') setCandTab('studentProfile');
       // Graduate needs a specific degree next. Show the degree bubbles
       // deterministically (input stays open) instead of calling the model.
@@ -1063,7 +1060,7 @@ export default function App() {
       // instead of skipping ahead. The agent still owns the wording.
       const isUndergrad = requestProfile?.category === 'Undergraduate';
       if (!isLegacyCandidateCategory(requestProfile) && !isUndergrad) {
-        const tooEarly = explainIfTooEarly({ scores, programs, chosenSchools, narrative, cvUnlocked: stepIdx >= (STEPS.indexOf('CV')), category: requestProfile?.category }, t);
+        const tooEarly = explainIfTooEarly({ scores, programs, chosenSchools, narrative, cvUnlocked: cvStageOpen({ stepIdx, cvStepIdx: STEPS.indexOf('CV'), chosenSchools, narrative, cvText, chat }), category: requestProfile?.category }, t);
         if (tooEarly) {
           systemContext += `\n\nSTAGE GUARDRAIL: The candidate is asking to jump ahead. Do not start that later stage yet. In your own words, explain the current required next step: ${tooEarly}`;
         }
@@ -1181,7 +1178,6 @@ export default function App() {
           const overall = weightedOverallScore(parsed.scores, parsed.profile || requestProfile);
           setScores({ ...parsed.scores, overall });
           setOverride(overall);
-          setStepIdx(prev => Math.max(prev, isUndergrad ? 1 : 2));
         }
         if (parsed.strengths) setStrengths(parsed.strengths);
         if (parsed.weaknesses) setWeaknesses(parsed.weaknesses);
@@ -1232,14 +1228,9 @@ export default function App() {
             setPrograms(normalizedPrograms);
             const regeneratedProgramList = /(?:recommend|generate|regenerate|show|build|create|refresh)[\s\S]{0,80}(?:programs?|portfolio|schools?|school\s+list|matches)/i.test(t)
               || /(?:cannot|can't|do not|don't)\s+see[\s\S]{0,80}(?:programs?|portfolio|schools?|list|matches)/i.test(t);
-            if (!isUndergrad && regeneratedProgramList) {
-              // A fresh list invalidates earlier picks. Reopen selection so the
-              // new rows are visible and can be confirmed without typing names.
-              setChosenSchools(null);
-              setStepIdx(3);
-            } else {
-              setStepIdx(prev => Math.max(prev, 3));
-            }
+            // A fresh list invalidates earlier picks. Reopen selection so the
+            // new rows are visible and can be confirmed without typing names.
+            if (!isUndergrad && regeneratedProgramList) setChosenSchools(null);
           } else {
             console.warn('[program-list]', { event: 'frontend_program_validation_failed', validationFailureReason: validation.reason });
           }
@@ -1260,24 +1251,12 @@ export default function App() {
             parsed.chosenSchools = confirmedFromList;
             setChosenSchools(confirmedFromList);
           }
-          // Saving target schools is the only gate into Narrative. Advance the
-          // stepper once chosenSchools actually exists, never on message text.
-          if (!isUndergrad && narrativeProgramValidation.valid && Array.isArray(parsed.chosenSchools) && parsed.chosenSchools.length) {
-            console.info('[program-list]', { event: 'stage_transition_attempted', targetStage: 'Narrative', allowed: true });
-            setStepIdx(prev => Math.max(prev, STEPS.indexOf('Narrative')));
-          }
         }
-        // Narrative Coaching v2 (NARRATIVE_COACHING_V2): NarrativeCoachAgent's
-        // save_narrative_text tool only includes narrativeText in the patch
-        // when it was actually just saved this turn, so its presence here
-        // always means "freshly locked" — advance straight to CV the same
-        // way every other stage transition already bumps stepIdx off a
-        // statePatch field (see chosenSchools/essays/interviews above).
+        // Narrative Coaching v2 (NARRATIVE_COACHING_V2): narrativeText is only
+        // in the patch when it was actually saved this turn.
         if (typedPatch.narrativeText) {
           setNarrativeText(typedPatch.narrativeText);
           setNarrativeTextUpdatedAt(Date.now());
-          const cvStep = advanceOnNarrativeLock(stepIdx, STEPS);
-          if (cvStep !== null) setStepIdx(prev => Math.max(prev, cvStep));
         }
         if (typedPatch.narrativeCoaching) setNarrativeCoaching(typedPatch.narrativeCoaching);
         if (typedPatch.strategy) setStrategy(typedPatch.strategy);
@@ -1297,7 +1276,6 @@ export default function App() {
             linkedSchool: parsed.essay.school,
             linkedWorkflow: 'advisor_chat',
           });
-          setStepIdx(prev => Math.max(prev, isUndergrad ? 5 : 7));
         }
         if (parsed.interviewResult && parsed.interviewResult.school) {
           setInterviews(prev => ({
@@ -1309,7 +1287,6 @@ export default function App() {
               nextSteps: parsed.interviewResult.nextSteps || [],
             },
           }));
-          setStepIdx(prev => Math.max(prev, 8));
         }
         let displayText = safeVisibleReply(raw, parsed, requestProfile);
         const undergradOutput = isUndergrad
@@ -1334,24 +1311,6 @@ export default function App() {
         // next move so the journey always continues.
         if (!isUndergrad && parsed.chosenSchools && !displayText.includes('?')) {
           displayText += '\n\nType "next" and we\'ll start shaping your narrative.';
-        }
-
-        // Auto-advance the stepper within the required stage order. The reply
-        // text can influence wording, but a later stage never starts before its
-        // prerequisite (e.g. CV waits for the narrative stage to begin).
-        const nextStep = computeStageAdvancement({
-          stepIdx,
-          isUndergrad,
-          steps: isUndergrad ? UNDERGRAD_STEPS : STEPS,
-          aiText: displayText,
-          userText: t,
-          parsed,
-          chosenSchools: parsed.chosenSchools || chosenSchools,
-          narrative,
-          cvText,
-        });
-        if (nextStep !== null) {
-          setStepIdx(prev => Math.max(prev, nextStep));
         }
 
         // Undergrad Candidate-Building Engine (Part 3). Turn this turn's advice +
@@ -1406,7 +1365,7 @@ export default function App() {
       clearTimeout(timeoutId);
       setBusy(false);
     }
-  }, [input, chat, busy, aiConfig, plan, scores, profile, programs, chosenSchools, narrative, cvText, completedTasks, language, sessionId, saveDocument, candTab, showToast]);
+  }, [input, chat, busy, aiConfig, plan, scores, profile, programs, chosenSchools, narrative, cvText, stepIdx, completedTasks, language, sessionId, saveDocument, candTab, showToast]);
 
   // Sends the failed message again from the conversation as it was before it,
   // so neither the message nor the error text is repeated.
@@ -1616,7 +1575,6 @@ export default function App() {
   const currentSteps = currentConfig.steps;
   const reopenProgramSelection = useCallback(() => {
     setChosenSchools(null);
-    setStepIdx(3);
     setCandTab('advisor');
   }, []);
   const confirmTargetSchools = useCallback((schools) => {
@@ -1637,7 +1595,6 @@ export default function App() {
       : `Your targets are locked in. Now let's shape your Narrative & Strategy. ${N1_QUESTION}`;
     setChosenSchools(confirmed);
     console.info('[program-list]', { event: 'stage_transition_attempted', targetStage: 'Narrative', allowed: true, chosenCount: confirmed.length });
-    setStepIdx(prev => Math.max(prev, 4));
     setCandTab('advisor');
     setInput('');
     setBusy(false);

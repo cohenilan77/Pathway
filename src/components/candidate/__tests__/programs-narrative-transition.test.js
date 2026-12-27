@@ -19,13 +19,13 @@ test('the early target-selection setStepIdx(4) shortcut is removed', () => {
 test('confirmTargetSchools stays the deterministic Programs → Narrative gate', () => {
   assert.match(appSrc, /const confirmTargetSchools = useCallback\(\(schools\) => \{/);
   assert.match(appSrc, /setChosenSchools\(confirmed\);/);
-  assert.match(appSrc, /setStepIdx\(prev => Math\.max\(prev, 4\)\);/);
   assert.match(appSrc, /Now let's shape your Narrative & Strategy\./);
 });
 
-test('parsed chosenSchools saves first, then advances to the Narrative step', () => {
+test('parsed chosenSchools saves first, and the stepper is derived from it', () => {
   assert.match(appSrc, /const narrativeProgramValidation = validateProgramList\(parsed\.programs\?\.length \? parsed\.programs : programs\);/);
   assert.match(appSrc, /const confirmedFromList = \[\.\.\.new Set/);
   assert.match(appSrc, /setChosenSchools\(confirmedFromList\);/);
-  assert.match(appSrc, /setStepIdx\(prev => Math\.max\(prev, STEPS\.indexOf\('Narrative'\)\)\)/);
+  assert.match(appSrc, /const stepIdx = useMemo\(\(\) => completedStageIndex\(\{/);
+  assert.doesNotMatch(appSrc, /setStepIdx/);
 });
