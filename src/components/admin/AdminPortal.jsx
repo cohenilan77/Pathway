@@ -500,7 +500,8 @@ export default function AdminPortal({ adminTab, setAdminTab, signOut, showToast,
     fetch(`/api/chat/messages?candidateId=${selectedUserId}`, { headers: adminHeaders })
       .then(r => r.json())
       .then(d => {
-        if (d.messages) { setLiveChatMessages(d.messages); setLiveChatLoadError(false); }
+        // The thread is between people; AI advisor turns are read on the candidate's page.
+        if (d.messages) { setLiveChatMessages(d.messages.filter(m => m.channel !== 'advisor' && m.senderRole !== 'ai')); setLiveChatLoadError(false); }
         else setLiveChatLoadError(true);
       })
       .catch(() => setLiveChatLoadError(true))

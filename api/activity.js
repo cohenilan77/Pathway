@@ -1,5 +1,6 @@
 import { getUserIdByToken, touchActivity } from '../lib/db.js';
 import { recordCandidateActivity } from '../lib/candidate-activity.js';
+import { strategistUnread } from '../lib/chat.js';
 
 function getToken(req) {
   const match = String(req.headers.authorization || '').match(/^Bearer (.+)$/i);
@@ -21,5 +22,7 @@ export default async function handler(req, res) {
       metadata: { tab },
     }).catch(() => {});
   }
-  return res.status(200).json({ ok: true });
+  // The heartbeat doubles as the check for new strategist replies.
+  const unread = await strategistUnread(userId).catch(() => undefined);
+  return res.status(200).json({ ok: true, unread });
 }
