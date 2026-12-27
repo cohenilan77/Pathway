@@ -6,6 +6,7 @@
     "api/community-*.js": {
       "maxDuration": 30
     },
+    "api/parse-file.js": { "maxDuration": 120 },
     "api/advisor.js": {
       "maxDuration": 280
     },

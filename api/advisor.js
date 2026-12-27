@@ -17,6 +17,11 @@ import { recordCandidateActivity } from '../lib/candidate-activity.js';
 import { applyDeterministicKpiToResponse, buildDeterministicAdvisorContext, mergeSourcedEvidence } from '../lib/deterministic-kpi-response.js';
 import { ANALYSIS_READY_QUESTION, withSchoolQuestion } from '../lib/analysis-summary.js';
 import { turnLimits } from '../lib/turn-limits.js';
+import { createAnthropicClient } from '../lib/anthropic-client.js';
+import { checkNotice, NOTICE_SYSTEM } from '../lib/notice.js';
+import { goalState } from '../lib/goal.js';
+import { firstWorkQuestion } from '../lib/first-visit.js';
+import { recordUsage } from '../lib/usage.js';
 import { buildCandidateFacts, buildComplementaryQuestion, isCvText, isIntakeQuestion, isIntakeDetour, goalCorrection, askAgain, isAskingSomething, timesAsked, isAdvanceRequest, isSchoolListRequest, wantsNewList, stripStructuredBlocks } from '../lib/candidate-facts.js';
 import { mergeCandidateState, shouldRequestProfileUpload } from '../lib/candidate-state.js';
 import { responseAttemptsScoring } from '../lib/onboarding.js';
@@ -607,21 +612,50 @@ function enforceSchoolListResponseContract(response, effectiveState = {}, messag
   };
 }
 
-// A CV is read by code, so its result does not wait for the model's words. When
-// the model fails or is late, the same computed reply goes out without them.
-// Nothing is made up: with nothing computed, the failure is reported as before.
+// A CV is read by code, so its result does not wait for the model's words.
+// Whatever happens to the models, the reply goes on: the computed result or the
+// next question, and a plain question about work when the file gave nothing.
 async function computedCvReply(state, message, candidateId, request) {
   if (turnLimits(message).kind !== 'cv' || isUndergradProfile(state.profile)) return null;
-  const response = await finalizeKpiResponse(makeAdvisorResponse({
+  let response = await finalizeKpiResponse(makeAdvisorResponse({
     architecture: 'hybrid', agent: 'AdvisorAgent', raw: '', statePatch: { profile: state.profile || {} },
   }), state, candidateId);
-  if (!response.message) return null;
+  const scored = response.statePatch?.scores || /<SCORES>/.test(response.raw || '');
+  if (!scored && !/[?→]/.test(response.message || '')) {
+    const question = `I read your CV, and I need one more thing. ${firstWorkQuestion()}`;
+    response = { ...response, raw: question, message: question };
+  }
+  // Kept so that a page reloaded while waiting can still show the reply.
+  response = { ...response, statePatch: { ...response.statePatch, profile: { ...(response.statePatch?.profile || state.profile || {}), cvReply: { at: Date.now(), text: response.message } } } };
   await persistStatePatch(candidateId, response, request);
   await Promise.allSettled([
     appendMessage(candidateId, { senderId: candidateId, senderRole: 'candidate', channel: 'advisor', text: message }),
     appendMessage(candidateId, { senderId: 'ai', senderRole: 'ai', text: response.message }),
   ]);
   return { ...response, metadata: { ...response.metadata, computedWithoutModel: true } };
+}
+
+// The second request after a CV result: a few personal sentences for the card.
+// Silence is a fine answer; the card is complete without them.
+async function cvNotice(candidateId, body) {
+  try {
+    const stored = (await getUserData(candidateId)) || {};
+    const profile = stored.profile || body.profile || {};
+    const cv = String(body.cvText || stored.cvText || '').slice(0, 20000);
+    const answers = (stored.chat || []).filter(item => item?.role === 'user' && !String(item.text).startsWith('Here is my CV')).map(item => item.text).slice(-10);
+    if (!cv.trim()) return '';
+    const goal = goalState({ ...stored, profile });
+    const response = await createAnthropicClient().messages.create({
+      model: 'claude-haiku-4-5-20251001', max_tokens: 300, system: NOTICE_SYSTEM,
+      messages: [{ role: 'user', content: `GOAL: ${goal.title}\nNEXT STEP: ${goal.action?.title || ''}\n\nCV:\n${cv}\n\nANSWERS:\n${answers.join('\n')}` }],
+    });
+    recordUsage({ userId: candidateId, conversationId: body.conversationId || 'legacy_session', feature: 'cv_notice', model: 'claude-haiku-4-5-20251001', inputTokens: response.usage?.input_tokens, outputTokens: response.usage?.output_tokens }).catch(() => {});
+    if (response.stop_reason !== 'end_turn') return '';
+    return checkNotice(response.content.filter(block => block.type === 'text').map(block => block.text).join(''), [cv, answers, profile, goal.title]);
+  } catch (error) {
+    console.error('cv notice failed:', error.status || error.name);
+    return '';
+  }
 }
 
 async function handler(req, res) {
@@ -635,6 +669,7 @@ async function handler(req, res) {
   });
   if (!aiUser) return;
   const candidateId = aiUser.id;
+  if (req.body?.action === 'cv_notice') return res.status(200).json({ notice: await cvNotice(candidateId, req.body) });
   const current = (await getUserData(candidateId).catch(() => null)) || {};
   req.rebuildingList = rebuildsList(mergeCandidateState({ body: req.body, frontendState: req.body?.candidateState, storedState: current }), latestMessage);
   if (req.rebuildingList && await overDailyLimit(candidateId, await getUsageSettings().catch(() => null)).catch(() => false)) {
@@ -740,6 +775,9 @@ async function handler(req, res) {
       await persistStatePatch(candidateId, specialistResponse, req.body);
 
       const continuedState = mergeCandidateState({ storedState: effectiveState, frontendState: result.statePatch || {} });
+      // The facts are saved; a CV needs no second model to reach its result.
+      const computed = await computedCvReply(continuedState, message, candidateId, req.body);
+      if (computed) return res.status(200).json(computed);
       const continued = await invokeAdvisor(req, false, continuedState);
       if (continued.error) throw new Error(continued.error?.details || continued.error?.error || 'Advisor continuation failed.');
       let response = {
@@ -829,5 +867,5 @@ async function handler(req, res) {
   }
 }
 
-export default traced('advisor', handler, (req) => turnLimits(req.body?.message
-  || [...(req.body?.messages || [])].reverse().find((item) => item.role === 'user')?.text || ''));
+export default traced('advisor', handler, (req) => (req.body?.action === 'cv_notice' ? { kind: 'notice', callMs: 20_000 } : turnLimits(req.body?.message
+  || [...(req.body?.messages || [])].reverse().find((item) => item.role === 'user')?.text || '')));
