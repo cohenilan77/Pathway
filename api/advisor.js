@@ -14,6 +14,7 @@ import { updateCandidateProfile } from '../lib/agents/tools/update.js';
 import { appendMessage } from '../lib/chat.js';
 import { recordCandidateActivity } from '../lib/candidate-activity.js';
 import { applyDeterministicKpiToResponse, buildDeterministicAdvisorContext, mergeSourcedEvidence } from '../lib/deterministic-kpi-response.js';
+import { ANALYSIS_READY_QUESTION } from '../lib/analysis-summary.js';
 import { buildCandidateFacts, buildComplementaryQuestion, isCvText, isIntakeQuestion, isIntakeDetour, goalCorrection, askAgain, isAskingSomething, timesAsked, isAdvanceRequest, isSchoolListRequest, wantsNewList, stripStructuredBlocks } from '../lib/candidate-facts.js';
 import { mergeCandidateState, shouldRequestProfileUpload } from '../lib/candidate-state.js';
 import { responseAttemptsScoring } from '../lib/onboarding.js';
@@ -209,8 +210,10 @@ async function finalizeKpiResponse(response, candidateState, candidateId) {
     targetCountries: mergedProfile.targetCountries || candidateFacts.targetCountries,
     destination: mergedProfile.destination || candidateFacts.destination,
     schoolChoice: mergedProfile.schoolChoice || candidateFacts.schoolChoice,
+    applicationRound: mergedProfile.applicationRound || candidateFacts.applicationRound,
     profileCompleteness: candidateFacts.profileCompleteness,
   };
+  for (const [field, value] of Object.entries(candidateFacts.deferred || {})) persistedProfile[field] ||= value;
   nextStatePatch.profile = persistedProfile;
 
   const latestUserText = String(candidateState?.message || [...(candidateState?.messages || [])].reverse().find(message => message?.role === 'user')?.text || '');
@@ -297,7 +300,7 @@ async function finalizeKpiResponse(response, candidateState, candidateId) {
     }
     const blocks = `<PROFILE>${JSON.stringify(persistedProfile)}</PROFILE><SCORES>${JSON.stringify(nextStatePatch.scores)}</SCORES><STRENGTHS>${JSON.stringify(nextStatePatch.strengths || [])}</STRENGTHS><WEAKNESSES>${JSON.stringify(nextStatePatch.weaknesses || [])}</WEAKNESSES><TASKS>${JSON.stringify(nextStatePatch.tasks || [])}</TASKS>`;
     const existingRaw = stripStructuredBlocks(finalized?.raw || '', ['PROFILE', 'SCORES', 'STRENGTHS', 'WEAKNESSES', 'TASKS']);
-    const analysisMessage = answerFirst(modelRaw, latestUserText, latestUserText.includes('?') && !schoolRequest) + 'Your analysis is ready. Do you want me to recommend a school portfolio, or do you already have specific schools? → Recommend my portfolio | I have schools in mind';
+    const analysisMessage = answerFirst(modelRaw, latestUserText, latestUserText.includes('?') && !schoolRequest) + ANALYSIS_READY_QUESTION;
     if (!schoolRequest) delete nextStatePatch.programs;
     finalized = {
       ...finalized,

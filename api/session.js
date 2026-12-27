@@ -8,6 +8,7 @@ import { withSessionLock } from '../lib/session-lock.js';
 import { normalizeProgramList } from '../lib/program-normalizer.js';
 import { getCandidateClock } from '../lib/candidate-clock.js';
 import { getUserAssignments } from '../lib/assignments.js';
+import { openPlanRequest } from '../lib/plan-requests.js';
 import { isUndergradProfile, scoresAreStale, recomputeUndergradScores } from '../lib/undergrad/recompute-scores.js';
 
 // PRODUCTION HOTFIX (see commit message): self-heals any Undergraduate
@@ -215,9 +216,16 @@ async function handleSession(req, res) {
     }
 
     await touchActivity(userId);
+    // Their own open request and strategist; neither may stop the page loading.
+    const [planRequest, consultant] = await Promise.all([
+      openPlanRequest(userId).catch(() => null),
+      user.consultantId ? getUserById(user.consultantId).catch(() => null) : null,
+    ]);
     res.status(200).json({
       user: publicUser(user),
       data,
+      planRequest,
+      strategist: consultant?.name || '',
       journey,
       assignmentStats: {
         total: assignments.length,

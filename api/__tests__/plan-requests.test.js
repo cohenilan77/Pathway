@@ -5,7 +5,7 @@ import contactHandler from '../contact.js';
 import adminUsersHandler from '../admin-users.js';
 import adminActionHandler from '../admin-user-action.js';
 import { createManagedUser, createSessionToken, deleteUser, ROLES } from '../../lib/db.js';
-import { listPlanRequests } from '../../lib/plan-requests.js';
+import { listPlanRequests, openPlanRequest } from '../../lib/plan-requests.js';
 
 function call(handler, req) {
   let code = 200;
@@ -152,4 +152,16 @@ test('the candidate and admin screens are wired to stored requests', () => {
   assert.match(modal, /data\.saved && data\.emailed === false \? 'saved' : 'sent'/);
   assert.match(modal, /the email alerting them did not send/);
   assert.match(read('../../src/components/admin/AdminPortal.jsx'), /<PlanRequestsCard requests=\{planRequests\}/);
+});
+
+test('the candidate sees their own waiting request and no one else\'s', async () => {
+  const [user, other] = [await person(ROLES.candidate), await person(ROLES.candidate)];
+  try {
+    await send(await createSessionToken(user.id), { plan: 'ai' });
+    assert.equal((await openPlanRequest(user.id)).plan, 'ai');
+    assert.equal(await openPlanRequest(other.id), null);
+  } finally {
+    await deleteUser(user.id);
+    await deleteUser(other.id);
+  }
 });
