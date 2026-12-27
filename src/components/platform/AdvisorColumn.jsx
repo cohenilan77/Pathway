@@ -68,6 +68,9 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
     );
   };
 
+  const card = view.result && <div className="pp-phone-only">{view.result}</div>;
+  const asksSchools = visibleChat.reduce((found, message, index) => (message.role === 'ai' && message.text.includes('Do you want me to recommend') ? index : found), -1);
+
   return (
     <div className="pp-chat">
       <div className="pp-log" ref={bodyRef} tabIndex={0} role="region" aria-label="Conversation with your AI advisor">
@@ -78,6 +81,7 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
           const milestone = view.milestones.find(item => item.anchor === index + 1);
           return (
             <React.Fragment key={index}>
+              {index === asksSchools && card}
               {message.role === 'user'
                 ? <div className="pp-you" dir="auto" data-latest={latest || undefined}>{openingLine(message)}</div>
                 : (
@@ -121,14 +125,14 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
             {view.chips.map(chip => <button type="button" key={chip.label} onClick={() => (chip.upload ? on.cv() : on.send(chip.msg))}>{chip.label}</button>)}
           </div>
         )}
-        {view.result && <div className="pp-phone-only">{view.result}</div>}
+        {asksSchools < 0 && card}
         {hint && <ScreenHint hint={hint} onAction={on.hint} />}
       </div>
       <form className="pp-compose" onSubmit={event => { event.preventDefault(); if (view.input.trim() && !busy) on.reply(view.input); }}>
         {view.cvText
           ? <span className="pp-cv" role="img" aria-label="CV received" title="CV received"><OkIcon /></span>
           : <button type="button" className="pp-cv" onClick={on.cv} title="Upload CV" aria-label="Upload CV"><ClipIcon /></button>}
-        <input ref={inputRef} id="pp-input" value={view.input} onChange={event => on.setInput(event.target.value)} disabled={busy} dir="auto" autoComplete="off" placeholder="Ask, or tell me what changed" aria-label="Answer in your own words" />
+        <input ref={inputRef} id="pp-input" value={view.input} onChange={event => on.setInput(event.target.value)} disabled={busy} dir="auto" autoComplete="off" placeholder={view.firstVisit ? 'Type your answer' : 'Ask, or tell me what changed'} aria-label="Answer in your own words" />
         <button type="submit" className="pp-send" disabled={busy || !view.input.trim()} aria-label="Send message"><SendIcon /></button>
       </form>
       <p className="pp-saved">Saved to your account. Your Pathway team can read this chat.</p>

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { PLAN_CATALOG } from '../../lib/plan-catalog.js';
+import { useDialog } from '../lib/useDialog.js';
 import { requestLine } from '../../lib/next-step.js';
 
 const CONTACT_EMAIL = 'cohenilan@gmail.com';
@@ -17,6 +18,8 @@ export default function ContactModal({ onClose, profile, user, token, requestedP
   });
 
   const [status, setStatus] = useState('idle'); // idle | sending | sent | saved | error
+
+  const dialog = useDialog(onClose);
 
   const handleChange = (e) => {
     setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
@@ -47,6 +50,7 @@ export default function ContactModal({ onClose, profile, user, token, requestedP
 
   return (
     <div
+      className="pp-dialog-back"
       onClick={onClose}
       style={{
         position: 'fixed', inset: 0, zIndex: 1000,
@@ -56,6 +60,12 @@ export default function ContactModal({ onClose, profile, user, token, requestedP
       }}
     >
       <div
+        ref={dialog}
+        role="dialog"
+        aria-modal="true"
+        aria-label={planName ? `Request the ${planName} plan` : 'Talk to our team'}
+        tabIndex={-1}
+        className="pp-dialog pp-request"
         onClick={(e) => e.stopPropagation()}
         style={{
           background: '#faf7f2',
@@ -70,6 +80,7 @@ export default function ContactModal({ onClose, profile, user, token, requestedP
       >
         {/* Header */}
         <div
+          className="pp-dialog-head"
           style={{
             background: '#16233f',
             padding: '32px 40px 28px',
@@ -92,6 +103,7 @@ export default function ContactModal({ onClose, profile, user, token, requestedP
             ×
           </button>
           <div
+            className="pp-dialog-tag"
             style={{
               display: 'inline-block',
               background: 'linear-gradient(90deg,#cbab5e,#f4da90)',
@@ -136,7 +148,7 @@ export default function ContactModal({ onClose, profile, user, token, requestedP
             <div style={{ width: 60, height: 60, borderRadius: '50%', background: '#f0fdf4', border: '2px solid #86efac', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 20px', fontSize: 28 }}>✓</div>
             <h3 style={{ fontFamily: "'Playfair Display',serif", fontSize: 22, fontWeight: 700, color: '#16233f', margin: '0 0 10px' }}>{requested ? 'Request sent' : 'Message sent'}</h3>
             <p style={{ fontSize: 14, color: '#7a8295', margin: '0 0 24px', lineHeight: 1.6 }}>We'll be in touch within one business day.</p>
-            <button onClick={onClose} style={{ background: '#16233f', color: '#faf7f2', border: 'none', borderRadius: 10, padding: '12px 28px', fontSize: 14, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>Close</button>
+            <button onClick={onClose} className="pp-dialog-primary" style={{ background: '#16233f', color: '#faf7f2', border: 'none', borderRadius: 10, padding: '12px 28px', fontSize: 14, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>Close</button>
           </div>
         )}
 
@@ -146,13 +158,13 @@ export default function ContactModal({ onClose, profile, user, token, requestedP
             <p style={{ fontSize: 14, color: '#7a8295', margin: '0 0 24px', lineHeight: 1.6 }}>
               Your request is saved for our team, but the email alerting them did not send. For a quicker reply, you can also <a href={mailtoHref} style={{ color: '#16233f', fontWeight: 700 }}>email us</a> at {CONTACT_EMAIL}.
             </p>
-            <button onClick={onClose} style={{ background: '#16233f', color: '#faf7f2', border: 'none', borderRadius: 10, padding: '12px 28px', fontSize: 14, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>Close</button>
+            <button onClick={onClose} className="pp-dialog-primary" style={{ background: '#16233f', color: '#faf7f2', border: 'none', borderRadius: 10, padding: '12px 28px', fontSize: 14, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>Close</button>
           </div>
         )}
 
         {/* Form */}
         {status !== 'sent' && status !== 'saved' && <form onSubmit={handleSubmit} style={{ padding: '32px 40px 0' }}>
-          <div style={{ display: 'flex', gap: 16, marginBottom: 18 }}>
+          <div className="pp-dialog-pair" style={{ display: 'flex', gap: 16, marginBottom: 18 }}>
             <div style={{ flex: 1 }}>
               <label style={labelStyle}>Full Name</label>
               <input
@@ -182,7 +194,7 @@ export default function ContactModal({ onClose, profile, user, token, requestedP
             </div>
           </div>
 
-          <div style={{ display: 'flex', gap: 16, marginBottom: 18 }}>
+          <div className="pp-dialog-pair" style={{ display: 'flex', gap: 16, marginBottom: 18 }}>
             <div style={{ flex: 1 }}>
               <label style={labelStyle}>
                 Phone{' '}
@@ -240,6 +252,7 @@ export default function ContactModal({ onClose, profile, user, token, requestedP
 
           <button
             type="submit"
+            className="pp-dialog-primary"
             style={{
               width: '100%',
               background: 'linear-gradient(135deg,#cbab5e,#f4da90)',
@@ -269,6 +282,7 @@ export default function ContactModal({ onClose, profile, user, token, requestedP
 
         {/* Footer */}
         <div
+          className="pp-dialog-foot"
           style={{
             padding: '16px 40px 24px',
             textAlign: 'center',

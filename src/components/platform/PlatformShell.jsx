@@ -31,6 +31,7 @@ import { shortNames, visibleSchools } from '../../../lib/platform-view.js';
 import { LANGUAGES } from '../../constants.js';
 import { planName, planRequiredMessage } from '../../../lib/plan-catalog.js';
 import './platform.css';
+import './skin.css';
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Literata:opsz,wght@7..72,400;7..72,500&display=swap';
 const ADVISOR_KEYS = new Set(['advisor', 'studentProfile', 'chat']);
@@ -203,6 +204,12 @@ export default function PlatformShell(props) {
       )
     : null;
 
+  // Older screens and dialogs take the shell's look while it is on screen.
+  useEffect(() => {
+    document.documentElement.classList.add('pp-skinned');
+    return () => document.documentElement.classList.remove('pp-skinned');
+  }, []);
+
   // Each screen change opens at the top.
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -211,7 +218,7 @@ export default function PlatformShell(props) {
   }, [work, docTab, onAdvisor, alone]);
 
   // The plan, and every change to it, with the way back.
-  const plan = work === 'plan' && !sessionLoading ? buildPlan({ ...props, now, step }) : null;
+  const plan = work === 'plan' && !sessionLoading ? buildPlan({ ...props, now, step, essayWork: !isPlanLocked('documents') }) : null;
   const [history, setHistory] = useState([]);
   const [planProblem, setPlanProblem] = useState('');
   const remember = entry => setHistory(items => [...items.slice(-19), entry]);
@@ -238,9 +245,11 @@ export default function PlatformShell(props) {
     setReminders(items => moveReminder(items, id, new Date(year, month - 1, day, time.getHours(), time.getMinutes()).getTime()));
   };
   const finishTask = (task) => {
-    if (task.step) {
-      stepActions(props).toggleStep({ ...task.step, done: task.done });
-      remember({ step: { ...task.step, done: !task.done } });
+    if (task.steps) {
+      // Every saved task behind this one is ticked with it.
+      const changed = task.steps.filter(item => item.done === task.done);
+      changed.forEach(item => stepActions(props).toggleStep({ ...item, done: task.done }));
+      remember({ steps: changed.map(item => ({ ...item, done: !task.done })) });
     } else if (task.reminder) {
       remember({ reminder: task.reminder });
       setReminders(items => completeReminder(items, task.reminder.id));
@@ -251,7 +260,7 @@ export default function PlatformShell(props) {
     if (!last) return;
     setHistory(items => items.slice(0, -1));
     if (last.changes) savePlan(last.changes);
-    else if (last.step) stepActions(props).toggleStep(last.step);
+    else if (last.steps) last.steps.forEach(item => stepActions(props).toggleStep(item));
     else setReminders(items => (items.some(item => item.id === last.reminder.id) ? items.map(item => (item.id === last.reminder.id ? last.reminder : item)) : [...items, last.reminder]));
   };
 
@@ -294,7 +303,8 @@ export default function PlatformShell(props) {
   const savedAnswers = text => answeredBySaved(text, { profile, programs, chosenSchools });
   const pastText = text => {
     // A saved message from before the plan was on is not repeated to a paid candidate.
-    const said = currentPlan === 'free' ? text : String(text || '').replace(PLAN_UPGRADE_MESSAGE, '').trim();
+    // Read here without its button, so the sentence alone is matched.
+    const said = currentPlan === 'free' ? text : String(text || '').replace(PLAN_UPGRADE_MESSAGE, '').replace(PLAN_UPGRADE_MESSAGE.split(' → ')[0], '').trim();
     return withoutAnswered(said, { profile, programs, chosenSchools });
   };
 
@@ -336,7 +346,7 @@ export default function PlatformShell(props) {
   let screen;
   if (work === 'plan') {
     screen = (
-      <PlanScreen {...props} plan={plan} onMove={moveTask} onTask={changeTask} onDone={finishTask} onLimit={value => { remember({ changes: { limit: planner?.limit ?? null } }); savePlan({ limit: value }); }}
+      <PlanScreen {...props} essaysLocked={isPlanLocked('documents')} plan={plan} onMove={moveTask} onTask={changeTask} onDone={finishTask} onLimit={value => { remember({ changes: { limit: planner?.limit ?? null } }); savePlan({ limit: value }); }}
         intro={<>
           {result}
         </>}
@@ -360,6 +370,13 @@ export default function PlatformShell(props) {
             </table>
           </div>
         )}
+        <figure className="pp-example">
+          <figcaption><b>Example</b> Invented text, to show what a review looks like.</figcaption>
+          <div>
+            <p>In my second year at the bakery cooperative I took over the weekend rota. <mark>I improved the process a lot</mark> and the team was happier.</p>
+            <p className="pp-example-note"><b>Advisor note</b>This says it got better, but not how. What changed, and how would a reader know? Add the detail only if it is true.</p>
+          </div>
+        </figure>
         <div className="pp-empty">
           <p><b>{`In the AI plan, ${ai.price} ${ai.priceSuffix}, ${ai.period}:`}</b></p>
           <ul>{ai.features.map(feature => <li key={feature}>{feature}</li>)}</ul>
@@ -422,7 +439,7 @@ export default function PlatformShell(props) {
         <ErrorBoundary resetKey={who}>
           {/* Stays mounted so the thread, choices and drafts survive the switch. */}
           <div className="pp-pane" hidden={who !== 'advisor'}>
-            <Advisor {...props} column hint={hint} onHint={runHint} savedAnswers={savedAnswers} history={pastText} payment={payment} result={result} actions={{ Start: takeStep, 'See my progress': () => go('plan') }} sendIdleCheckin={work === 'plan' && who === 'advisor' ? sendIdleCheckin : undefined} openReminderId={openReminderId} setOpenReminderId={setOpenReminderId} />
+            <Advisor {...props} column hint={hint} onHint={runHint} savedAnswers={savedAnswers} history={pastText} payment={payment} result={result} firstVisit={alone} actions={{ Start: takeStep, 'See my progress': () => go('plan') }} sendIdleCheckin={work === 'plan' && who === 'advisor' ? sendIdleCheckin : undefined} openReminderId={openReminderId} setOpenReminderId={setOpenReminderId} />
           </div>
           {who === 'strategist' && chatAllowed && <Chat {...props} column strategist={strategist} />}
         </ErrorBoundary>

@@ -42,6 +42,7 @@ import { CV_OPTION, CV_QUESTION, firstWorkQuestion, isCvQuestion, isOpeningQuest
 import { workAnswer } from '../lib/candidate-facts.js';
 import { ANALYSIS_READY_QUESTION } from '../lib/analysis-summary.js';
 import { firstPaidMessage, nextStep, planRank } from '../lib/next-step.js';
+import { useDialog } from './lib/useDialog.js';
 import { essayPlacement } from '../lib/essay-drafts.js';
 import { gateProgramReadyReply } from '../lib/program-ready-gate.js';
 import { PROGRAM_GENERATION_FAILURE_REPLY, hasValidProgramList, validateProgramList } from '../lib/program-validation.js';
@@ -525,6 +526,7 @@ export default function App() {
   const [cvFileTextDraft, setCvFileTextDraft] = useState('');
   const [cvFileDraft, setCvFileDraft] = useState(null);
   const [cvExtra, setCvExtra] = useState('');
+  const cvDialog = useDialog(() => { setShowCvModal(false); setCvDraft(''); setCvFileTextDraft(''); setCvFileDraft(null); setCvExtra(''); });
   const [aiConfig, setAiConfigState] = useState(loadAiConfig);
   const [plan, setPlanState] = useState(loadPlan);
   const [language, setLanguageState] = useState(loadLanguage);
@@ -2018,7 +2020,7 @@ export default function App() {
   return (
     <div style={{ fontFamily: screen === 'candidate' ? "'Albert Sans',system-ui,sans-serif" : "'Public Sans',system-ui,sans-serif", color: screen === 'candidate' ? '#33405e' : '#1c2433', minHeight: '100vh', background: screen === 'candidate' ? 'linear-gradient(180deg,#faf7f2 0%,#f6f1e8 100%)' : '#eef1fc' }}>
       {toast && (
-        <div style={{
+        <div className="pp-toast" style={{
           position: 'fixed', left: '50%', bottom: 28, transform: 'translateX(-50%)',
           background: screen === 'candidate' ? '#141b34' : '#16233f', color: '#fff', padding: '12px 22px', borderRadius: 10,
           fontSize: 14, fontWeight: 600, boxShadow: '0 12px 30px rgba(15,26,48,.32)',
@@ -2046,8 +2048,8 @@ export default function App() {
 
       {/* CV / Background Upload Modal */}
       {showCvModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,26,48,.6)', zIndex: 9000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
-          <div className="pw-profile-modal" style={{ background: '#fff', borderRadius: 18, width: '100%', maxWidth: 620, maxHeight: 'min(92dvh, 760px)', boxShadow: '0 24px 60px rgba(15,26,48,.28)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+        <div className="pp-dialog-back" style={{ position: 'fixed', inset: 0, background: 'rgba(15,26,48,.6)', zIndex: 9000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+          <div ref={cvDialog} role="dialog" aria-modal="true" aria-label="Upload Your Profile" tabIndex={-1} className="pw-profile-modal pp-dialog" style={{ background: '#fff', borderRadius: 18, width: '100%', maxWidth: 620, maxHeight: 'min(92dvh, 760px)', boxShadow: '0 24px 60px rgba(15,26,48,.28)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, padding: '28px 32px 8px', flexShrink: 0 }}>
               <h2 style={{ fontFamily: "'Newsreader',serif", fontSize: 26, fontWeight: 600, color: '#141b34', margin: 0 }}>Upload Your Profile</h2>
               <button onClick={() => { setShowCvModal(false); setCvDraft(''); setCvFileTextDraft(''); setCvFileDraft(null); setCvExtra(''); }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#8a93a3', fontSize: 26, lineHeight: 1, padding: 0 }}>×</button>
@@ -2123,7 +2125,7 @@ export default function App() {
             <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end', alignItems: 'center', padding: '14px 32px 24px', borderTop: '1px solid #eef1f7', background: '#fff', position: 'sticky', bottom: 0, flexShrink: 0 }}>
               <span style={{ fontSize: 12, color: '#b6bdcd', flex: 1 }}>{(cvFileTextDraft + ' ' + cvDraft + ' ' + cvExtra).trim().split(/\s+/).filter(Boolean).length} words across all sources</span>
               <button onClick={() => { setShowCvModal(false); setCvDraft(''); setCvFileTextDraft(''); setCvFileDraft(null); setCvExtra(''); }} style={{ background: 'none', border: '1px solid #d7ddec', borderRadius: 9, padding: '11px 22px', fontSize: 14, fontWeight: 600, color: '#6b7280', cursor: 'pointer', fontFamily: 'inherit' }}>Cancel</button>
-              <button onClick={submitCv} disabled={!cvFileTextDraft.trim() && !cvDraft.trim() && !cvExtra.trim()} style={{ background: 'linear-gradient(135deg,#94b3fb,#b899fb)', border: 'none', borderRadius: 999, padding: '11px 26px', fontSize: 14, fontWeight: 700, color: '#fff', cursor: (cvFileTextDraft.trim() || cvDraft.trim() || cvExtra.trim()) ? 'pointer' : 'not-allowed', fontFamily: 'inherit', opacity: (cvFileTextDraft.trim() || cvDraft.trim() || cvExtra.trim()) ? 1 : 0.5, boxShadow: '0 3px 10px rgba(148,153,251,.4)' }}>
+              <button className="pp-dialog-primary" onClick={submitCv} disabled={!cvFileTextDraft.trim() && !cvDraft.trim() && !cvExtra.trim()} style={{ background: 'linear-gradient(135deg,#94b3fb,#b899fb)', border: 'none', borderRadius: 999, padding: '11px 26px', fontSize: 14, fontWeight: 700, color: '#fff', cursor: (cvFileTextDraft.trim() || cvDraft.trim() || cvExtra.trim()) ? 'pointer' : 'not-allowed', fontFamily: 'inherit', opacity: (cvFileTextDraft.trim() || cvDraft.trim() || cvExtra.trim()) ? 1 : 0.5, boxShadow: '0 3px 10px rgba(148,153,251,.4)' }}>
                 Analyze →
               </button>
             </div>

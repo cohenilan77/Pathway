@@ -65,6 +65,7 @@ function Detail({ task, row, now, reminders, setReminders, onMove, onTask, onDon
         {task.estimate ? `About ${hoursText(task.hours)} h a day for ${task.days} day${task.days === 1 ? '' : 's'}. This is an estimate, change it if yours differs.` : `A reminder you set, ${formatReminderTime(task.reminder.dueAt, now)}.`}
       </p>
       {task.estimate && <div className="pp-tools pp-fields">{field('Hours a day', 'hours', task.hours, 0.25, 16, 0.25)}{field('Days', 'days', task.days, 1, DAYS, 1)}</div>}
+      {task.details?.map(text => <p key={text} dir="auto">{text}</p>)}
       <div className="pp-tools">
         <button type="button" className="pp-btn" disabled={task.start <= 0} onClick={() => onMove(task, task.start - 1)}>A day earlier</button>
         <button type="button" className="pp-btn" disabled={task.start >= DAYS - task.days} onClick={() => onMove(task, task.start + 1)}>A day later</button>
@@ -79,7 +80,7 @@ function Detail({ task, row, now, reminders, setReminders, onMove, onTask, onDon
   );
 }
 
-export default function PlanScreen({ plan, now, sessionLoading, planner, savePlanner, reminders, setReminders, onMove, onTask, onDone, onLimit, onUndo, canUndo, problem, onOpenEssay, onProfile, onSchools, onAsk, intro }) {
+export default function PlanScreen({ plan, now, sessionLoading, planner, savePlanner, reminders, setReminders, onMove, onTask, onDone, onLimit, onUndo, canUndo, problem, onOpenEssay, onProfile, onSchools, onAsk, intro, essaysLocked }) {
   const [open, setOpen] = useState(null);
   const [drag, setDrag] = useState(null);
   const gesture = useRef(null);
@@ -145,8 +146,8 @@ export default function PlanScreen({ plan, now, sessionLoading, planner, savePla
   if (!chosen.length && !plan.tasks.length) {
     return (
       <>
-        {head}
         {intro}
+        {head}
         <div className="pp-empty">
           <p>Nothing to plan yet. Choose your schools and your tasks appear here.</p>
           <div className="pp-row">
@@ -164,8 +165,8 @@ export default function PlanScreen({ plan, now, sessionLoading, planner, savePla
 
   return (
     <>
-      {head}
       {intro}
+      {head}
       {problem && <p className="pp-late pp-pad" role="alert">{problem}</p>}
       <div className="pp-plan-tools">
         <Limit limit={plan.limit} onLimit={onLimit} />
@@ -219,6 +220,7 @@ export default function PlanScreen({ plan, now, sessionLoading, planner, savePla
                       onClick={() => { if (dragged.current) { dragged.current = false; return; } setOpen(task.id); }}
                      ><span dir="auto" style={fits[task.id].side ? { width: `${fits[task.id].width}px` } : undefined}>{task.title}</span></button>
                   ))}
+                  {row.key && essaysLocked && <p className="pp-row-locked">Essays open with the AI plan</p>}
                   {row.due != null && row.due >= 0 && row.due < DAYS && <div className="pp-deadline" style={{ left: `${(row.due / DAYS) * 100}%` }}><span>{`Due ${dayName(row.due, now)}`}</span></div>}
                 </div>
               </div>
@@ -228,7 +230,7 @@ export default function PlanScreen({ plan, now, sessionLoading, planner, savePla
       </div>
 
       <div className="pp-days">
-        {chosen.map(row => <div className="pp-day-school" key={row.key}><span dir="auto">{row.label}</span>{due(row)}</div>)}
+        {chosen.map(row => <div className="pp-day-school" key={row.key}><span dir="auto">{row.label}{essaysLocked && <small>Essays open with the AI plan</small>}</span>{due(row)}</div>)}
         {byDay.map(({ day, tasks, due: ending }) => (
           <section key={day}>
             <h2 className={plan.over.includes(day) ? 'pp-late' : ''}>{`${day === 0 ? 'Today, ' : ''}${dayName(day, now, { weekday: 'short', day: 'numeric', month: 'short' })}`}<span>{`${hoursText(plan.loads[day])} h`}</span></h2>

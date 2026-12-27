@@ -330,3 +330,20 @@
   .pp.pp-alone { grid-template-rows:52px minmax(0,1fr) 0; }
   .pp .pp-saved { display:none; }
 }
+
+/* First visit: one colour across the page, the question around the middle. */
+.pp.pp-alone, .pp.pp-alone .pp-aside { background:var(--pane); }
+.pp.pp-alone .pp-top { background:#fff; }
+.pp.pp-alone .pp-chat { justify-content:center; padding-bottom:6vh; }
+.pp.pp-alone .pp-log { flex:0 1 auto; }
+.pp-row-locked { position:absolute; left:10px; top:8px; font-size:13px; color:var(--mid); pointer-events:none; }
+.pp-day-school small { display:block; font-weight:400; font-size:13px; color:var(--mid); }
+.pp-example { margin:20px 24px 0; max-width:720px; border:1px dashed var(--line); border-radius:12px; padding:14px 16px; }
+.pp-example figcaption { font-size:13px; color:var(--mid); margin-bottom:10px; }
+.pp-example figcaption b { display:inline-block; margin-right:8px; padding:1px 8px; border-radius:99px; background:var(--ink); color:#fff; font-weight:600; }
+.pp-example div { display:flex; flex-wrap:wrap; gap:14px; }
+.pp-example p { flex:1 1 260px; font:400 17px/1.7 Literata,Georgia,serif; }
+.pp-example mark { background:#ffeaa6; color:inherit; border-radius:2px; }
+.pp-example .pp-example-note { flex-basis:200px; background:var(--pane); border-radius:10px; padding:10px 12px; font:400 14px/1.45 Onest,system-ui,sans-serif; }
+.pp-example-note b { display:block; }
+@media (max-width:820px) { .pp-example { margin:14px 16px 0; } }

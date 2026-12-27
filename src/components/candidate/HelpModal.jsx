@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useDialog } from '../../lib/useDialog.js';
 import { renderFormattedText } from '../../lib/formatText.jsx';
 
 export default function HelpModal({ authToken, sessionId, onClose }) {
@@ -26,8 +27,11 @@ export default function HelpModal({ authToken, sessionId, onClose }) {
     return () => { cancelled = true; };
   }, [authToken, sessionId]);
 
+  const dialog = useDialog(onClose);
+
   return (
     <div
+      className="pp-dialog-back"
       onClick={onClose}
       style={{
         position: 'fixed', inset: 0, zIndex: 1000,
@@ -37,6 +41,12 @@ export default function HelpModal({ authToken, sessionId, onClose }) {
       }}
     >
       <div
+        ref={dialog}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Quick-Start Guide"
+        tabIndex={-1}
+        className="pp-dialog"
         onClick={(e) => e.stopPropagation()}
         style={{
           background: '#f2f6ff', borderRadius: 24, maxWidth: 560, width: '100%',
