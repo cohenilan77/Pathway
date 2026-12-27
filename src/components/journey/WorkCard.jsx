@@ -2,6 +2,7 @@
 // when it did not work. Only true things are ticked.
 import React, { useEffect, useState } from 'react';
 import { OkIcon } from '../platform/icons.jsx';
+import { isSchoolListRequest } from '../../../lib/candidate-facts.js';
 
 const clock = seconds => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
@@ -31,7 +32,7 @@ export default function WorkCard({ work, onRetry, onRestart, onQuestions, onChoo
   const elapsed = useElapsed(work?.startedAt, running);
   if (!work) return null;
   const cv = work.kind === 'cv';
-  const list = !cv && /school|portfolio|program/i.test(work.text || '');
+  const list = !cv && isSchoolListRequest(work.text || '');
   const slow = elapsed >= 75 && patient !== work.startedAt;
 
   if (running) {
@@ -74,9 +75,10 @@ export default function WorkCard({ work, onRetry, onRestart, onQuestions, onChoo
     );
   }
   const title = work.status === 'stopped' ? 'Stopped. Your message is kept.'
-    : cv ? 'I couldn’t finish reading your CV. It is saved.' : work.problem || 'Your message did not get a reply. It is kept.';
+    : cv ? 'I couldn’t finish reading your CV. It is saved.' : list ? 'I couldn’t build your school list. Your profile is saved.' : work.problem || 'Your message did not get a reply. It is kept.';
   return (
     <Card title={title} tone="problem">
+      {list && work.problem && <p>{work.problem}</p>}
       <div className="pj-row">
         <button type="button" className="pj-btn pj-primary" onClick={onRetry}>{work.status === 'failed' || cv ? 'Try again' : 'Send again'}</button>
         {cv && <button type="button" className="pj-link" onClick={onChoose}>Choose another file</button>}

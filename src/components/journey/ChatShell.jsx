@@ -16,6 +16,8 @@ import { firstWorkQuestion } from '../../../lib/first-visit.js';
 import { answeredBySaved } from '../../../lib/platform-hints.js';
 import { PLAN_UPGRADE_MESSAGE, planName } from '../../../lib/plan-catalog.js';
 import { LANGUAGES } from '../../constants.js';
+import { isSchoolListRequest } from '../../../lib/candidate-facts.js';
+import { PROGRAM_GENERATION_FAILURE_REPLY } from '../../../lib/program-validation.js';
 import './journey.css';
 
 const Logo = () => (
@@ -60,16 +62,19 @@ export default function ChatShell(props) {
     setCandTab(step.tab);
   };
 
+  const lastAi = [...(chat || [])].reverse().find(message => message.role === 'ai')?.text;
   const summary = analysisSummary({ scores, scoreDetails: insights?.scoreDetails, profile, cvText, chat, plan: currentPlan });
+  // While the list is being built, or has just failed, that card has the only button.
+  const listBusy = (work && isSchoolListRequest(work.text || '')) || lastAi?.includes(PROGRAM_GENERATION_FAILURE_REPLY);
   const renderResult = () => (summary && !chosenSchools?.length ? (
     <ResultCard summary={summary} cvText={cvText} notice={profile?.notice}
-      onSchools={programs?.length ? null : schools}
+      onSchools={programs?.length || listBusy ? null : schools}
       onHave={programs?.length ? null : () => send('I have schools in mind')}
       onWrong={() => { setInput('Correct this: '); focusInput(); }} />
   ) : null);
 
   // A free candidate who has chosen schools sees what comes next and its price.
-  const paywall = [...(chat || [])].reverse().find(message => message.role === 'ai')?.text?.includes(PLAN_UPGRADE_MESSAGE);
+  const paywall = lastAi?.includes(PLAN_UPGRADE_MESSAGE);
   const payment = !sessionLoading && currentPlan === 'free' && chosenSchools?.length && paywall
     ? profile?.paymentDismissed === chat.length
       ? <p className="pp-note">Your work is saved.</p>

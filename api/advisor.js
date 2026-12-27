@@ -1,4 +1,5 @@
 import { allowedPrograms, excludedFrom, honourExclusions } from '../lib/exclusions.js';
+import { asksForPlaces } from '../lib/school-places.js';
 import { essayPlacement } from '../lib/essay-drafts.js';
 import { overDailyLimit, requireAiAccess } from '../lib/ai-access.js';
 import { statedExclusions } from '../lib/intake-reading.js';
@@ -478,10 +479,13 @@ function settleSchoolList(response, state, message) {
   return honoured;
 }
 
-// A list made before the countries changed cannot answer a request for a new
-// one, so the turn is run as if there were none. It stays saved until replaced.
-const rebuildsList = (state, message) => !!(state?.profile?.listOutdated && state.programs?.length && wantsNewList(message));
+// A list made before the countries changed, or with no school where the candidate
+// wants to study, cannot answer a request for a new one, so the turn is run as if
+// there were none. It stays saved until replaced.
+const rebuildsList = (state, message) => !!(state?.programs?.length
+  && ((state.profile?.listOutdated && wantsNewList(message)) || asksForPlaces(message, state.programs, state.profile)));
 const forTurn = (state, message) => (rebuildsList(state, message) ? { ...state, programs: [] } : state);
+const LIMIT_NO_SEARCH = 'You have reached your usage limit for this period, so I cannot search for schools again now. Your list is unchanged.';
 const LIMIT_KEEPS_LIST = 'You have reached your usage limit for this period, so I cannot build a new school list now. Your earlier list was made before you changed your countries.';
 
 // `conversationId` is the session the turn belongs to. A turn from a session
@@ -678,7 +682,8 @@ async function handler(req, res) {
   const current = (await getUserData(candidateId).catch(() => null)) || {};
   req.rebuildingList = rebuildsList(mergeCandidateState({ body: req.body, frontendState: req.body?.candidateState, storedState: current }), latestMessage);
   if (req.rebuildingList && await overDailyLimit(candidateId, await getUsageSettings().catch(() => null)).catch(() => false)) {
-    return res.status(200).json(makeAdvisorResponse({ architecture: 'gate', agent: 'AccessGate', raw: LIMIT_KEEPS_LIST }));
+    const kept = current.profile?.listOutdated ? LIMIT_KEEPS_LIST : LIMIT_NO_SEARCH;
+    return res.status(200).json(makeAdvisorResponse({ architecture: 'gate', agent: 'AccessGate', raw: kept }));
   }
   await recordCandidateActivity(candidateId, {
     type: 'request',

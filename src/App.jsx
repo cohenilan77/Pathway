@@ -35,6 +35,7 @@ import { ensureUndergradState, completeTask } from '../lib/undergrad/store.js';
 import { syncRoadmap } from '../lib/undergrad/agents/roadmap-agent.js';
 import { isIntakeQuestion, isRequestText, isSchoolListRequest, wantsNewList } from '../lib/candidate-facts.js';
 import { excludedFrom, exclusionChange, exclusionReply, keepReply, removalQuestion } from '../lib/exclusions.js';
+import { asksForPlaces } from '../lib/school-places.js';
 import { statedExclusions } from '../lib/intake-reading.js';
 import { withPlanner } from '../lib/planner.js';
 import { JOURNEY_V2, PLATFORM_SHELL, usesNewJourney, usesPlatformShell } from './lib/platformShell.js';
@@ -1145,6 +1146,8 @@ export default function App() {
     const isExplicitListRequest = !isCvSubmissionMessage(raw_t) && !statedExclusions(raw_t).length && ((!isBareAdvance && (isSchoolListRequest(raw_t, lastAdvisorText) || isProgramRecovery))
       || /\b(?:show|see|open|view|display|where(?:'s| is)?)\b[\s\S]{0,30}\b(?:school\s+list|university\s+list|program\s+list|portfolio|my\s+list|schools|programs)\b/i.test(raw_t));
     const isPostTargetNarrativeContinue = hasLockedTargets && isBareAdvance;
+    // A list with no school where the candidate wants to study can be asked for again.
+    const searchAgain = asksForPlaces(raw_t, programs, currentProfile);
     const requestsFirstProgramList = (isExplicitListRequest || isBareAdvance) && !hasSavedPrograms;
 
     // Once targets are locked, the journey must move into Narrative & Strategy.
@@ -1234,7 +1237,7 @@ export default function App() {
     const upgradeMessage = isUndergradCandidate ? PLAN_UPGRADE_MESSAGE_UNDERGRAD
       : validateProgramList(programs).count ? PLAN_UPGRADE_MESSAGE : LIST_WAITING_PROMPT;
     const isCorrection = guided && /^correct this:/i.test(raw_t);
-    if (plan === 'free' && freeExhausted && !isTargetSelection && !requestsFirstProgramList && !isCorrection) {
+    if (plan === 'free' && freeExhausted && !isTargetSelection && !requestsFirstProgramList && !searchAgain && !isCorrection) {
       const reply = exclusion ? exclusionReply(exclusion, { hasList: !!programs?.length }) : upgradeMessage;
       setChat(prev => [...prev, { role: 'user', channel: 'web', text: raw_t }, { role: 'ai', channel: 'web', text: reply }]);
       setInput('');
@@ -1649,7 +1652,8 @@ export default function App() {
         }
 
         if (journey) {
-          setWork(data.metadata?.cutOff && !isCvSubmission ? { kind: 'message', status: 'cut' } : null);
+          // A list that was cut short keeps what arrived, and its card says what is missing.
+          setWork(data.metadata?.cutOff && !isCvSubmission && !parsed.programs?.length ? { kind: 'message', status: 'cut' } : null);
         }
         setChat(prev => {
           // Every message gets a visible reply, even when it repeats the last one.
@@ -1872,7 +1876,7 @@ export default function App() {
   // connection): the saved session is read until the reply is there.
   useEffect(() => {
     if (!work?.resumed || work.status !== 'running' || !auth?.token) return undefined;
-    const limit = work.kind === 'cv' ? 180000 : /school|portfolio|program/i.test(work.text) ? 290000 : 100000;
+    const limit = work.kind === 'cv' ? 180000 : isSchoolListRequest(work.text) ? 290000 : 100000;
     const check = async () => {
       if (await showSavedReply(work.rid)) return;
       if (Date.now() - work.startedAt > limit) setWork(prev => prev && { ...prev, status: 'failed' });

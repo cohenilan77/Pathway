@@ -13,6 +13,7 @@ import { useNow } from '../../lib/useNow.js';
 import { isIntakeQuestion } from '../../../lib/candidate-facts.js';
 import { focusStart, isOpenQuestion, numberQuestion, parseOptions, splitQuestion } from '../../../lib/advisor-turn.js';
 import { buildTracker } from '../../../lib/insight-tracker.js';
+import SchoolListCard from '../journey/SchoolListCard.jsx';
 import { addReminder, completeReminder, findReminder, formatReminderTime, moveReminder, reminderChoices, splitReminders, tomorrowMorning } from '../../../lib/reminders.js';
 import { normalizeProgramList } from '../../../lib/program-normalizer.js';
 import { needsProgramRecovery } from '../../../lib/program-ready-gate.js';
@@ -300,7 +301,7 @@ function openingLine(message) {
 export default function AdvisorConversational({
   STEPS, stepIdx, chat, input, setInput, send, busy, scores, profile, setProfile, programs,
   setShowCvModal, cvText, narrative, setNarrative, chosenSchools, setChosenSchools, confirmTargetSchools, setCandTab, authUser, signOut,
-  essays, tasks, completedTasks, setCompletedTasks, undergrad, setUndergradTaskStatus, plan,
+  essays, planner, savePlanner, tasks, completedTasks, setCompletedTasks, undergrad, setUndergradTaskStatus, plan,
   reminders, setReminders, openReminderId, setOpenReminderId, failedTurn, retryLastTurn, resumedQuestion,
   column = false, hint = null, onHint, savedAnswers, history = text => text, payment = null, result = null, actions = null, firstVisit = false, journey = null,
 }) {
@@ -557,6 +558,12 @@ export default function AdvisorConversational({
     return startAnswer(`About “${item.ref || item.title}”: `);
   };
 
+  // The improved journey shows the list as one card (SchoolListCard).
+  const schoolCard = () => (
+    <SchoolListCard programs={normalizedPrograms} chosenSchools={chosenSchools} profile={profile} essays={essays} busy={busy}
+      picks={picks} onPicks={setPicks} onPick={handleChoose} planner={planner} savePlanner={savePlanner} reminders={reminders} setReminders={setReminders}
+      onSave={names => { if (!busy) confirmTargetSchools(names); }} onChange={setChosenSchools} onAsk={text => send(text)} />
+  );
   const programList = () => (
     <div className="pa-list">
       {normalizedPrograms.map(program => {
@@ -660,7 +667,7 @@ export default function AdvisorConversational({
         <AdvisorColumn
           view={{ visibleChat, lastIndex, milestones, markNotes, activeReminder, showNarrativeCTA, showProgramRecovery, showChips, chips, busy, input, cvText, failedTurn, reminderStep, showEndForNow, isUndergrad, category: profile?.category, firstName, resumedQuestion, reminders, now, hasPrograms, isConfirmed, programCount: normalizedPrograms.length, latestAiText, hint, savedAnswers, history, payment, result: journey ? journey.renderResult() : result, firstVisit, waiting: isOpenQuestion(lastMessage) && (!scores || isIntakeQuestion(lastMessage.text)), journey }}
           on={{ hint: onHint, option: handleInlineOption, reply, send, retry: retryLastTurn, setInput, setReminderStep, setReminders, endChat: handleEndChat, cv: () => setShowCvModal(true), narrative: () => setShowNarrativeModal(true), schools: () => setCandTab('schools'), finishReminder, answerReminder, closeReminder, moveReminder: id => { setReminders(list => moveReminder(list, id, tomorrowMorning())); setOpenReminderId?.(null); } }}
-          parts={{ NumberAnswer, ToolStatusLine, programList, openingLine, isAction: option => ACTION_OPTION.test(option), isUnsure: option => UNSURE_OPTION.test(option) }}
+          parts={{ NumberAnswer, ToolStatusLine, programList, schoolCard, openingLine, isAction: option => ACTION_OPTION.test(option), isUnsure: option => UNSURE_OPTION.test(option) }}
           bodyRef={bodyRef}
           inputRef={inputRef}
         />

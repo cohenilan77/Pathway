@@ -9,6 +9,7 @@ import { findReminder, formatReminderTime, addReminder, reminderChoices } from '
 import { SendIcon, ClipIcon, OkIcon } from './icons.jsx';
 import ScreenHint from './ScreenHint.jsx';
 import { PLAN_UPGRADE_MESSAGE } from '../../../lib/plan-catalog.js';
+import { PROGRAM_GENERATION_FAILURE_REPLY } from '../../../lib/program-validation.js';
 import { isCvQuestion, workField } from '../../../lib/first-visit.js';
 import WorkCard from '../journey/WorkCard.jsx';
 import UploadCard from '../journey/UploadCard.jsx';
@@ -21,12 +22,11 @@ const plain = text => (String(text).startsWith(CONFIRMED)
   : PLAIN[text] || text);
 
 export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
-  const { NumberAnswer, ToolStatusLine, programList, openingLine, isAction, isUnsure } = parts;
+  const { NumberAnswer, ToolStatusLine, programList, schoolCard, openingLine, isAction, isUnsure } = parts;
   // The improved journey adds a file button, work states and one next action.
   const journey = view.journey;
   const work = journey?.work;
   const fileRef = useRef(null);
-  const [showList, setShowList] = useState(false);
   const chooseFile = () => fileRef.current?.click();
   useEffect(() => {
     const body = bodyRef.current;
@@ -49,6 +49,21 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
   const hint = view.hint?.force || (!busy && !activeReminder && !waiting && !view.failedTurn) ? view.hint : null;
 
   const question = (message, parsedMessage) => {
+    // A list that did not arrive is said in the list's own words.
+    if (journey && message.text.includes(PROGRAM_GENERATION_FAILURE_REPLY)) {
+      return (
+        <section className="pj-work" data-tone="problem" aria-label="School list">
+          {view.hasPrograms
+            ? <p className="pj-work-title"><b>I couldn’t build a new school list. Your earlier list is unchanged.</b></p>
+            : (
+              <>
+                <p className="pj-work-title"><b>I couldn’t build your school list. Your profile is saved.</b></p>
+                <div className="pj-row"><button type="button" className="pj-btn pj-primary" disabled={busy} onClick={() => on.send('Recommend my portfolio')}>Try again</button></div>
+              </>
+            )}
+        </section>
+      );
+    }
     if (journey && isCvQuestion(message.text)) {
       return (
         <>
@@ -106,8 +121,14 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
   // Read aloud as it is shown: the card stands in for the plan message.
   const spoken = text => view.history(view.payment ? String(text || '').replace(PLAN_UPGRADE_MESSAGE, '') : text || '');
 
+  const once = text => (journey && view.hasPrograms ? String(text).replace(/\s*Do you want me to recommend[^?]*\?/, '') : text);
+
   const card = view.result && (journey ? view.result : <div className="pp-phone-only">{view.result}</div>);
   const asksSchools = visibleChat.reduce((found, message, index) => (message.role === 'ai' && message.text.includes('Do you want me to recommend') ? index : found), -1);
+
+  // The school card stands where the list was saved, or at the end while choosing.
+  const list = journey && view.hasPrograms ? schoolCard() : null;
+  const savedAt = list && view.isConfirmed ? visibleChat.reduce((found, message, index) => (message.role === 'user' && message.text.startsWith(CONFIRMED) ? index : found), -1) : -1;
 
   // After every advisor turn there is one thing to do next towards the goal.
   const offered = journey && asksSchools >= 0 && !!view.result;
@@ -124,19 +145,22 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
         {visibleChat.map((message, index) => {
           const parsed = message.role === 'ai' ? parseOptions(message.text) : null;
           const latest = index === lastIndex;
-          // The card carries this question and its two answers itself.
-          if (journey && card && index === asksSchools && latest && !busy) return <div className="pj-slot" key={index} data-latest>{card}</div>;
+          // The card carries this question and its two answers itself, so they are said once.
+          if (journey && index === asksSchools) {
+            if (card) return <div className="pj-slot" key={index} data-latest={latest || undefined}>{card}</div>;
+          }
+          if (index === savedAt) return <div className="pj-slot" key={index}>{list}</div>;
           const milestone = view.milestones.find(item => item.anchor === index + 1);
           return (
             <React.Fragment key={index}>
-              {index === asksSchools && (journey ? <div className="pj-slot" data-latest={index === lastIndex || undefined}>{card}</div> : card)}
+              {!journey && index === asksSchools && card}
               {message.role === 'user'
                 ? <div className="pp-you" dir="auto" data-latest={latest || undefined}>{plain(openingLine(message))}</div>
                 : (
                   <div className="pp-say" data-latest={latest || undefined}>
                     {latest && !activeReminder
                       ? question(message, parsed)
-                      : <div dir="auto">{renderFormattedText(view.history(parsed ? parsed.mainText : message.text))}</div>}
+                      : <div dir="auto">{renderFormattedText(once(view.history(parsed ? parsed.mainText : message.text)))}</div>}
                   </div>
                 )}
               {milestone && <p className="pp-mile">{milestone.text}</p>}
@@ -164,13 +188,7 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
         {!activeReminder && view.showProgramRecovery && (
           <div className="pp-acts"><button type="button" disabled={busy} onClick={() => on.send('Generate my complete school list now. I cannot see any schools in Chat or Analysis.')}>Generate my school list</button></div>
         )}
-        {listOpen && !busy && <div className="pj-list">{programList()}</div>}
-        {journey && view.isConfirmed && view.hasPrograms && (
-          <div className="pj-list">
-            <button type="button" className="pj-link" aria-expanded={showList} onClick={() => setShowList(value => !value)}>{showList ? 'Hide your school list' : `Your school list (${view.programCount})`}</button>
-            {showList && programList()}
-          </div>
-        )}
+        {savedAt < 0 && list}
         {!journey && !activeReminder && !hint && view.hasPrograms && !view.isConfirmed && !busy && (
           <div className="pp-acts"><button type="button" onClick={on.schools}>{`Choose from your school list (${view.programCount})`}</button></div>
         )}
