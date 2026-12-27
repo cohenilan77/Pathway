@@ -1,3 +1,4 @@
+import { essayPlacement } from '../lib/essay-drafts.js';
 import { requireAiAccess } from '../lib/ai-access.js';
 import chatHandler from './chat.js';
 import { getAgentArchitecture } from '../lib/agent-architecture.js';
@@ -10,7 +11,7 @@ import { updateCandidateProfile } from '../lib/agents/tools/update.js';
 import { appendMessage } from '../lib/chat.js';
 import { recordCandidateActivity } from '../lib/candidate-activity.js';
 import { applyDeterministicKpiToResponse, buildDeterministicAdvisorContext, mergeSourcedEvidence } from '../lib/deterministic-kpi-response.js';
-import { buildCandidateFacts, buildComplementaryQuestion, isCvText, isIntakeQuestion, isIntakeDetour, isAdvanceRequest, isSchoolListRequest, stripStructuredBlocks } from '../lib/candidate-facts.js';
+import { buildCandidateFacts, buildComplementaryQuestion, isCvText, isIntakeQuestion, isIntakeDetour, goalCorrection, isAdvanceRequest, isSchoolListRequest, stripStructuredBlocks } from '../lib/candidate-facts.js';
 import { mergeCandidateState, shouldRequestProfileUpload } from '../lib/candidate-state.js';
 import { responseAttemptsScoring } from '../lib/onboarding.js';
 import { normalizeProfileFacts } from '../lib/profile-facts.js';
@@ -210,8 +211,11 @@ async function finalizeKpiResponse(response, candidateState, candidateId) {
   // Someone who asks for something else has not answered yet: reply to that,
   // then ask the same again.
   const lastAiText = [...(candidateState?.messages || [])].reverse().find(item => item?.role === 'ai' || item?.role === 'assistant')?.text;
-  const askedBack = (!schoolRequest && isIntakeDetour(lastAiText, latestUserText))
-    || (latestUserText.includes('?') && !isCvText(latestUserText) && isIntakeQuestion(lastAiText));
+  // A request for schools is acted on, however it is worded.
+  const askedBack = !schoolRequest && (isIntakeDetour(lastAiText, latestUserText)
+    || (latestUserText.includes('?') && !isCvText(latestUserText) && isIntakeQuestion(lastAiText)));
+  const correction = goalCorrection(lastAiText, latestUserText);
+  if (correction) Object.assign(persistedProfile, { postMbaGoal: correction, careerGoal: correction, goalClarity: correction });
   const nextQuestion = askedBack ? lastAiText.split('\n').pop() : buildComplementaryQuestion(candidateFacts);
   const matchingQuestion = nextQuestion && `${answerFirst(modelRaw, latestUserText, askedBack || latestUserText.includes('?'))}${nextQuestion}`;
 
@@ -262,7 +266,7 @@ async function finalizeKpiResponse(response, candidateState, candidateId) {
     }
     const blocks = `<PROFILE>${JSON.stringify(persistedProfile)}</PROFILE><SCORES>${JSON.stringify(nextStatePatch.scores)}</SCORES><STRENGTHS>${JSON.stringify(nextStatePatch.strengths || [])}</STRENGTHS><WEAKNESSES>${JSON.stringify(nextStatePatch.weaknesses || [])}</WEAKNESSES><TASKS>${JSON.stringify(nextStatePatch.tasks || [])}</TASKS>`;
     const existingRaw = stripStructuredBlocks(finalized?.raw || '', ['PROFILE', 'SCORES', 'STRENGTHS', 'WEAKNESSES', 'TASKS']);
-    const analysisMessage = answerFirst(modelRaw, latestUserText) + 'Your analysis is ready. Do you want me to recommend a school portfolio, or do you already have specific schools? → Recommend my portfolio | I have schools in mind';
+    const analysisMessage = answerFirst(modelRaw, latestUserText, latestUserText.includes('?') && !schoolRequest) + 'Your analysis is ready. Do you want me to recommend a school portfolio, or do you already have specific schools? → Recommend my portfolio | I have schools in mind';
     if (!schoolRequest) delete nextStatePatch.programs;
     finalized = {
       ...finalized,
@@ -417,11 +421,16 @@ async function invokeAdvisor(req, bypassRuntimeConfig, candidateState = {}) {
 
 // `conversationId` is the session the turn belongs to. A turn from a session
 // that "New session" has since replaced is answered but not saved.
-async function persistStatePatch(candidateId, response, conversationId) {
+async function persistStatePatch(candidateId, response, request = {}) {
   if (!candidateId || !response?.statePatch || !Object.keys(response.statePatch).length) return;
   const current = (await getUserData(candidateId)) || {};
+  const { conversationId } = request;
   if (conversationId && current.sessionId && conversationId !== current.sessionId) return;
   const patch = response.statePatch;
+  const message = request.message || [...(request.messages || [])].reverse().find(item => item?.role === 'user')?.text;
+  // Feedback on a draft never overwrites it; the tab offers the new text instead.
+  const essays = patch.essays && Object.fromEntries(Object.entries(patch.essays)
+    .filter(([school, essay]) => essayPlacement({ school, ...essay }, current, message).kind !== 'suggestion'));
   if (patch.programs) {
     console.info('[program-list]', {
       event: 'persist_programs',
@@ -433,7 +442,7 @@ async function persistStatePatch(candidateId, response, conversationId) {
   await setUserData(candidateId, {
     ...current,
     ...patch,
-    essays: patch.essays ? { ...(current.essays || {}), ...patch.essays } : current.essays,
+    essays: essays ? { ...(current.essays || {}), ...essays } : current.essays,
     interviews: patch.interviews ? { ...(current.interviews || {}), ...patch.interviews } : current.interviews,
     stateVersion: Number(current.stateVersion || 0) + 1,
     updatedAt: Date.now(),
@@ -564,7 +573,7 @@ export default async function handler(req, res) {
     if (output.error) return res.status(output.statusCode).json(output.error);
     let response = await finalizeKpiResponse(output.response, effectiveState, candidateId);
     response = enforceSchoolListResponseContract(response, effectiveState, latestMessage);
-    await persistStatePatch(candidateId, response, req.body?.conversationId);
+    await persistStatePatch(candidateId, response, req.body);
     await recordArchitectureEvent({ architecture: 'legacy', agent: response.agent, latencyMs: Date.now() - startedAt, fallbackUsed: false });
     return res.status(200).json(response);
   }
@@ -582,7 +591,7 @@ export default async function handler(req, res) {
     const question = await askBeforeSchoolList(effectiveState, message, candidateId)
       || await continueIntake(effectiveState, message, candidateId);
     if (question) {
-      await persistStatePatch(candidateId, question, req.body?.conversationId);
+      await persistStatePatch(candidateId, question, req.body);
       return res.status(200).json(question);
     }
     const result = await coordinator.execute({
@@ -631,7 +640,7 @@ export default async function handler(req, res) {
       });
       response = await finalizeKpiResponse(response, effectiveState, candidateId);
       response = enforceSchoolListResponseContract(response, effectiveState, message);
-      await persistStatePatch(candidateId, response, req.body?.conversationId);
+      await persistStatePatch(candidateId, response, req.body);
       await recordArchitectureEvent({ architecture: 'hybrid', agent: response.agent, latencyMs: Date.now() - startedAt, fallbackUsed: false, configVersion: response.metadata?.configVersion });
       return res.status(200).json(response);
     }
@@ -644,7 +653,7 @@ export default async function handler(req, res) {
         architecture: 'hybrid', agent: result.agent, raw: '',
         statePatch: result.statePatch, metadata: result.metadata,
       });
-      await persistStatePatch(candidateId, specialistResponse, req.body?.conversationId);
+      await persistStatePatch(candidateId, specialistResponse, req.body);
 
       const continuedState = mergeCandidateState({ storedState: effectiveState, frontendState: result.statePatch || {} });
       const continued = await invokeAdvisor(req, false, continuedState);
@@ -673,7 +682,7 @@ export default async function handler(req, res) {
       };
       response = await finalizeKpiResponse(response, continuedState, candidateId);
       response = enforceSchoolListResponseContract(response, continuedState, message);
-      await persistStatePatch(candidateId, response, req.body?.conversationId);
+      await persistStatePatch(candidateId, response, req.body);
       await recordArchitectureEvent({ architecture: 'hybrid', agent: response.agent, latencyMs: Date.now() - startedAt, fallbackUsed: false, configVersion: result.metadata?.configVersion });
       return res.status(200).json(response);
     }
@@ -694,7 +703,7 @@ export default async function handler(req, res) {
     };
     response = await finalizeKpiResponse(response, effectiveState, candidateId);
     response = enforceSchoolListResponseContract(response, effectiveState, message);
-    await persistStatePatch(candidateId, response, req.body?.conversationId);
+    await persistStatePatch(candidateId, response, req.body);
     await recordArchitectureEvent({ architecture: 'hybrid', agent: response.agent, latencyMs: Date.now() - startedAt, fallbackUsed: false });
     return res.status(200).json(response);
   } catch (error) {
@@ -725,7 +734,7 @@ export default async function handler(req, res) {
     };
     response = await finalizeKpiResponse(response, effectiveFallbackState, candidateId);
     response = enforceSchoolListResponseContract(response, effectiveFallbackState, latestMessage);
-    await persistStatePatch(candidateId, response, req.body?.conversationId);
+    await persistStatePatch(candidateId, response, req.body);
     await recordArchitectureEvent({ architecture: 'hybrid', agent: response.agent, latencyMs: Date.now() - startedAt, fallbackUsed: true, error: error.message });
     return res.status(200).json(response);
   }
