@@ -434,6 +434,9 @@ function uniqueDocumentName(existingDocs, desiredName, currentId = null) {
   return next;
 }
 
+// The longest a review is waited for. The server's own limit is shorter.
+const ESSAY_LIMIT_MS = 130_000;
+
 export default function App() {
   const [resetToken, setResetToken] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get('reset_token'));
   useEffect(() => {
@@ -986,7 +989,7 @@ export default function App() {
     setTasks(null); setCompletedTasks({});
     setPrograms(null); setChosenSchools(null); setCvText(''); setCvFile(null); setEssayText(''); setEssaySchool('');
     setEssayQuestion(''); setRewriteNote(null); setEssays({}); setDocuments([]); setInterviews({});
-    setInsights(null); setEssayReviews({}); setReviewError(null); setPlanner({}); setNarrative(null); setNarrativeText(null); setNarrativeTextUpdatedAt(null); setNarrativeCoaching(null); setStrategy(null); setUndergrad(null); setReminders([]); setFailedTurn(null); setWork(null); setOverride(0);
+    setInsights(null); setEssayReviews({}); setReviewError(null); setPlanner({}); setNarrative(null); setNarrativeText(null); setNarrativeTextUpdatedAt(null); setNarrativeCoaching(null); setStrategy(null); setUndergrad(null); setReminders([]); setFailedTurn(null); setWork(null); setEssayWork(null); essayCallRef.current?.abort(); essayCallRef.current = null; setOverride(0);
     if (auth?.token) {
       sessionSaver.reset(auth.token, { sessionId: nextSessionId, staffEdits });
     }
@@ -2086,6 +2089,84 @@ export default function App() {
     }
   }, [essayText, essaySchool, essayQuestion, strategy, narrativeText, busy, sessionId, auth?.token, showToast, language, profile]);
 
+  // Feedback asked for from the chat. Unlike analyzeEssay above it never holds
+  // the composer, and it is still collected after a reload.
+  const [essayWork, setEssayWork] = useState(null);
+  const essayCallRef = useRef(null);
+  const waitFor = useCallback((value) => setProfile(prev => (prev ? { ...prev, essayWait: value } : prev)), []);
+  const reviewArrived = useCallback((school, review) => {
+    essayCallRef.current = null;
+    setEssayWork(null);
+    waitFor(null);
+    setEssayReviews(prev => ({ ...prev, [school]: review }));
+    const id = `essay-${review.askedAt}`;
+    setChat(prev => (prev.some(message => message.sourceMessageId === id) ? prev
+      : [...prev, { role: 'ai', channel: 'web', sourceMessageId: id, text: school ? `Feedback on your ${school} essay is ready.` : 'Feedback on your essay is ready.' }]));
+  }, [waitFor]);
+  const reviewFailed = useCallback((school, at, status, problem) => {
+    essayCallRef.current = null;
+    setEssayWork({ school, startedAt: at, status, problem });
+    waitFor({ school, at, status });
+  }, [waitFor]);
+
+  const reviewInChat = useCallback(async (options) => {
+    if (!essayText.trim()) { showToast('Paste your essay text first.'); return; }
+    if (essayCallRef.current && !options?.again) return;
+    essayCallRef.current?.abort();
+    const school = essaySchool || '';
+    const at = Date.now();
+    const askedIn = sessionId;
+    const call = new AbortController();
+    essayCallRef.current = call;
+    const timer = setTimeout(() => call.abort(), ESSAY_LIMIT_MS);
+    setEssayWork({ school, startedAt: at, status: 'running' });
+    waitFor({ school, at });
+    try {
+      const res = await fetch('/api/essay-review', {
+        method: 'POST',
+        signal: call.signal,
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${auth?.token}` },
+        body: JSON.stringify({ text: essayText, school, question: essayQuestion, narrativeText: strategy || narrativeText, conversationId: sessionId, language, keep: true, askedAt: at }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (essayCallRef.current !== call || snapshotRef.current?.sessionId !== askedIn) return;
+      if (!res.ok || !data.review) { reviewFailed(school, at, 'failed', data.error && res.status !== 502 ? data.error : ''); return; }
+      reviewArrived(school, data.review);
+    } catch {
+      if (essayCallRef.current === call) reviewFailed(school, at, 'failed', '');
+    } finally {
+      clearTimeout(timer);
+    }
+  }, [essayText, essaySchool, essayQuestion, strategy, narrativeText, sessionId, auth?.token, showToast, language, waitFor, reviewArrived, reviewFailed]);
+
+  const stopReview = useCallback(() => {
+    const call = essayCallRef.current;
+    if (!essayWork) return;
+    reviewFailed(essayWork.school, essayWork.startedAt, 'stopped', '');
+    call?.abort();
+  }, [essayWork, reviewFailed]);
+
+  // A page opened while feedback was still out picks the wait up again.
+  useEffect(() => {
+    const wait = profile?.essayWait;
+    if (!JOURNEY_V2 || !wait || essayWork || essayCallRef.current || !sessionHydrated || hydratedToken !== auth?.token) return;
+    setEssayWork({ school: wait.school, startedAt: wait.at, status: wait.status || 'running', resumed: !wait.status });
+  }, [sessionHydrated, hydratedToken, auth?.token, profile, essayWork]);
+  useEffect(() => {
+    if (!essayWork?.resumed || essayWork.status !== 'running') return undefined;
+    const { school, startedAt } = essayWork;
+    const look = async () => {
+      // Null when nothing is newer than this page, which may already hold it.
+      const data = await refreshSession();
+      const review = (data || snapshotRef.current)?.essayReviews?.[school];
+      if (review?.askedAt === startedAt) reviewArrived(school, review);
+      else if (Date.now() - startedAt > ESSAY_LIMIT_MS) reviewFailed(school, startedAt, 'failed', '');
+    };
+    look();
+    const timer = setInterval(look, 4000);
+    return () => clearInterval(timer);
+  }, [essayWork?.resumed, essayWork?.status, essayWork?.startedAt]);
+
   const essayReview = essayReviews[essaySchool || '']
     || Object.values(essayReviews).filter(Boolean).sort((a, b) => (b.reviewedAt || 0) - (a.reviewedAt || 0))[0]
     || null;
@@ -2143,6 +2224,10 @@ export default function App() {
   }, [cvText, cvFile, saveDocument, showToast]);
 
   const selectEssaySchool = useCallback((school) => {
+    // A draft that has no school yet is kept before another takes its place.
+    if (JOURNEY_V2 && !essaySchool && school && essayText.trim()) {
+      saveDocument({ name: titleFromText(essayText, 'Essay Draft'), type: 'essay', source: 'Your draft', status: 'Ready', text: essayText, linkedWorkflow: 'essay_editor' });
+    }
     if (essaySchool && essaySchool !== school) {
       setEssays(prev => ({ ...prev, [essaySchool]: { question: essayQuestion, text: essayText } }));
     }
@@ -2150,7 +2235,7 @@ export default function App() {
     const existing = essays[school];
     setEssayQuestion(existing?.question || '');
     setEssayText(existing?.text || '');
-  }, [essaySchool, essayQuestion, essayText, essays]);
+  }, [essaySchool, essayQuestion, essayText, essays, saveDocument]);
 
   const currentTrack = resolveTrack(profile || {});
   const currentConfig = getTrackConfig(profile || {});
@@ -2269,7 +2354,7 @@ export default function App() {
     authUser: auth?.user || null, authToken: auth?.token || null, authError, authBusy, adminSecret,
     requiresOAuthDetails, saveUserDetails, saveProfileFields, updateAuthUser, setProfile,
     login, register, adminAuth,
-    go, signOut, send, sendIdleCheckin, submitCv, handleFileUpload, work, setWork, attachCv, stopWork, retryWork, restartWork, rewriteEssay, analyzeEssay, rewriteNote, undoRewrite, applySuggestion, dismissRewriteNote, strategistUnread, setStrategistUnread, selectEssaySchool, resetSession, showToast,
+    go, signOut, refreshSession, essayReviews, essayWork, reviewInChat, stopReview, saveStatus, send, sendIdleCheckin, submitCv, handleFileUpload, work, setWork, attachCv, stopWork, retryWork, restartWork, rewriteEssay, analyzeEssay, rewriteNote, undoRewrite, applySuggestion, dismissRewriteNote, strategistUnread, setStrategistUnread, selectEssaySchool, resetSession, showToast,
     noop: () => showToast('This section is coming soon.'),
     forgot: () => { setAuthError(''); setScreen('password-reset'); },
   };

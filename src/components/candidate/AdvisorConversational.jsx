@@ -562,7 +562,7 @@ export default function AdvisorConversational({
   const schoolCard = () => (
     <SchoolListCard programs={normalizedPrograms} chosenSchools={chosenSchools} profile={profile} essays={essays} busy={busy}
       picks={picks} onPicks={setPicks} onPick={handleChoose} planner={planner} savePlanner={savePlanner} reminders={reminders} setReminders={setReminders}
-      onSave={names => { if (!busy) confirmTargetSchools(names); }} onChange={setChosenSchools} onAsk={text => send(text)} />
+      onSave={names => { if (!busy) confirmTargetSchools(names); }} onChange={setChosenSchools} onAsk={text => send(text)} onEssays={journey?.openEssays} essaysLocked={journey?.essaysLocked} />
   );
   const programList = () => (
     <div className="pa-list">

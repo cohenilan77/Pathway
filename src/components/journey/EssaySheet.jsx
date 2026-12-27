@@ -1,0 +1,103 @@
+// The essay editor over the chat. The chat stays where it was underneath.
+import React, { useEffect, useRef, useState } from 'react';
+import EssaysScreen from '../platform/EssaysScreen.jsx';
+import WorkCard from './WorkCard.jsx';
+import EssayExample from './EssayExample.jsx';
+import { essayNotes, acceptNote, undoNote, withDone } from '../../../lib/essay-notes.js';
+import { noteHint } from '../../../lib/platform-hints.js';
+import { shortNames } from '../../../lib/platform-view.js';
+import { getPlan } from '../../../lib/plan-catalog.js';
+import { requestLine } from '../../../lib/next-step.js';
+import '../platform/platform.css';
+
+// What can be done with a note, in the words used here.
+const actionsFor = (note, hint) => (note.done?.kind === 'kept'
+  ? [{ label: 'Undo', type: 'note-reopen', index: note.index }]
+  : hint.actions.map(action => (action.label === 'Keep it' ? { ...action, label: 'Keep mine' } : action)));
+
+export default function EssaySheet(props) {
+  const { locked, planRequest, onPlan, onClose, essayText, setEssayText, essaySchool, essayQuestion, setEssays, essays, essayReview, setEssayReview,
+    chosenSchools, essayWork, reviewInChat, stopReview, saveStatus, showToast, chat, cvText, narrativeText, refreshSession } = props;
+  const [noteIndex, setNoteIndex] = useState(null);
+  const closeRef = useRef(null);
+  const boxRef = useRef(null);
+  useEffect(() => { closeRef.current?.focus(); }, []);
+  useEffect(() => { setNoteIndex(null); }, [essaySchool, essayReview?.reviewedAt]);
+  // On a phone the note sits under the draft, so it is brought into view.
+  useEffect(() => { if (noteIndex != null) boxRef.current?.querySelector('.pp-hint')?.scrollIntoView({ block: 'nearest' }); }, [noteIndex]);
+
+  // A tab opened earlier shows what was written since, before anything is typed here.
+  useEffect(() => {
+    if (locked) return undefined;
+    const look = () => { if (document.visibilityState === 'visible') refreshSession(); };
+    refreshSession();
+    document.addEventListener('visibilitychange', look);
+    window.addEventListener('focus', look);
+    return () => { document.removeEventListener('visibilitychange', look); window.removeEventListener('focus', look); };
+  }, [locked]);
+
+  const head = (
+    <header className="pj-sheet-head">
+      <h2>Essays</h2>
+      <span role="status">{locked ? '' : saveStatus === 'saved' ? 'Your draft is saved as you type' : 'Not saved yet'}</span>
+      <button ref={closeRef} type="button" className="pj-btn" onClick={onClose}>Close</button>
+    </header>
+  );
+
+  if (locked) {
+    const ai = getPlan('ai');
+    return (
+      <section className="pj-sheet pp" role="dialog" aria-label="Essays">
+        {head}
+        <div className="pj-sheet-locked">
+          <p>Essay feedback opens with the AI plan. This is what a review looks like.</p>
+          <EssayExample />
+          <p>{`AI plan: ${ai.price} ${ai.priceSuffix}, ${ai.period}.`}</p>
+          {planRequest && <p role="status">{requestLine(planRequest)}</p>}
+          <div className="pp-row"><button type="button" className="pp-btn pp-primary" onClick={planRequest ? onClose : onPlan}>{planRequest ? 'Back to the chat' : 'Request AI plan'}</button></div>
+        </div>
+      </section>
+    );
+  }
+
+  const school = essaySchool || '';
+  const review = essayReview && (essayReview.school || '') === school ? essayReview : null;
+  const notes = review ? essayNotes(review, essayText, [cvText, narrativeText, essays, (chat || []).filter(message => message?.role === 'user').map(message => message.text)]) : [];
+  const note = notes.find(item => item.index === noteIndex) || null;
+  const hint = note && noteHint(note);
+  const name = shortNames([...new Set([...(chosenSchools || []), school])].filter(Boolean))[school] || 'Your draft';
+
+  // Saved under its school as it is typed, so another tab cannot silently put
+  // older text over it.
+  const setDraft = (text) => {
+    setEssayText(text);
+    if (school) setEssays(prev => ({ ...prev, [school]: { question: essayQuestion, text } }));
+  };
+  const act = (action) => {
+    if (action.type === 'note-keep') setEssayReview(current => withDone(current, action.index, { kind: 'kept' }));
+    else if (action.type === 'note-reopen') setEssayReview(current => withDone(current, action.index, null));
+    else if (action.type === 'note-accept') {
+      const result = acceptNote(essayText, note);
+      if (!result) return;
+      setDraft(result.text);
+      setEssayReview(current => withDone(current, action.index, { kind: 'accepted', at: result.at }));
+    } else if (action.type === 'note-undo') {
+      const text = undoNote(essayText, note);
+      if (text == null) { showToast('That passage has been edited since, so it is left as it is.'); return; }
+      setDraft(text);
+      setEssayReview(current => withDone(current, action.index, null));
+    }
+  };
+  const waiting = essayWork && essayWork.school === school ? essayWork : null;
+
+  return (
+    <section className="pj-sheet pp" role="dialog" aria-label="Essays" ref={boxRef}>
+      {head}
+      <EssaysScreen {...props} setEssayText={setDraft} sheet busy={false} analyzeEssay={reviewInChat} reviewError={null} noteIndex={noteIndex} onSelectNote={setNoteIndex} noteCard={null}
+        work={waiting && (
+          <WorkCard work={{ kind: 'essay', ...waiting }} onRetry={reviewInChat} onRestart={() => reviewInChat({ again: true })} onStop={stopReview} />
+        )}
+        opened={hint && { ...hint, label: name, actions: actionsFor(note, hint) }} onNoteAction={act} />
+    </section>
+  );
+}

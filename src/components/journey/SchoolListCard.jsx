@@ -25,7 +25,7 @@ function Why({ row }) {
   );
 }
 
-export default function SchoolListCard({ programs, chosenSchools, profile, essays, picks, onPick, onPicks, onSave, onChange, onAsk, busy, planner, savePlanner, reminders, setReminders }) {
+export default function SchoolListCard({ programs, chosenSchools, profile, essays, picks, onPick, onPicks, onSave, onChange, onAsk, busy, planner, savePlanner, reminders, setReminders, onEssays, essaysLocked }) {
   const [all, setAll] = useState(false);
   const [open, setOpen] = useState(null);
   const [editing, setEditing] = useState(null);
@@ -161,7 +161,10 @@ export default function SchoolListCard({ programs, chosenSchools, profile, essay
       ) : (
         <>
           <p className="pj-caveat">Add the date each application is due, and you get a reminder a week before.</p>
-          <div className="pj-row"><button type="button" className="pj-link" onClick={() => setEditing([...chosenSchools])}>Change</button></div>
+          <div className="pj-row">
+            <button type="button" className="pj-link" onClick={() => setEditing([...chosenSchools])}>Change</button>
+            {onEssays && <button type="button" className="pj-link" onClick={() => onEssays()}>{essaysLocked ? 'See example essay feedback' : 'Write an essay'}</button>}
+          </div>
         </>
       )}
     </section>

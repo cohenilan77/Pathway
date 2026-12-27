@@ -149,6 +149,8 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
           if (journey && index === asksSchools) {
             if (card) return <div className="pj-slot" key={index} data-latest={latest || undefined}>{card}</div>;
           }
+          const essay = journey && message.sourceMessageId?.startsWith('essay-') ? journey.essayCard(message) : null;
+          if (essay) return <div className="pj-slot" key={index} data-latest={latest || undefined}>{essay}</div>;
           if (index === savedAt) return <div className="pj-slot" key={index}>{list}</div>;
           const milestone = view.milestones.find(item => item.anchor === index + 1);
           return (
@@ -194,6 +196,7 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
         {!journey && !activeReminder && !hint && view.hasPrograms && !view.isConfirmed && !busy && (
           <div className="pp-acts"><button type="button" onClick={on.schools}>{`Choose from your school list (${view.programCount})`}</button></div>
         )}
+        {journey?.essayStatus}
         {journey
           ? <WorkCard work={work} onRetry={journey.retry} onRestart={journey.restart} onQuestions={journey.askQuestions} onChoose={chooseFile} onRest={() => on.send('Please finish your last answer.')} />
           : <ToolStatusLine busy={busy} message={visibleChat.filter(m => m.role === 'user').slice(-1)[0]?.text} />}

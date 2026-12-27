@@ -26,25 +26,27 @@ const Card = ({ title, elapsed, children, tone }) => (
   </section>
 );
 
-export default function WorkCard({ work, onRetry, onRestart, onQuestions, onChoose, onRest }) {
+export default function WorkCard({ work, onRetry, onRestart, onQuestions, onChoose, onRest, onStop }) {
   const [patient, setPatient] = useState(0);
   const running = work?.status === 'running' || work?.status === 'reading';
   const elapsed = useElapsed(work?.startedAt, running);
   if (!work) return null;
   const cv = work.kind === 'cv';
-  const list = !cv && isSchoolListRequest(work.text || '');
+  const essay = work.kind === 'essay';
+  const list = !cv && !essay && isSchoolListRequest(work.text || '');
   const slow = elapsed >= 75 && patient !== work.startedAt;
 
   if (running) {
     return (
-      <Card title={cv ? 'Reading your CV' : list ? 'Building your school list' : 'Thinking'} elapsed={elapsed}>
+      <Card title={cv ? 'Reading your CV' : essay ? 'Reading your draft' : list ? 'Building your school list' : 'Thinking'} elapsed={elapsed}>
         {cv ? (
           <ul>
             {work.fileName && <Row done={work.read}>{work.read ? `Text read from ${work.fileName}` : `Reading ${work.fileName}`}</Row>}
             {work.status === 'running' && <Row done={work.saved}>{work.saved ? 'Your CV is saved' : 'Saving your CV'}</Row>}
             {work.status === 'running' && <Row>Reading your background</Row>}
           </ul>
-        ) : <ul><Row>{list ? 'Matching schools to your profile' : 'Writing a reply'}</Row></ul>}
+        ) : <ul><Row>{essay ? 'Writing notes on your draft' : list ? 'Matching schools to your profile' : 'Writing a reply'}</Row></ul>}
+        {essay && <p className="pj-quiet-text">You can keep writing. Your text is not changed.</p>}
         {list && elapsed < 30 && <p className="pj-quiet-text">This can take a few minutes.</p>}
         {work.cutOff && <p>Only part of your CV was read. Check the result, or paste the rest.</p>}
         {cv && elapsed < 30 && <p className="pj-quiet-text">This can take a minute or more.</p>}
@@ -58,6 +60,7 @@ export default function WorkCard({ work, onRetry, onRestart, onQuestions, onChoo
             </div>
           </>
         )}
+        {onStop && !slow && <button type="button" className="pj-link" onClick={onStop}>Stop</button>}
       </Card>
     );
   }
@@ -71,6 +74,14 @@ export default function WorkCard({ work, onRetry, onRestart, onQuestions, onChoo
           <button type="button" className="pj-btn pj-primary" onClick={onChoose}>Choose another file</button>
           <button type="button" className="pj-link" onClick={onQuestions}>Answer three questions instead</button>
         </div>
+      </Card>
+    );
+  }
+  if (essay) {
+    return (
+      <Card title={work.status === 'stopped' ? 'Stopped. Your draft is unchanged.' : 'The feedback did not come through. Your draft is unchanged.'} tone="problem">
+        {work.problem && <p>{work.problem}</p>}
+        <div className="pj-row"><button type="button" className="pj-btn pj-primary" onClick={() => onRetry()}>Try again</button></div>
       </Card>
     );
   }

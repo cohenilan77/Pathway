@@ -181,11 +181,46 @@
 .pj-date input { min-height:44px; border:1px solid var(--edge); border-radius:10px; padding:0 8px; font:inherit; }
 .pj-date .pp-late { color:var(--late); }
 
+/* The essay sheet: over the chat, the menu stays. */
+.pj-main { position:relative; }
+.pj .pj-sheet.pp { position:absolute; inset:0; z-index:25; font:400 15px/1.5 'Albert Sans',system-ui,sans-serif; display:flex; flex-direction:column; height:auto; overflow:hidden; background:#fff; color:var(--ink); --gobg:#e7eeff; --pane:var(--fill); --hov:var(--fill); animation:pj-in .16s ease; }
+.pj-sheet-head { display:flex; align-items:center; gap:12px; padding:10px 20px; border-bottom:1px solid var(--line); flex:none; }
+.pj .pj-sheet-head h2 { font:600 20px/26px 'Bricolage Grotesque',serif; }
+.pj-sheet-head span { flex:1; font-size:13px; color:var(--mid); }
+.pj .pj-sheet .pp-essays { display:flex; flex-direction:column; flex:1; min-height:0; }
+.pj .pj-sheet .pp-page { display:grid; grid-template-columns:minmax(0,640px) minmax(0,320px); justify-content:center; align-items:start; gap:32px; flex:1; padding:20px 20px 60px; }
+.pj .pj-sheet .pp-page > * { max-width:none; }
+.pj-essay-draft, .pj-essay-side { display:flex; flex-direction:column; gap:14px; min-width:0; }
+.pj-essay-side .pp-notes { border-top:0; padding-top:0; }
+.pj .pj-sheet .pp-essay-pick { display:block; min-height:44px; width:100%; border:1px solid var(--line); border-radius:12px; background:#fff; padding:0 10px; }
+.pj .pj-sheet .pp-school-name input { height:44px; }
+.pj .pj-sheet .pp-btn { min-height:44px; border-radius:12px; }
+.pj .pj-sheet .pp-btn.pp-primary { background:var(--go); color:#fff; }
+.pj .pj-sheet .pp-btn.pp-primary:hover:not(:disabled) { background:var(--go2); }
+.pj .pj-sheet .pp-notes button { min-height:44px; }
+.pj .pj-sheet .pp-hint { background:var(--fill); border-radius:14px; padding:14px; }
+.pj-essay-side .pj-work { margin:0; }
+.pj-sheet-locked { flex:1; overflow:auto; width:100%; max-width:680px; margin:0 auto; padding:20px; display:flex; flex-direction:column; gap:14px; }
+.pj .pj-sheet-locked .pp-example { margin:0; }
+
+/* Feedback, as said in the chat. */
+.pj-essay-card { border:1px solid var(--line); border-radius:16px; padding:18px 20px; font-size:14px; line-height:22px; box-shadow:0 6px 20px #1e2d5a0f; }
+.pj-essay-card p { margin:0 0 8px; }
+.pj-essay-wait { display:flex; flex-direction:column; align-items:flex-start; gap:4px; }
+.pj-essay-wait .pj-work { align-self:stretch; }
+
 @keyframes pj-in { from { opacity:0; transform:translateY(4px); } }
 @keyframes pj-spin { to { transform:rotate(360deg); } }
 @media (prefers-reduced-motion:reduce) { .pj *, .pj-drawer * { animation:none !important; transition:none !important; } .pj-ring { border-color:var(--go); } }
 
+@media (max-width:1100px) {
+  .pj .pj-sheet .pp-page { display:flex; flex-direction:column; align-items:stretch; gap:20px; }
+}
+
 @media (max-width:860px) {
+  .pj-sheet-head { flex-wrap:wrap; padding:8px 14px; }
+  .pj .pj-sheet .pp-page, .pj-sheet-locked { padding:14px 14px 60px; }
+  .pj .pj-sheet .pp-editor textarea { min-height:180px; }
   .pj-side { position:fixed; top:0; bottom:0; left:0; z-index:41; width:300px; max-width:86vw; background:#fff; transform:translateX(-102%); visibility:hidden; transition:transform .16s ease,visibility .16s; }
   .pj[data-drawer] .pj-side { transform:none; visibility:visible; }
   .pj[data-drawer] .pj-menu-scrim { display:block; z-index:40; }

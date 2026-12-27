@@ -8,6 +8,10 @@ import Advisor from '../candidate/Advisor.jsx';
 import CandidateBell from '../candidate/CandidateBell.jsx';
 import ErrorBoundary from '../shared/ErrorBoundary.jsx';
 import PlanRequest from './PlanRequest.jsx';
+import EssaySheet from './EssaySheet.jsx';
+import WorkCard from './WorkCard.jsx';
+import { essayNotes } from '../../../lib/essay-notes.js';
+import { shortNames } from '../../../lib/platform-view.js';
 import ResultCard from './ResultCard.jsx';
 import { LockIcon } from '../platform/icons.jsx';
 import { analysisSummary } from '../../../lib/analysis-summary.js';
@@ -32,17 +36,19 @@ const Logo = () => (
 export default function ChatShell(props) {
   const { candTab, navItems, isPlanLocked, onNav, currentPlan, name, initials, greeting, title, children, onHelp, onSignOut,
     send, setInput, chat, setChat, profile, setProfile, scores, programs, chosenSchools, cvText, insights, sessionLoading, busy,
-    work, setWork, attachCv, stopWork, retryWork, restartWork, startStory, setShowContactModal, setCandTab, planRequest, setPlanRequest, authUser, authToken, planner, language, setLanguage, resetSession } = props;
+    work, setWork, attachCv, stopWork, retryWork, restartWork, essayWork, reviewInChat, stopReview, essayReviews, essays, essayText, essaySchool, selectEssaySchool, startStory, setShowContactModal, setCandTab, planRequest, setPlanRequest, authUser, authToken, planner, language, setLanguage, resetSession } = props;
   const [drawer, setDrawer] = useState(false);
   const [menu, setMenu] = useState(false);
   const [confirmNew, setConfirmNew] = useState(false);
   const [progressOpen, setProgress] = useState(false);
   const [stepsOpen, setSteps] = useState(false);
   const [askPlan, setAskPlan] = useState(0);
+  // The essay sheet, and where the chat was when it opened.
+  const [sheet, setSheet] = useState(null);
   const onAdvisor = candTab === 'advisor' || candTab === 'studentProfile';
 
   useEffect(() => {
-    const onKey = event => { if (event.key === 'Escape') { setDrawer(false); setMenu(false); setProgress(false); setSteps(false); } };
+    const onKey = event => { if (event.key === 'Escape') { setDrawer(false); setMenu(false); setProgress(false); setSteps(false); setSheet(value => (value ? { ...value, closing: true } : value)); } };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, []);
@@ -61,7 +67,7 @@ export default function ChatShell(props) {
     if (step.message) { send(step.message); return; }
     if (step.tab === 'schools') { showList(); return; }
     if (step.tab === 'advisor') { send('What do you still need from me?'); return; }
-    if (step.doc === 'editor') { send('What essays do I need, and where should I start?'); return; }
+    if (step.doc === 'editor') { openEssays(); return; }
     if (step.tab === 'plan') { send(`Help me with this step: ${step.title}. Give me one small thing I can do first.`); return; }
     setCandTab(step.tab);
   };
@@ -72,6 +78,49 @@ export default function ChatShell(props) {
     setAskPlan(value => value + 1);
     setTimeout(() => document.querySelector('.pj-plan-card, [aria-label="AI plan"]')?.scrollIntoView({ block: 'nearest' }), 60);
   };
+  const locked = isPlanLocked('documents');
+  const openEssays = (school) => {
+    const log = document.querySelector('.pj .pp-log');
+    if (school && !locked && school !== essaySchool) selectEssaySchool(school);
+    setSheet({ opener: document.activeElement, top: log?.scrollTop, atEnd: !!log && log.scrollHeight - log.scrollTop - log.clientHeight < 40 });
+  };
+  const closeEssays = () => setSheet(value => (value ? { ...value, closing: true } : value));
+  // Back to the same place in the chat, with the focus where it was.
+  useEffect(() => {
+    if (!sheet?.closing) return;
+    for (const node of document.querySelectorAll('.pj-main > [inert]')) node.removeAttribute('inert');
+    const log = document.querySelector('.pj .pp-log');
+    if (log) log.scrollTop = sheet.atEnd ? log.scrollHeight : sheet.top;
+    if (sheet.opener !== document.body && sheet.opener?.isConnected) sheet.opener.focus({ preventScroll: true });
+    else document.getElementById('pp-input')?.focus({ preventScroll: true });
+    setSheet(null);
+  }, [sheet?.closing]);
+  // Nothing under the sheet can be reached while it is open.
+  useEffect(() => {
+    for (const node of document.querySelectorAll('.pj-main > .pj-top, .pj-main > .pj-chat')) node.toggleAttribute('inert', !!sheet);
+  }, [!!sheet, candTab]);
+
+  // What the feedback found, where it was announced in the chat.
+  const essayCard = (message) => {
+    const found = Object.entries(essayReviews || {}).find(([, review]) => `essay-${review?.askedAt}` === message.sourceMessageId);
+    if (!found) return null;
+    const [school, review] = found;
+    const notes = essayNotes(review, school === (essaySchool || '') ? essayText : essays?.[school]?.text);
+    const open = notes.filter(note => !note.done).length;
+    const count = `${notes.length} ${notes.length === 1 ? 'note' : 'notes'}${open && open < notes.length ? `, ${open} to look at` : ''}`;
+    return (
+      <section className="pj-essay-card" aria-label="Essay feedback">
+        <p><b>{`Feedback on your ${school ? `${shortNames([school])[school]} ` : ''}essay: ${count}`}</b></p>
+        {review.verdict && <p dir="auto">{review.verdict}</p>}
+        <button type="button" className="pj-btn" onClick={() => openEssays(school)}>Open draft</button>
+      </section>
+    );
+  };
+  const essayStatus = essayWork && !sheet
+    ? <div className="pj-essay-wait"><WorkCard work={{ kind: 'essay', ...essayWork }} onRetry={reviewInChat} onRestart={() => reviewInChat({ again: true })} onStop={stopReview} />
+      <button type="button" className="pj-link" onClick={() => openEssays(essayWork.school)}>Open draft</button></div>
+    : null;
+
   // The first date field still empty on the school card.
   const addDates = () => { showList(); document.querySelector('.pj-date button[data-adddate]')?.click(); };
 
@@ -110,14 +159,14 @@ export default function ChatShell(props) {
 
   const journey = {
     hasResult: !!summary, work, goal, nextAction, take, renderResult, askQuestions, attach: attachCv, stop: stopWork, retry: retryWork, restart: restartWork,
-    progressOpen, closeProgress: () => setProgress(false),
+    progressOpen, closeProgress: () => setProgress(false), openEssays, essaysLocked: locked, essayCard, essayStatus,
   };
 
   const savedAnswers = text => answeredBySaved(text, { profile, programs, chosenSchools });
   // Earlier questions stay, so each answer in the chat still has its question.
   const pastText = text => (currentPlan === 'free' ? text : String(text || '').replace(PLAN_UPGRADE_MESSAGE, '').replace(PLAN_UPGRADE_MESSAGE.split(' → ')[0], '').trim());
 
-  const go = (key) => { setDrawer(false); setMenu(false); onNav(key); };
+  const go = (key) => { setDrawer(false); setMenu(false); setSheet(null); onNav(key); };
   const requested = currentPlan === 'free' && !!planRequest;
   const lockName = key => (key === 'chat' ? 'AI + Strategy' : 'AI plan');
 
@@ -201,6 +250,7 @@ export default function ChatShell(props) {
             </ErrorBoundary>
           </main>
         ) : <main className="pj-screen">{children}</main>}
+        {sheet && <EssaySheet {...props} locked={locked} onClose={closeEssays} onPlan={() => { setSheet(null); openPlan(); }} />}
       </div>
     </div>
   );

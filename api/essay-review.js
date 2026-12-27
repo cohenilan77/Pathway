@@ -6,6 +6,7 @@ import { recordUsage } from '../lib/usage.js';
 import { getUserData } from '../lib/db.js';
 import { checkReplacements } from '../lib/essay-facts.js';
 import { traced } from '../lib/ai-call.js';
+import { keepReview } from '../lib/keep-review.js';
 
 const MAX_ESSAY_CHARS = 20000;
 // What else may be sent with the draft: the name used in a message, and its length.
@@ -39,7 +40,7 @@ async function handler(req, res) {
   const user = await requireAiAccess(req, res, { name: 'essay-review', plan: 'ai', limit: 30 });
   if (!user) return;
 
-  const { text, school, question, narrativeText, conversationId, language } = req.body || {};
+  const { text, school, question, narrativeText, conversationId, language, keep, askedAt } = req.body || {};
   if (typeof text !== 'string' || !text.trim()) return res.status(400).json({ error: 'Paste your essay text first.' });
   if (text.length > MAX_ESSAY_CHARS) return res.status(413).json({ error: 'Essay text is too long.' });
   const problem = fieldProblem(req.body);
@@ -47,6 +48,9 @@ async function handler(req, res) {
 
   try {
     const agent = new EssayAgent();
+    // A review takes longer than a chat reply. The page that asked from the chat
+    // waits for it, and can stop or start again.
+    if (keep) agent.minTimeoutMs = 90_000;
     // The only facts a suggestion may use.
     const saved = (await getUserData(user.id).catch(() => null)) || {};
     const facts = { cv: saved.cvText || '', profile: saved.profile || {} };
@@ -57,7 +61,11 @@ async function handler(req, res) {
     }).catch((error) => console.error('Failed to record usage:', error.message));
     const review = parseEssayReview(result.text);
     if (!review) return res.status(502).json({ error: RETRY });
-    return res.status(200).json({ review: checkReplacements(review, [String(text), String(school || ''), facts.cv, facts.profile]) });
+    const checked = checkReplacements(review, [String(text), String(school || ''), facts.cv, facts.profile]);
+    if (!keep) return res.status(200).json({ review: checked });
+    const stored = { ...checked, school: school || '', reviewedAt: Date.now(), askedAt: Number(askedAt) || 0 };
+    await keepReview(user.id, school, stored).catch((error) => console.error('[essay-review] not kept:', error.message));
+    return res.status(200).json({ review: stored });
   } catch (error) {
     console.error('[essay-review]', error.message);
     return res.status(502).json({ error: RETRY });

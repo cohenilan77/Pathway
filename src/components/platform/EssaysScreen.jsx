@@ -30,6 +30,8 @@ export default function EssaysScreen(props) {
     essayText, setEssayText, essaySchool, setEssaySchool, essayQuestion, setEssayQuestion, essays, selectEssaySchool,
     chosenSchools, programs, profile, documents, saveEssayToDocuments, rewriteEssay, analyzeEssay, rewriteNote, undoRewrite,
     applySuggestion, dismissRewriteNote, essayReview, reviewError, insights, busy, sessionLoading, noteIndex, onSelectNote, noteCard, onNoteAction, onDocuments,
+    // As a sheet over the chat: the draft beside its notes, one picker, and the wait shown as a card.
+    sheet, work, opened,
   } = props;
   const textRef = useRef(null);
   const promptRef = useRef(null);
@@ -87,18 +89,22 @@ export default function EssaysScreen(props) {
   if (sessionLoading) {
     return <><div className="pp-head"><div><h1>Essays</h1></div></div><p className="pp-empty" role="status">Loading your essays…</p></>;
   }
+  const Column = sheet ? 'div' : React.Fragment;
+  const column = name => (sheet ? { className: name } : {});
+
   return (
     <div className="pp-essays">
-      <nav className="pp-essay-list" aria-label="Your essays">
+      {!sheet && <nav className="pp-essay-list" aria-label="Your essays">
         {items.map(name => (
           <button type="button" key={name || 'none'} aria-current={name === (essaySchool || '') ? 'page' : undefined} onClick={() => { if (name !== essaySchool) selectEssaySchool(name); onSelectNote(null); }}>
             {label(name)}<small>{status(name)}</small>
           </button>
         ))}
-      </nav>
+      </nav>}
       <div className="pp-page">
         <h1 className="pp-vh">Essays</h1>
-        {items.length > 1 && (
+        <Column {...column('pj-essay-draft')}>
+        {items.length > (sheet ? 0 : 1) && items[0] !== '' && (
           <select className="pp-essay-pick" aria-label="Choose an essay" value={essaySchool || ''} onChange={event => { selectEssaySchool(event.target.value); onSelectNote(null); }}>
             {items.map(name => <option key={name || 'none'} value={name}>{`${label(name)}, ${status(name)}`}</option>)}
           </select>
@@ -112,11 +118,12 @@ export default function EssaysScreen(props) {
         <textarea ref={promptRef} className="pp-prompt" rows={1} dir="auto" value={essayQuestion} onChange={event => setEssayQuestion(event.target.value)} placeholder="Paste the essay question from the school" aria-label="Essay question" />
         <div className="pp-tools">
           <span>{plural(words, 'word')}</span>
-          <button type="button" className="pp-btn pp-primary" disabled={busy || !draft} onClick={feedback}>{review ? 'Read it again' : 'Get feedback'}</button>
-          <button type="button" className="pp-btn" disabled={busy || !draft} onClick={() => rewriteEssay()}>Rewrite</button>
+          {/* While feedback is out, or did not come, its card carries the button. */}
+          {!work && <button type="button" className="pp-btn pp-primary" disabled={busy || !draft} onClick={feedback}>{review ? 'Read it again' : 'Get feedback'}</button>}
+          {!sheet && <button type="button" className="pp-btn" disabled={busy || !draft} onClick={() => rewriteEssay()}>Rewrite</button>}
           <button type="button" className="pp-btn" disabled={!draft} onClick={saveEssayToDocuments}>Save to Documents</button>
         </div>
-        {reading && <p className="pp-note" role="status">Reading your draft… Your text is not changed.</p>}
+        {!sheet && reading && <p className="pp-note" role="status">Reading your draft… Your text is not changed.</p>}
         {!reading && busy && <p className="pp-note" role="status">The advisor is working…</p>}
         {problem && (
           <div className="pp-notice pp-inline" role="alert">
@@ -142,6 +149,10 @@ export default function EssaysScreen(props) {
           <textarea ref={textRef} id="pp-essay" rows={1} dir="auto" value={essayText} onChange={event => setEssayText(event.target.value)} onClick={openAt} placeholder="Write or paste your draft here." aria-label={`Essay draft${essaySchool ? ` for ${label(essaySchool)}` : ''}`} />
         </div>
 
+        </Column>
+        <Column {...column('pj-essay-side')}>
+        {work}
+        {opened && <ScreenHint hint={opened} onAction={onNoteAction} />}
         {notes.length > 0 && (
           <section className="pp-notes" aria-label="Notes on this draft">
             {/* The heading counts only what is listed under it. */}
@@ -171,9 +182,10 @@ export default function EssaysScreen(props) {
                 <p className="pp-version" dir="auto">{doc.text}</p>
               </details>
             ))}
-            <button type="button" className="pp-link" onClick={onDocuments}>All documents</button>
+            {!sheet && <button type="button" className="pp-link" onClick={onDocuments}>All documents</button>}
           </details>
         )}
+        </Column>
       </div>
       {noteCard && (
         <div className="pp-sheet" role="dialog" aria-label="Note">
