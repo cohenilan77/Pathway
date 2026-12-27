@@ -10,6 +10,8 @@ import Chat from '../candidate/Chat.jsx';
 import CandidateBell from '../candidate/CandidateBell.jsx';
 import ErrorBoundary from '../shared/ErrorBoundary.jsx';
 import PlanScreen from './PlanScreen.jsx';
+import SchoolsScreen from './SchoolsScreen.jsx';
+import ProfileScreen from './ProfileScreen.jsx';
 import { AdvisorIcon, EssaysIcon, LockIcon, PlanIcon, ProfileIcon, SchoolsIcon } from './icons.jsx';
 import { LANGUAGES } from '../../constants.js';
 import { planName, planRequiredMessage } from '../../../lib/plan-catalog.js';
@@ -72,7 +74,7 @@ function AccountMenu({ items, name, initials, plan, language, setLanguage }) {
 
 export default function PlatformShell(props) {
   const {
-    screens, candTab, setCandTab, docTab, setDocTab, chosenSchools, setInput,
+    screens, candTab, setCandTab, docTab, setDocTab, chosenSchools, setInput, selectEssaySchool, setShowCvModal,
     isPlanLocked, currentPlan, requiresOAuthDetails, showToast, name, initials, language, setLanguage,
     candidateAlerts, coachReminders, unreadReplies, openReminderId, setOpenReminderId, now, bellKey,
     onHelp, onSignOut, resetSession, sendIdleCheckin,
@@ -122,6 +124,11 @@ export default function PlatformShell(props) {
       field?.setSelectionRange?.(field.value.length, field.value.length);
     }, 0);
   };
+  const openEssay = (school) => {
+    selectEssaySchool(school);
+    go('documents', 'editor');
+  };
+
   const essaysTab = work === 'documents' && ESSAY_DOCS.has(docTab);
   const tabs = [
     { key: 'plan', label: 'Plan', Icon: PlanIcon, current: work === 'plan', run: () => go('plan') },
@@ -160,10 +167,10 @@ export default function PlatformShell(props) {
   const essaysLocked = work === 'documents' && isPlanLocked('documents');
   let screen;
   if (work === 'plan') screen = <PlanScreen {...props} onAsk={ask} />;
-  // Schools and Profile show the existing screens until their own stage.
-  else if (work === 'schools') screen = <div className="pp-old">{screens('analysis')}</div>;
-  else if (work === 'profile') screen = <div className="pp-old">{screens('settings')}</div>;
-  else if (essaysLocked) {
+  else if (work === 'schools') screen = <SchoolsScreen {...props} onAskAdvisor={() => ask('')} onOpenEssay={openEssay} />;
+  else if (work === 'profile') {
+    screen = <ProfileScreen {...props} onAdd={row => ask(`About my ${row.label.toLowerCase()}: `)} onAddCv={() => setShowCvModal(true)} onSettings={() => go('settings')} />;
+  } else if (essaysLocked) {
     screen = (
       <>
         <div className="pp-head"><div><h1>Essays</h1></div></div>
