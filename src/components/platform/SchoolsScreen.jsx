@@ -1,11 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { normalizeProgramList } from '../../../lib/program-normalizer.js';
-import { daysUntil, formatDue, schoolRows, shortNames, visibleSchools } from '../../../lib/platform-view.js';
+import { daysUntil, formatDue, schoolRows, sharedReasons, shortNames, visibleSchools } from '../../../lib/platform-view.js';
 import { dateChange, dateReminder, followChoice, reminderForDate, schoolDates } from '../../../lib/planner.js';
 import { removeReminder } from '../../../lib/reminders.js';
 
-function Reasons({ items }) {
-  if (!items.length) return <small>Nothing recorded</small>;
+function Reasons({ items, common }) {
+  if (!items.length) return <small>{common ? 'Same as most' : 'Nothing recorded'}</small>;
   return <div className="pp-reason"><span>{items[0]}</span>{items.length > 1 && <span className="pp-more">{`+${items.length - 1}`}</span>}</div>;
 }
 
@@ -55,6 +55,9 @@ export default function SchoolsScreen({ programs, chosenSchools, setChosenSchool
   const [picks, setPicks] = useState([]);
   const [open, setOpen] = useState(null);
   const confirmed = !!chosenSchools?.length;
+  const common = useMemo(() => sharedReasons(rows), [rows]);
+  // One filled button: the best school still to choose, until something is picked.
+  const best = !confirmed && !picks.length && !profile?.listOutdated ? rows.find(row => !row.locked)?.name : null;
 
   const follow = next => setReminders(items => followChoice(items, planner, chosenSchools, next));
   const toggle = (name) => {
@@ -142,11 +145,18 @@ export default function SchoolsScreen({ programs, chosenSchools, setChosenSchool
       {outdated}
       {building}
       {keptNotice}
+      {(common.helps.length > 0 || common.holds.length > 0) && (
+        <div className="pp-common">
+          {[['Helps you', common.helps], ['Holds you back', common.holds]].filter(([, items]) => items.length).map(([title, items]) => (
+            <p key={title}><b>{`${title}: `}</b>{items.map(item => (item.count === rows.length ? `${item.text} (every school)` : `${item.text} (${item.count} of ${rows.length} schools)`)).join('; ')}</p>
+          ))}
+        </div>
+      )}
       <div className="pp-table-wrap">
         <table className="pp-table pp-schools">
           <thead><tr><th>School</th><th>Fit</th><th>Helps you</th><th>Holds you back</th><th>Due</th><th>Essays</th><th><span className="pp-vh">Plan</span></th></tr></thead>
           <tbody>
-            {rows.map(row => {
+            {rows.map((row, at) => {
               const picked = confirmed ? row.chosen : picks.includes(row.name);
               const expanded = open === row.name;
               const name = short[row.name];
@@ -159,8 +169,8 @@ export default function SchoolsScreen({ programs, chosenSchools, setChosenSchool
                     <td data-label="Fit">
                       {row.fit == null ? <small>Not estimated</small> : <div className="pp-fit"><span>{row.fit}</span><i style={{ '--v': `${Math.min(100, Math.max(0, row.fit))}%` }} /></div>}
                     </td>
-                    <td data-label="Helps you"><Reasons items={row.helps} /></td>
-                    <td data-label="Holds you back"><Reasons items={row.holds} /></td>
+                    <td data-label="Helps you"><Reasons items={common.rows[at].helps} common={row.helps.length > 0} /></td>
+                    <td data-label="Holds you back"><Reasons items={common.rows[at].holds} common={row.holds.length > 0} /></td>
                     <td data-label="Due"><Due row={row} name={name} reminder={dateReminder(reminders, row.name)} onSave={saveDate} onRemoveReminder={id => setReminders(items => removeReminder(items, id))} /></td>
                     <td data-label="Essays">
                       {row.draftWords
@@ -172,7 +182,7 @@ export default function SchoolsScreen({ programs, chosenSchools, setChosenSchool
                     <td className="pp-end">
                       {row.locked && !row.chosen
                         ? <small>Not eligible yet</small>
-                        : <button type="button" className={`pp-btn${picked ? '' : ' pp-primary'}`} aria-pressed={picked} aria-label={`${picked ? 'Remove' : 'Add to plan'}: ${name}`} onClick={() => toggle(row.name)}>{picked ? 'Remove' : 'Add to plan'}</button>}
+                        : <button type="button" className={`pp-btn${row.name === best ? ' pp-primary' : ''}`} aria-pressed={picked} aria-label={`${picked ? 'Remove' : 'Add to plan'}: ${name}`} onClick={() => toggle(row.name)}>{picked ? 'Remove' : 'Add to plan'}</button>}
                     </td>
                   </tr>
                   {expanded && (
