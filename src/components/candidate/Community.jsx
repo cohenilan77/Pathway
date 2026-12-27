@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useContext } from 'react';
+import { JourneyContext } from '../journey/shellContext.js';
 import { directMessageRoomId, programName, slugify } from '../../lib/communityGroups.js';
 
 function getInitials(name = '') {
@@ -142,6 +143,7 @@ function CommunityLeftPanel({ groups, personalChats, selectedGroupId, onSelectGr
 }
 
 function CommunityFeed({ groupId, group, messages, onSendMessage, sending, currentUser, className }) {
+  const journey = useContext(JourneyContext);
   const [messageText, setMessageText] = useState('');
   const [focused, setFocused] = useState(false);
   const bottomRef = useRef(null);
@@ -191,7 +193,7 @@ function CommunityFeed({ groupId, group, messages, onSendMessage, sending, curre
         flexShrink: 0,
       }}>
         <div style={{ fontSize: '16px', fontWeight: 850, color: '#16233f' }}>
-          {isDirect ? '💬' : '📚'} {group.name}
+          {isDirect ? '💬 ' : journey ? '' : '📚 '}{group.name}
         </div>
         <div style={{ fontSize: '12.5px', color: '#5a6a8f', fontWeight: 600, marginTop: 4 }}>
           {isDirect ? 'Private conversation' : `${group.memberCount} candidates in the community`}
