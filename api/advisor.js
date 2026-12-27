@@ -20,7 +20,7 @@ import { updateCandidateProfile } from '../lib/agents/tools/update.js';
 import { appendMessage } from '../lib/chat.js';
 import { recordCandidateActivity } from '../lib/candidate-activity.js';
 import { applyDeterministicKpiToResponse, buildDeterministicAdvisorContext, mergeSourcedEvidence } from '../lib/deterministic-kpi-response.js';
-import { ANALYSIS_READY_QUESTION, EXPLORE_READY_MESSAGE, isExploring, withSchoolQuestion } from '../lib/analysis-summary.js';
+import { ANALYSIS_READY_QUESTION, EXPLORE_READY_MESSAGE, isExploring, keptSchoolsReply, withSchoolQuestion } from '../lib/analysis-summary.js';
 import { turnLimits } from '../lib/turn-limits.js';
 import { createAnthropicClient } from '../lib/anthropic-client.js';
 import { checkNotice, NOTICE_SYSTEM } from '../lib/notice.js';
@@ -482,7 +482,8 @@ function settleSchoolList(response, state, message) {
   const settled = enforceSchoolListResponseContract(response, { ...state, programs }, message);
   // A list already saved is checked too when the exclusion is new.
   const added = excluded?.some(place => !excludedFrom(state.profile)?.includes(place));
-  const honoured = honourExclusions(settled, { excluded, message, saved: added ? state.programs : programs });
+  const kept = honourExclusions(settled, { excluded, message, saved: added ? state.programs : programs });
+  const honoured = isCvText(message) ? keptSchoolsReply(kept, state) : kept;
   // A list built from nothing is made to the countries as they are now.
   const profile = honoured?.statePatch?.profile;
   if (!state.programs?.length && honoured?.statePatch?.programs?.length && profile?.listOutdated) {
@@ -691,6 +692,7 @@ async function computedReply(state, message, candidateId, request, options) {
       : `I read your CV, and I need one more thing. ${firstWorkQuestion()}`;
     response = { ...response, raw: question, message: question };
   }
+  if (isCvText(message)) response = keptSchoolsReply(response, state);
   await persistStatePatch(candidateId, response, request);
   await Promise.allSettled([
     appendMessage(candidateId, { senderId: candidateId, senderRole: 'candidate', channel: 'advisor', text: message }),
