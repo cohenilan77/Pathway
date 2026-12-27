@@ -1,6 +1,7 @@
 import { createAnthropicClient } from '../lib/anthropic-client.js';
 import { requireAiAccess } from '../lib/ai-access.js';
 import { recordUsage } from '../lib/usage.js';
+import { traced } from '../lib/ai-call.js';
 const MODEL = 'claude-haiku-4-5-20251001';
 
 const PLATFORM_FACTS = `
@@ -21,7 +22,7 @@ PORTAL TABS (left sidebar):
 - Settings — session controls, like starting a new session.
 `;
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
@@ -57,3 +58,5 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: 'Failed to generate help summary' });
   }
 }
+
+export default traced('help', handler);

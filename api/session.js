@@ -10,6 +10,7 @@ import { getCandidateClock } from '../lib/candidate-clock.js';
 import { getUserAssignments } from '../lib/assignments.js';
 import { openPlanRequest } from '../lib/plan-requests.js';
 import { isUndergradProfile, scoresAreStale, recomputeUndergradScores } from '../lib/undergrad/recompute-scores.js';
+import { traced } from '../lib/ai-call.js';
 
 // PRODUCTION HOTFIX (see commit message): self-heals any Undergraduate
 // candidate who was already stuck with stale/empty scores before the
@@ -164,7 +165,7 @@ async function writeSession(user, userId, body, translated) {
   };
 }
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   try {
     await handleSession(req, res);
   } catch (error) {
@@ -253,3 +254,5 @@ async function handleSession(req, res) {
 
   res.status(405).json({ error: 'Method not allowed' });
 }
+
+export default traced('session', handler, { kind: 'translate', callMs: 30_000, budgetMs: 40_000 });

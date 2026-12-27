@@ -4,6 +4,7 @@ import { overDailyLimit, requireAiAccess } from '../lib/ai-access.js';
 import { statedExclusions } from '../lib/intake-reading.js';
 import { getUsageSettings } from '../lib/usage.js';
 import chatHandler from './chat.js';
+import { traced } from '../lib/ai-call.js';
 import { getAgentArchitecture } from '../lib/agent-architecture.js';
 import { getUserData, setUserData } from '../lib/db.js';
 import { invokeHandler } from '../lib/handler-invoker.js';
@@ -15,6 +16,7 @@ import { appendMessage } from '../lib/chat.js';
 import { recordCandidateActivity } from '../lib/candidate-activity.js';
 import { applyDeterministicKpiToResponse, buildDeterministicAdvisorContext, mergeSourcedEvidence } from '../lib/deterministic-kpi-response.js';
 import { ANALYSIS_READY_QUESTION, withSchoolQuestion } from '../lib/analysis-summary.js';
+import { turnLimits } from '../lib/turn-limits.js';
 import { buildCandidateFacts, buildComplementaryQuestion, isCvText, isIntakeQuestion, isIntakeDetour, goalCorrection, askAgain, isAskingSomething, timesAsked, isAdvanceRequest, isSchoolListRequest, wantsNewList, stripStructuredBlocks } from '../lib/candidate-facts.js';
 import { mergeCandidateState, shouldRequestProfileUpload } from '../lib/candidate-state.js';
 import { responseAttemptsScoring } from '../lib/onboarding.js';
@@ -605,7 +607,24 @@ function enforceSchoolListResponseContract(response, effectiveState = {}, messag
   };
 }
 
-export default async function handler(req, res) {
+// A CV is read by code, so its result does not wait for the model's words. When
+// the model fails or is late, the same computed reply goes out without them.
+// Nothing is made up: with nothing computed, the failure is reported as before.
+async function computedCvReply(state, message, candidateId, request) {
+  if (turnLimits(message).kind !== 'cv' || isUndergradProfile(state.profile)) return null;
+  const response = await finalizeKpiResponse(makeAdvisorResponse({
+    architecture: 'hybrid', agent: 'AdvisorAgent', raw: '', statePatch: { profile: state.profile || {} },
+  }), state, candidateId);
+  if (!response.message) return null;
+  await persistStatePatch(candidateId, response, request);
+  await Promise.allSettled([
+    appendMessage(candidateId, { senderId: candidateId, senderRole: 'candidate', channel: 'advisor', text: message }),
+    appendMessage(candidateId, { senderId: 'ai', senderRole: 'ai', text: response.message }),
+  ]);
+  return { ...response, metadata: { ...response.metadata, computedWithoutModel: true } };
+}
+
+async function handler(req, res) {
   const startedAt = Date.now();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
   const latestMessage = req.body?.message || [...(req.body?.messages || [])].reverse().find(message => message.role === 'user')?.text || '';
@@ -632,7 +651,10 @@ export default async function handler(req, res) {
     const storedState = candidateId ? (await getUserData(candidateId).catch(() => ({}))) : {};
     const effectiveState = forTurn(mergeCandidateState({ body: req.body, frontendState: req.body?.candidateState, storedState }), latestMessage);
     const output = await invokeAdvisor(req, true, effectiveState);
-    if (output.error) return res.status(output.statusCode).json(output.error);
+    if (output.error) {
+      const computed = await computedCvReply(effectiveState, latestMessage, candidateId, req.body);
+      return computed ? res.status(200).json(computed) : res.status(output.statusCode).json(output.error);
+    }
     let response = await finalizeKpiResponse(output.response, effectiveState, candidateId);
     response = settleSchoolList(response, effectiveState, latestMessage);
     await persistStatePatch(candidateId, response, req.body);
@@ -769,6 +791,11 @@ export default async function handler(req, res) {
     await recordArchitectureEvent({ architecture: 'hybrid', agent: response.agent, latencyMs: Date.now() - startedAt, fallbackUsed: false });
     return res.status(200).json(response);
   } catch (error) {
+    // A CV is not sent to a second model when the first one failed or was late.
+    const stored = candidateId ? (await getUserData(candidateId).catch(() => null)) : null;
+    const computed = await computedCvReply(forTurn(mergeCandidateState({ body, frontendState: body.candidateState, storedState: stored }), message), message, candidateId, req.body)
+      .catch((failure) => { console.error('computed CV reply failed:', failure.message); return null; });
+    if (computed) return res.status(200).json(computed);
     await recordCandidateActivity(candidateId, {
       type: 'fallback',
       label: 'Specialist pipeline failed; legacy fallback started',
@@ -801,3 +828,6 @@ export default async function handler(req, res) {
     return res.status(200).json(response);
   }
 }
+
+export default traced('advisor', handler, (req) => turnLimits(req.body?.message
+  || [...(req.body?.messages || [])].reverse().find((item) => item.role === 'user')?.text || ''));

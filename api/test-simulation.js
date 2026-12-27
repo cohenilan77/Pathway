@@ -1,6 +1,7 @@
 import { createAnthropicClient } from '../lib/anthropic-client.js';
 import { requireAiAccess } from '../lib/ai-access.js';
 import { recordUsage } from '../lib/usage.js';
+import { traced } from '../lib/ai-call.js';
 
 const client = createAnthropicClient();
 const MODEL = 'claude-haiku-4-5-20251001';
@@ -311,7 +312,7 @@ async function generateSimulation({ testType, seed, userId, conversationId }) {
   return validateSimulation({ questions: balanced }, testType, TEST_BLUEPRINTS[testType]);
 }
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
@@ -335,3 +336,5 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: 'Could not generate a valid simulation. Please try again.' });
   }
 }
+
+export default traced('test-simulation', handler);

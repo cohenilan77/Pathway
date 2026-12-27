@@ -5,6 +5,7 @@ import { LANGUAGES } from '../src/constants.js';
 import { recordUsage } from '../lib/usage.js';
 import { getUserData } from '../lib/db.js';
 import { checkReplacements } from '../lib/essay-facts.js';
+import { traced } from '../lib/ai-call.js';
 
 const MAX_ESSAY_CHARS = 20000;
 // What else may be sent with the draft: the name used in a message, and its length.
@@ -31,7 +32,7 @@ function fieldProblem(body) {
 const RETRY = 'The feedback did not come through. Please try again.';
 
 // The essay editor's Analyze: feedback only. Nothing saved is changed here.
-export default async function handler(req, res) {
+async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
   // Essay feedback is part of the paid plans only.
@@ -62,3 +63,5 @@ export default async function handler(req, res) {
     return res.status(502).json({ error: RETRY });
   }
 }
+
+export default traced('essay-review', handler);

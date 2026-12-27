@@ -4,6 +4,7 @@ import { requireAiAccess } from '../lib/ai-access.js';
 import { recordUsage } from '../lib/usage.js';
 import { isHeadroomEnabled, compressText, estimateCompressionPercent, HeadroomFlags } from '../lib/headroom.js';
 import { createAnthropicClient } from '../lib/anthropic-client.js';
+import { logged, traced } from '../lib/ai-call.js';
 
 const client = createAnthropicClient();
 const MODEL = 'claude-haiku-4-5-20251001';
@@ -48,10 +49,10 @@ async function saveOriginalFile(buffer, { fileName, mediaType }) {
   }
 }
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Request-Id');
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
@@ -95,7 +96,7 @@ export default async function handler(req, res) {
     }
 
     if (mediaType === DOCX_MEDIA_TYPE) {
-      const { value: extractedText } = await mammoth.extractRawText({ buffer });
+      const { value: extractedText } = await logged('docx-read', () => mammoth.extractRawText({ buffer }));
       const { text } = await maybeCompressExtractedText(extractedText);
       return res.status(200).json({ text, file });
     }
@@ -135,3 +136,5 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: 'Failed to extract text', details: err.message });
   }
 }
+
+export default traced('parse-file', handler, { kind: 'pdf-read', callMs: 90_000 });
