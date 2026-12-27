@@ -20,7 +20,7 @@ import { updateCandidateProfile } from '../lib/agents/tools/update.js';
 import { appendMessage } from '../lib/chat.js';
 import { recordCandidateActivity } from '../lib/candidate-activity.js';
 import { applyDeterministicKpiToResponse, buildDeterministicAdvisorContext, mergeSourcedEvidence } from '../lib/deterministic-kpi-response.js';
-import { ANALYSIS_READY_QUESTION, withSchoolQuestion } from '../lib/analysis-summary.js';
+import { ANALYSIS_READY_QUESTION, EXPLORE_READY_MESSAGE, isExploring, withSchoolQuestion } from '../lib/analysis-summary.js';
 import { turnLimits } from '../lib/turn-limits.js';
 import { createAnthropicClient } from '../lib/anthropic-client.js';
 import { checkNotice, NOTICE_SYSTEM } from '../lib/notice.js';
@@ -321,7 +321,7 @@ async function finalizeKpiResponse(response, candidateState, candidateId, { scor
     }
     const blocks = `<PROFILE>${JSON.stringify(persistedProfile)}</PROFILE><SCORES>${JSON.stringify(nextStatePatch.scores)}</SCORES><STRENGTHS>${JSON.stringify(nextStatePatch.strengths || [])}</STRENGTHS><WEAKNESSES>${JSON.stringify(nextStatePatch.weaknesses || [])}</WEAKNESSES><TASKS>${JSON.stringify(nextStatePatch.tasks || [])}</TASKS>`;
     const existingRaw = stripStructuredBlocks(finalized?.raw || '', ['PROFILE', 'SCORES', 'STRENGTHS', 'WEAKNESSES', 'TASKS']);
-    const analysisMessage = answerFirst(modelRaw, latestUserText, latestUserText.includes('?') && !schoolRequest) + ANALYSIS_READY_QUESTION;
+    const analysisMessage = answerFirst(modelRaw, latestUserText, latestUserText.includes('?') && !schoolRequest) + (isExploring(persistedProfile) ? EXPLORE_READY_MESSAGE : ANALYSIS_READY_QUESTION);
     if (!schoolRequest) delete nextStatePatch.programs;
     finalized = {
       ...finalized,

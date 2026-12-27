@@ -1133,7 +1133,7 @@ export default function App() {
     const atOpening = !cvTurn && guided && !profile?.category && isOpeningQuestion(lastSaid);
     if (atOpening) {
       const choice = openingChoice(raw_t);
-      if (choice && (choice.category === 'Graduate' || choice.category === 'Postgraduate / Doctoral')) {
+      if (choice && choice.category !== 'Undergraduate') {
         const patch = { ...choice, firstVisit: true };
         answerLocally(needsGraduateDegree(patch) ? GRADUATE_DEGREE_PROMPT : CV_QUESTION, patch);
         return;
@@ -1324,7 +1324,7 @@ export default function App() {
       : !!scores;
     // The school list is part of the free plan, so offer it before any upgrade.
     const upgradeMessage = isUndergradCandidate ? PLAN_UPGRADE_MESSAGE_UNDERGRAD
-      : validateProgramList(programs).count ? PLAN_UPGRADE_MESSAGE : LIST_WAITING_PROMPT;
+      : validateProgramList(programs).count || profile?.category === 'Personal Development' ? PLAN_UPGRADE_MESSAGE : LIST_WAITING_PROMPT;
     const isCorrection = guided && /^correct this:/i.test(raw_t);
     // The answers to the questions after a new CV are the server's to take too.
     const afterCv = cvTurn || (guided && (isIntakeQuestion(lastSaid) || !!workField(lastSaid)));

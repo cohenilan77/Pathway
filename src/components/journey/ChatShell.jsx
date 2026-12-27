@@ -15,7 +15,7 @@ import { essayNotes } from '../../../lib/essay-notes.js';
 import { shortNames } from '../../../lib/platform-view.js';
 import ResultCard from './ResultCard.jsx';
 import { LockIcon } from '../platform/icons.jsx';
-import { analysisSummary } from '../../../lib/analysis-summary.js';
+import { analysisSummary, isExploring } from '../../../lib/analysis-summary.js';
 import { GOAL_STEPS, goalState } from '../../../lib/goal.js';
 import { requestLine, storyOpening } from '../../../lib/next-step.js';
 import { FIRST_TASK } from '../../../lib/story.js';
@@ -138,8 +138,8 @@ export default function ChatShell(props) {
   const listBusy = (work && isSchoolListRequest(work.text || '')) || lastAi?.includes(PROGRAM_GENERATION_FAILURE_REPLY);
   const renderResult = () => (summary && !chosenSchools?.length ? (
     <ResultCard summary={summary} cvText={cvText} notice={profile?.notice}
-      onSchools={programs?.length || listBusy ? null : schools}
-      onHave={programs?.length ? null : () => send('I have schools in mind')}
+      onSchools={programs?.length || listBusy || isExploring(profile) ? null : schools}
+      onHave={programs?.length || isExploring(profile) ? null : () => send('I have schools in mind')}
       onWrong={() => { setInput('Correct this: '); focusInput(); }} />
   ) : null);
 
