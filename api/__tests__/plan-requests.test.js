@@ -73,6 +73,34 @@ test('a sent email is recorded on the saved request', async () => {
   }
 });
 
+test('asking again for the same plan updates the open request instead of adding one', async () => {
+  const key = process.env.RESEND_API_KEY;
+  delete process.env.RESEND_API_KEY;
+  const admin = await person(ROLES.admin);
+  const user = await person(ROLES.candidate);
+  try {
+    const token = await createSessionToken(user.id);
+    await send(token, { plan: 'ai', message: 'first' });
+    await send(token, { plan: 'ai', message: 'second' });
+    let rows = await mine(user.id);
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].message, 'second');
+
+    // Another plan, or asking again after staff closed it, is a new request.
+    await send(token, { plan: 'ai_strategy' });
+    assert.equal((await mine(user.id)).length, 2);
+    const headers = { authorization: `Bearer ${await createSessionToken(admin.id)}` };
+    await call(adminActionHandler, { method: 'POST', headers, body: { action: 'handle_plan_request', requestId: rows[0].id } });
+    await send(token, { plan: 'ai' });
+    rows = await mine(user.id);
+    assert.equal(rows.length, 3);
+  } finally {
+    await deleteUser(user.id);
+    await deleteUser(admin.id);
+    if (key !== undefined) process.env.RESEND_API_KEY = key;
+  }
+});
+
 test('general enquiries and signed-out senders are not stored and still report a failed email', async () => {
   const key = process.env.RESEND_API_KEY;
   delete process.env.RESEND_API_KEY;
