@@ -7,6 +7,7 @@ import { makeAdvisorResponse } from '../lib/advisor-contract.js';
 import { HybridCoordinator } from '../lib/hybrid-coordinator.js';
 import { recordArchitectureEvent } from '../lib/architecture-metrics.js';
 import { updateCandidateProfile } from '../lib/agents/tools/update.js';
+import { appendMessage } from '../lib/chat.js';
 import { recordCandidateActivity } from '../lib/candidate-activity.js';
 import { applyDeterministicKpiToResponse, buildDeterministicAdvisorContext, mergeSourcedEvidence } from '../lib/deterministic-kpi-response.js';
 import { buildCandidateFacts, buildComplementaryQuestion, isSchoolListRequest, stripStructuredBlocks } from '../lib/candidate-facts.js';
@@ -415,6 +416,30 @@ async function persistStatePatch(candidateId, response) {
   });
 }
 
+const NEEDS_FACTS = new Set(['missing_required_facts', 'missing_kpi_facts']);
+const NEED_BACKGROUND_REPLY = 'I need a little more about you before I can build your school list. Upload your CV, or tell me about your education and work so far.';
+
+// Finds out before generating a list whether required facts are missing. The
+// list would be withheld without them, after a minute or more of waiting.
+async function askBeforeSchoolList(state, message, candidateId) {
+  if (!isSchoolListRequest(message) || isUndergradProfile(state.profile)) return null;
+  if (validateProgramList(state.programs).count) return null;
+  const check = applyDeterministicKpiToResponse(
+    { raw: '', message: '', statePatch: { profile: state.profile || {} }, metadata: {} },
+    { candidateState: state },
+  );
+  if (!NEEDS_FACTS.has(check.metadata?.reason)) return null;
+  const question = check.message || NEED_BACKGROUND_REPLY;
+  await Promise.allSettled([
+    appendMessage(candidateId, { senderId: candidateId, senderRole: 'candidate', text: message }),
+    appendMessage(candidateId, { senderId: 'ai', senderRole: 'ai', text: question }),
+  ]);
+  return makeAdvisorResponse({
+    architecture: 'hybrid', agent: 'AdvisorAgent', raw: question,
+    statePatch: check.statePatch, metadata: check.metadata,
+  });
+}
+
 function enforceSchoolListResponseContract(response, effectiveState = {}, message = '') {
   if (!isSchoolListRequest(message)) return response;
   const existing = validateProgramList(effectiveState.programs);
@@ -447,6 +472,11 @@ function enforceSchoolListResponseContract(response, effectiveState = {}, messag
         acceptedShortProgramList: !patch.valid,
       },
     };
+  }
+  // Something required is missing: show that question, not a failure message.
+  if (NEEDS_FACTS.has(response?.metadata?.reason) && !response.statePatch?.programs) {
+    const question = response.metadata.reason === 'missing_required_facts' ? response.message : NEED_BACKGROUND_REPLY;
+    return { ...response, raw: question, message: question };
   }
   const nextPatch = { ...(response?.statePatch || {}) };
   delete nextPatch.programs;
@@ -507,6 +537,11 @@ export default async function handler(req, res) {
     const effectiveState = mergeCandidateState({ body, frontendState: body.candidateState, storedState });
     if (candidateId && effectiveState.profile) {
       await updateCandidateProfile(candidateId, effectiveState.profile).catch(() => {});
+    }
+    const question = await askBeforeSchoolList(effectiveState, message, candidateId);
+    if (question) {
+      await persistStatePatch(candidateId, question);
+      return res.status(200).json(question);
     }
     const result = await coordinator.execute({
       candidateId: candidateId || 'anonymous', message, action: body.action, payload: body.payload,
