@@ -1,3 +1,4 @@
+import { honourExclusions } from '../lib/exclusions.js';
 import { requireAiAccess } from '../lib/ai-access.js';
 import { getKpiPromptSummary } from '../lib/admissions-kpi.js';
 import { computeFit } from '../lib/scoring.js';
@@ -419,7 +420,7 @@ Step 2 (required): Emit a <CHOSEN_SCHOOLS> block listing those exact same school
 Step 3: Visible reply must be exactly one sentence confirming their portfolio is ready (do NOT list school names, tiers, or details), then in the SAME message immediately ask N1 from STEP 5 (or, for Postgraduate / Doctoral candidates, R1 from PHD STEP 5 — RESEARCH POSITIONING). Never end this reply without a question — a bare confirmation strands the candidate. Do not ask them to name schools again.
 
 BRANCH B — Candidate wants recommendations (or gave no specific schools):
-Step 1 (required): Emit a <PROGRAMS> block with at least 10 schools, normally 15-20, tailored to the user's specific program type, selected duration/attendance format, and target study destination. If geography is USA, every recommended program must be in the USA. For any other named geography, use only that country/region. If geography is unknown or they said open anywhere, generate a global top-fit portfolio now and add geography clarification to TASKS/evidenceGaps; never ask another profile question first. Apply the PROGRAM FORMAT hard constraint before scoring. Build a dynamic, progressive admissions portfolio using:
+Step 1 (required): Emit a <PROGRAMS> block with at least 10 schools, normally 15-20, tailored to the user's specific program type, selected duration/attendance format, and target study destination. If geography is USA, every recommended program must be in the USA. A geography written as "Anywhere except ...", or an excludedCountries list, names places to leave out: never read an exclusion as "only that country"; recommend from everywhere else and include no school located there. For any other named geography, use only that country/region. If geography is unknown or they said open anywhere, generate a global top-fit portfolio now and add geography clarification to TASKS/evidenceGaps; never ask another profile question first. Apply the PROGRAM FORMAT hard constraint before scoring. Build a dynamic, progressive admissions portfolio using:
 ${config.programSearch}
 
 Step 2: Immediately after the <PROGRAMS> block, your visible conversational text must NOT list any school names, tiers, or details — the block is automatically rendered in the app with full formatting. You are forbidden to write this line unless the same response already includes a valid <PROGRAMS>[...]</PROGRAMS> block with at least 10 items. Your reply text (after the block) must say ONLY: "Your recommended programs are ready — I’m showing the full list directly below and in the University List tab. Before we build your strategy, which 3-5 schools excite you most? Select them from the list below or name them here."
@@ -1041,7 +1042,7 @@ export default async function handler(req, res) {
     // when a fact never made it into the distilled extraction. Never claim
     // there is no access to the candidate's profile while this is present.
     const candidateDataContext = (profile && Object.keys(profile).length)
-      ? `\n\nCANDIDATE PROFILE DATA (authoritative, sent by the app on this turn):\n${JSON.stringify({ profile, scores: scores || undefined, chosenSchools: (Array.isArray(chosenSchools) && chosenSchools.length) ? chosenSchools : undefined }, null, 2)}`
+      ? `\n\nCANDIDATE PROFILE DATA (authoritative, sent by the app on this turn):\n${JSON.stringify({ profile: candidateFacts.excludedCountries ? { ...profile, excludedCountries: candidateFacts.excludedCountries } : profile, scores: scores || undefined, chosenSchools: (Array.isArray(chosenSchools) && chosenSchools.length) ? chosenSchools : undefined }, null, 2)}`
       : '';
     // Narrative Coaching v2 (NARRATIVE_COACHING_V2): once locked via
     // NarrativeCoachAgent, every AdvisorAgent turn — including CV-stage
@@ -1385,6 +1386,9 @@ export default async function handler(req, res) {
       await Promise.allSettled(saves);
     }
 
+    if (!req.viaAdvisor) {
+      raw = honourExclusions({ raw, statePatch: {} }, { excluded: candidateFacts.excludedCountries, message: latestCandidateText }).raw;
+    }
     return res.status(200).json({ raw });
   } catch (error) {
     console.error('Anthropic API error:', error);

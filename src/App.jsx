@@ -1289,6 +1289,9 @@ export default function App() {
         // `scholarships` field existed in this component's state at all), so
         // it was never actually persisted despite the agent reporting success.
         if (typedPatch.scholarships) setScholarships(typedPatch.scholarships);
+        // Ruled-out countries are the server's to set: a model's PROFILE block has none.
+        const excludedCountries = typedPatch.profile?.excludedCountries ?? requestProfile?.excludedCountries;
+        if (parsed.profile && excludedCountries) parsed.profile = { ...parsed.profile, excludedCountries };
         const category = parsed.profile?.category || requestProfile?.category;
         const isUndergrad = category === 'Undergraduate';
         if (isUndergrad && candTab === 'advisor') setCandTab('studentProfile');

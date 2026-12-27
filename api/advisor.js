@@ -1,3 +1,4 @@
+import { allowedPrograms, excludedFrom, honourExclusions } from '../lib/exclusions.js';
 import { essayPlacement } from '../lib/essay-drafts.js';
 import { requireAiAccess } from '../lib/ai-access.js';
 import chatHandler from './chat.js';
@@ -133,6 +134,10 @@ async function finalizeKpiResponse(response, candidateState, candidateId) {
   let attemptsScoring = responseAttemptsScoring(response);
   let finalized = applyDeterministicKpiToResponse(response, { candidateState });
   const mergedProfile = { ...(candidateState?.profile || {}), ...(finalized?.statePatch?.profile || {}) };
+  // Only the candidate's own words set or lift an exclusion, never the model's.
+  const priorExcluded = excludedFrom(candidateState?.profile);
+  if (priorExcluded) mergedProfile.excludedCountries = priorExcluded;
+  else delete mergedProfile.excludedCountries;
   const candidateFacts = buildCandidateFacts({
     cvExtraction: candidateState?.profileSources?.fileText || candidateState?.cvExtraction || mergedProfile?.candidateFacts?.cvExtraction || {},
     extraText: [
@@ -180,6 +185,7 @@ async function finalizeKpiResponse(response, candidateState, candidateId) {
       postMbaGoal: candidateFacts.postMbaGoal,
       targetCountries: candidateFacts.targetCountries,
       destination: candidateFacts.destination,
+      excludedCountries: candidateFacts.excludedCountries,
       schoolChoice: candidateFacts.schoolChoice,
       hasStrongProfileBaseline: candidateFacts.hasStrongProfileBaseline,
       targetSchools: candidateFacts.targetSchools,
@@ -221,6 +227,14 @@ async function finalizeKpiResponse(response, candidateState, candidateId) {
   if (unanswered) {
     for (const field of ['postMbaGoal', 'careerGoal', 'goalClarity', 'targetCountries', 'destination']) {
       persistedProfile[field] = candidateState?.profile?.[field];
+    }
+  }
+  const { excludedCountries } = candidateFacts;
+  if (excludedCountries && (!unanswered || priorExcluded)) {
+    persistedProfile.excludedCountries = excludedCountries;
+    // Lifting one changes the readable destination as well.
+    if (priorExcluded && priorExcluded.join() !== excludedCountries.join()) {
+      Object.assign(persistedProfile, { targetCountries: candidateFacts.targetCountries, destination: candidateFacts.destination });
     }
   }
   if (correction) Object.assign(persistedProfile, { postMbaGoal: correction, careerGoal: correction, goalClarity: correction });
@@ -424,10 +438,22 @@ async function invokeAdvisor(req, bypassRuntimeConfig, candidateState = {}) {
   const body = deterministicContext
     ? { ...baseBody, systemContext: [req.body?.systemContext, deterministicContext].filter(Boolean).join('\n\n') }
     : baseBody;
-  const result = await invokeHandler(chatHandler, { ...req, body, method: 'POST', headers });
+  // viaAdvisor: the exclusion is applied once, to the finished reply.
+  const result = await invokeHandler(chatHandler, { ...req, body, method: 'POST', headers, viaAdvisor: true });
   if (result.statusCode >= 400) return { error: result.payload, statusCode: result.statusCode };
   const raw = result.payload?.raw || result.payload?.reply || '';
   return { response: makeAdvisorResponse({ architecture: 'legacy', agent: 'LegacyAdvisor', raw }) };
+}
+
+// Holds the school list to the countries the candidate ruled out, after every
+// other rule, so it is right whichever agent or model produced it.
+function settleSchoolList(response, state, message) {
+  const excluded = response?.statePatch?.profile?.excludedCountries ?? excludedFrom(state.profile);
+  const programs = allowedPrograms(state.programs, excluded);
+  const settled = enforceSchoolListResponseContract(response, { ...state, programs }, message);
+  // A list already saved is checked too when the exclusion is new.
+  const added = excluded?.some(place => !excludedFrom(state.profile)?.includes(place));
+  return honourExclusions(settled, { excluded, message, saved: added ? state.programs : programs });
 }
 
 // `conversationId` is the session the turn belongs to. A turn from a session
@@ -583,7 +609,7 @@ export default async function handler(req, res) {
     const output = await invokeAdvisor(req, true, effectiveState);
     if (output.error) return res.status(output.statusCode).json(output.error);
     let response = await finalizeKpiResponse(output.response, effectiveState, candidateId);
-    response = enforceSchoolListResponseContract(response, effectiveState, latestMessage);
+    response = settleSchoolList(response, effectiveState, latestMessage);
     await persistStatePatch(candidateId, response, req.body);
     await recordArchitectureEvent({ architecture: 'legacy', agent: response.agent, latencyMs: Date.now() - startedAt, fallbackUsed: false });
     return res.status(200).json(response);
@@ -650,7 +676,7 @@ export default async function handler(req, res) {
         }),
       });
       response = await finalizeKpiResponse(response, effectiveState, candidateId);
-      response = enforceSchoolListResponseContract(response, effectiveState, message);
+      response = settleSchoolList(response, effectiveState, message);
       await persistStatePatch(candidateId, response, req.body);
       await recordArchitectureEvent({ architecture: 'hybrid', agent: response.agent, latencyMs: Date.now() - startedAt, fallbackUsed: false, configVersion: response.metadata?.configVersion });
       return res.status(200).json(response);
@@ -692,7 +718,7 @@ export default async function handler(req, res) {
         },
       };
       response = await finalizeKpiResponse(response, continuedState, candidateId);
-      response = enforceSchoolListResponseContract(response, continuedState, message);
+      response = settleSchoolList(response, continuedState, message);
       await persistStatePatch(candidateId, response, req.body);
       await recordArchitectureEvent({ architecture: 'hybrid', agent: response.agent, latencyMs: Date.now() - startedAt, fallbackUsed: false, configVersion: result.metadata?.configVersion });
       return res.status(200).json(response);
@@ -713,7 +739,7 @@ export default async function handler(req, res) {
       }),
     };
     response = await finalizeKpiResponse(response, effectiveState, candidateId);
-    response = enforceSchoolListResponseContract(response, effectiveState, message);
+    response = settleSchoolList(response, effectiveState, message);
     await persistStatePatch(candidateId, response, req.body);
     await recordArchitectureEvent({ architecture: 'hybrid', agent: response.agent, latencyMs: Date.now() - startedAt, fallbackUsed: false });
     return res.status(200).json(response);
@@ -744,7 +770,7 @@ export default async function handler(req, res) {
       }),
     };
     response = await finalizeKpiResponse(response, effectiveFallbackState, candidateId);
-    response = enforceSchoolListResponseContract(response, effectiveFallbackState, latestMessage);
+    response = settleSchoolList(response, effectiveFallbackState, latestMessage);
     await persistStatePatch(candidateId, response, req.body);
     await recordArchitectureEvent({ architecture: 'hybrid', agent: response.agent, latencyMs: Date.now() - startedAt, fallbackUsed: true, error: error.message });
     return res.status(200).json(response);

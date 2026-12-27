@@ -1,3 +1,4 @@
+import { excludedFrom, honourExclusions } from '../../lib/exclusions.js';
 import { getUserById, ROLES } from '../../lib/db.js';
 import { canAccessCandidate } from '../../lib/admin.js';
 import { requireAiAccess } from '../../lib/ai-access.js';
@@ -76,18 +77,21 @@ export default async function handler(req, res) {
       statePatch = { ...(statePatch || {}), profile: mergedProfile, ...kpi };
     }
 
+    const excluded = excludedFrom(extra?.profile);
+    const settled = honourExclusions({ raw: response.result?.text || '', statePatch }, { excluded, message: message || '' });
+
     return res.status(200).json({
       ok: true,
       agent: response.agent,
       intent: response.intent,
-      text: response.result?.text || '',
+      text: settled.raw,
       toolUses: response.result?.toolUses || [],
       usage: response.result?.usage || null,
       // Only ever set by the Undergraduate deterministic path today (e.g. the
       // stage tracker's lastTopics bookkeeping); every other agent's result
       // has no statePatch field, so this stays undefined for them exactly as
       // before this field was added.
-      statePatch,
+      statePatch: settled.statePatch,
       latencyMs: response.latencyMs,
       architecture: 'hybrid',
     });
