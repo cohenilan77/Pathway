@@ -10,6 +10,8 @@
 // onStale is called when this tab belongs to a session that has been replaced,
 // with the typed messages the server never accepted.
 import { diffSession, mergeSession, same } from '../../lib/session-merge.js';
+import { asTyped, draftKeys, split, valueAt } from '../../lib/draft-versions.js';
+import { dropConfirmed, keepTyped } from './unsavedDrafts.js';
 
 // Browsers allow a request to outlive the page only up to 64 KB.
 const KEEPALIVE_LIMIT = 60_000;
@@ -24,7 +26,16 @@ export function createSessionSaver({
   onStale = () => {},
   delayMs = 600,
   retryMs = 15_000,
+  timeoutMs = 30_000,
+  store = { read: () => null, write: () => {} },
 } = {}) {
+  // Tells the server which of two copies of a draft came from this tab.
+  const tab = Math.random().toString(36).slice(2, 10);
+  let versions = {};
+  let resolved = [];
+  let last = null;
+  let lastStatus = 'saved';
+  const report = (status) => { lastStatus = status; onStatus(status); };
   let pending = null;
   let replacement = null; // A "New session" that the server has not accepted yet.
   let timer = null;
@@ -55,10 +66,18 @@ export function createSessionSaver({
     const { token, data, reset } = job;
     const { staffEdits, ...fields } = data;
     const changes = reset ? fields : diffSession(base, fields);
-    if (!Object.keys(changes).length) return 'saved';
+    const answering = resolved;
+    if (!Object.keys(changes).length && !answering.length) return 'saved';
+    const items = store.read()?.items || {};
+    const drafts = Object.fromEntries(draftKeys(changes).map((key) => [key, {
+      base: items[key]?.base ?? versions[key] ?? 0,
+      at: items[key]?.at || Date.now(),
+      by: items[key]?.by || tab,
+    }]));
     try {
       const body = JSON.stringify({
-        partial: true, data: changes, sessionId: fields.sessionId, staffEdits, stateVersion, chatVersion,
+        partial: true, data: changes, sessionId: fields.sessionId, staffEdits, stateVersion, chatVersion, drafts,
+        ...(answering.length ? { resolved: answering } : {}),
         ...(reset ? { reset: true } : {}),
       });
       const small = new TextEncoder().encode(body).length < KEEPALIVE_LIMIT;
@@ -68,10 +87,15 @@ export function createSessionSaver({
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body,
         ...(small ? { keepalive: true } : {}),
+        // A save that never answers is a failed one, and is sent again.
+        ...(globalThis.AbortSignal?.timeout ? { signal: AbortSignal.timeout(timeoutMs) } : {}),
       });
       if (res.ok) {
         const answer = await res.json?.().catch(() => null);
-        if (answer?.stale) { onStale({ unsent: unsentMessages(fields.chat) }); return 'stale'; }
+        if (answer?.stale) { const unsent = unsentMessages(fields.chat); store.write(null); onStale({ unsent }); return 'stale'; }
+        resolved = resolved.filter((entry) => !answering.includes(entry));
+        Object.assign(versions, answer?.draftVersions);
+        store.write(dropConfirmed(store.read(), changes));
         if (reset) base = { ...fields };
         else for (const field of Object.keys(changes)) base[field] = fields[field];
         for (const school of Object.keys(changes.essays || {})) {
@@ -118,7 +142,7 @@ export function createSessionSaver({
       }
       break;
     }
-    onStatus(status);
+    report(status);
     return status;
   }
 
@@ -137,9 +161,12 @@ export function createSessionSaver({
 
   return {
     // The session as just loaded from the server.
-    setBase(data = {}) {
+    setBase(data = {}, restored = null) {
       cancel();
       base = { ...data };
+      versions = { ...(data.draftVersions || {}) };
+      resolved = [];
+      lastStatus = restored ? 'saving' : 'saved';
       stateVersion = Number(data.stateVersion || 0);
       serverEssay = {};
       chatVersion = Number(data.chatVersion || 0);
@@ -147,12 +174,19 @@ export function createSessionSaver({
     stateVersion: () => stateVersion,
     schedule(token, data) {
       pending = { token, data };
+      last = pending;
+      const { staffEdits, ...fields } = data;
+      store.write(keepTyped(store.read(), { base, fields, tab, versions }));
+      // Not "saved" until the server says so; a failure stays named until then.
+      if (lastStatus !== 'failed' && Object.keys(diffSession(base, fields)).length) report('saving');
       clearTimer();
       timer = setTimeout(run, delayMs);
     },
     // Replace the saved session ("New session"). Retried until it is accepted.
     reset(token, data) {
       cancel();
+      if (data.essays === undefined) store.write(null);
+      report('saving');
       replacement = { token, data, reset: true };
       return run();
     },
@@ -168,8 +202,27 @@ export function createSessionSaver({
     },
     // Works out what a newer server copy changes on screen. Anything edited in
     // this tab and not yet saved is left alone.
-    absorb(latest, local = {}, sent = {}) {
+    absorb(server, local = {}, sent = {}) {
+      // A translation of this tab's own words reads as those words.
+      const latest = asTyped({ ...server, translationOriginals: Object.fromEntries(Object.entries(server?.translationOriginals || {})
+        .filter(([key, { from }]) => (key.startsWith('essays.')
+          ? base.essays?.[key.slice(7, key.lastIndexOf('.'))]?.[key.slice(key.lastIndexOf('.') + 1)]
+          : base[key]) === from)) });
       const mine = diffSession(base, local);
+      const unsent = new Set(draftKeys(mine));
+      for (const [key, version] of Object.entries(latest.draftVersions || {})) if (!unsent.has(key)) versions[key] = version;
+      // Another tab's copy stayed in place of the one just sent.
+      const replaced = (key) => !!latest.draftBy?.[key] && latest.draftBy[key] !== tab;
+      const accepted = { ...sent };
+      for (const key of draftKeys(sent)) {
+        if (!replaced(key) || valueAt(sent, key) === undefined) continue;
+        const [field, sub] = split(key);
+        if (sub === undefined) delete accepted[field];
+        else {
+          const { [sub]: _gone, ...rest } = accepted[field];
+          accepted[field] = rest;
+        }
+      }
       const updates = {};
       let chatHeld = false;
       // The essay in the editor, against what this tab last knew of it.
@@ -179,7 +232,7 @@ export function createSessionSaver({
       const known = serverEssay[school] ?? own;
       const theirs = school ? latest?.essays?.[school] : null;
       const typed = local.essayText || '';
-      const echo = theirs && sent.essays?.[school];
+      const echo = theirs && accepted.essays?.[school];
       if (echo) serverEssay[school] = theirs.text || '';
       else if (theirs && (theirs.text || '') !== known && (theirs.text || '') !== typed) {
         delete serverEssay[school];
@@ -196,7 +249,7 @@ export function createSessionSaver({
         }
         // Keep what was just sent: the server may hold a translation of it.
         let held = { [field]: latest[field] };
-        if (field in sent) held = mergeSession(held, { [field]: sent[field] });
+        if (field in accepted) held = mergeSession(held, { [field]: accepted[field] });
         base[field] = held[field];
         const shown = field in mine ? mergeSession(held, { [field]: mine[field] }) : held;
         if (!same(local[field], shown[field])) updates[field] = shown[field];
@@ -204,6 +257,19 @@ export function createSessionSaver({
       stateVersion = Number(latest?.stateVersion || 0);
       if (!chatHeld) chatVersion = Number(latest?.chatVersion || 0);
       return updates;
+    },
+    // The student chose between two copies of a draft.
+    resolve(key, id) {
+      resolved = [...resolved, { key, id }];
+      // Anything waiting carries the choice; otherwise it goes on its own.
+      if (!pending && last) pending = { token: last.token, data: { sessionId: last.data.sessionId, staffEdits: last.data.staffEdits } };
+      report('saving');
+      return run();
+    },
+    // Signing out: nothing of theirs stays on this device.
+    forget() {
+      cancel();
+      store.write(null);
     },
     // Drop anything not yet sent.
     cancel,

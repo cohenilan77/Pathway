@@ -16,7 +16,7 @@ const actionsFor = (note, hint) => (note.done?.kind === 'kept'
 
 export default function EssaySheet(props) {
   const { locked, planRequest, onPlan, onClose, essayText, setEssayText, essaySchool, essayQuestion, setEssays, essays, essayReview, setEssayReview,
-    chosenSchools, essayWork, reviewInChat, stopReview, saveStatus, showToast, chat, cvText, narrativeText, refreshSession } = props;
+    chosenSchools, essayWork, reviewInChat, stopReview, saveStatus, draftConflicts, resolveDraft, showToast, chat, cvText, narrativeText, refreshSession } = props;
   const [noteIndex, setNoteIndex] = useState(null);
   const closeRef = useRef(null);
   const boxRef = useRef(null);
@@ -36,7 +36,7 @@ export default function EssaySheet(props) {
   const head = (
     <header className="pj-sheet-head">
       <h2>Essays</h2>
-      <span role="status">{locked ? '' : saveStatus === 'saved' ? 'Your draft is saved as you type' : 'Not saved yet'}</span>
+      <span role="status">{locked ? '' : saveStatus === 'saved' ? 'Saved' : saveStatus === 'saving' ? 'Saving…' : 'Not saved yet. Your text is kept on this device.'}</span>
       <button ref={closeRef} type="button" className="pj-btn" onClick={onClose}>Close</button>
     </header>
   );
@@ -94,10 +94,21 @@ export default function EssaySheet(props) {
     }
   };
   const waiting = essayWork && essayWork.school === school ? essayWork : null;
+  const other = draftConflicts?.[`essays.${school}`];
 
   return (
     <section className="pj-sheet pp" role="dialog" aria-label="Essays" ref={boxRef}>
       {head}
+      {other && (
+        <div className="pj-other" role="alert">
+          <p><b>This draft was changed in two places.</b> The newest is in the editor. The other one reads:</p>
+          <blockquote dir="auto">{other.value?.text}</blockquote>
+          <div className="pp-row">
+            <button type="button" className="pj-btn" onClick={() => resolveDraft(school, true)}>Use that one</button>
+            <button type="button" className="pj-btn" onClick={() => resolveDraft(school, false)}>Keep the one in the editor</button>
+          </div>
+        </div>
+      )}
       <EssaysScreen {...props} setEssayText={setDraft} sheet busy={false} analyzeEssay={reviewInChat} reviewError={null} noteIndex={openIndex} onSelectNote={setNoteIndex} noteCard={null}
         work={waiting && (
           <WorkCard work={{ kind: 'essay', ...waiting }} onRetry={reviewInChat} onRestart={() => reviewInChat({ again: true })} onStop={stopReview} onSignIn={props.signOut} onContact={() => props.setShowContactModal(true)} />

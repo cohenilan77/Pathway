@@ -10,7 +10,8 @@ function harness(statuses = [], options = {}) {
   const saver = createSessionSaver({
     delayMs: 1,
     retryMs: 10,
-    onStatus: (status) => seen.push(status),
+    // 'saving' only announces that something is waiting.
+    onStatus: (status) => { if (status !== 'saving') seen.push(status); },
     fetchImpl: async (_url, init) => {
       sent.push({ token: init.headers.Authorization, data: JSON.parse(init.body).data.n, body: JSON.parse(init.body), init });
       await tick(options.latency || 0);

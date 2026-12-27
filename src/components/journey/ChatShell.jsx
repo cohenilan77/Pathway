@@ -171,7 +171,7 @@ export default function ChatShell(props) {
   };
 
   const journey = {
-    hasResult: !!summary, fileName: props.cvFile?.name, loading: sessionLoading, work, goal, nextAction, take, renderResult, askQuestions, attach: attachCv, stop: stopWork, retry: retryWork, restart: restartWork,
+    hasResult: !!summary, saveStatus: props.saveStatus, fileName: props.cvFile?.name, loading: sessionLoading, work, goal, nextAction, take, renderResult, askQuestions, attach: attachCv, stop: stopWork, retry: retryWork, restart: restartWork,
     progressOpen, closeProgress: () => setProgress(false), signIn: onSignOut, contact: () => setShowContactModal(true), openEssays, essaysLocked: locked, essayCard, essayStatus,
   };
 

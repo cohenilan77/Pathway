@@ -325,3 +325,8 @@
   .pj .pp-saved { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 }
 .pj .pj-screen .pw-analysis-header-actions button { box-shadow:none !important; }
+
+.pj-other { flex:none; max-width:660px; width:calc(100% - 28px); margin:12px auto 0; padding:12px 16px; background:#fff; border:1px solid var(--line); border-radius:14px; }
+.pj-other blockquote { margin:8px 0; max-height:96px; overflow:auto; white-space:pre-wrap; color:var(--mid); }
+.pj-other .pp-row { display:flex; gap:10px; flex-wrap:wrap; }
+.pj-other .pj-btn { min-height:44px; }

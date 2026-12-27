@@ -14,6 +14,7 @@ import { buildProfileSourceBundle } from '../lib/profile-source-bundle.js';
 import { calculateCandidateOverall } from '../lib/candidate-kpi-schemas.js';
 import { resolveOpeningPathChoice } from '../lib/onboarding.js';
 import { createSessionSaver } from './lib/sessionSaver.js';
+import { unsavedStore, withUnsaved } from './lib/unsavedDrafts.js';
 import { chatT } from './lib/chatI18n.js';
 import ErrorPanel from './components/shared/ErrorPanel.jsx';
 import ErrorBoundary from './components/shared/ErrorBoundary.jsx';
@@ -465,6 +466,10 @@ export default function App() {
   // to another.
   const [hydratedToken, setHydratedToken] = useState(null);
   const [saveStatus, setSaveStatus] = useState('saved');
+  // Two copies of a draft that were both changed, waiting for the student.
+  const [draftConflicts, setDraftConflicts] = useState({});
+  // The signed-in account's own record of what the server has not confirmed.
+  const unsavedRef = useRef(null);
   // The saved session could not be loaded; the login itself is still good.
   const [loadFailed, setLoadFailed] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -586,7 +591,9 @@ export default function App() {
       setEssayText(updates.editor.text);
       setEssayQuestion(updates.editor.question);
     }
-    if (updates.otherDraft) {
+    if (latest.draftConflicts) setDraftConflicts(latest.draftConflicts);
+    // The new journey keeps both copies on the server and asks in the sheet.
+    if (updates.otherDraft && !usesNewJourney(getTrackConfig(local.profile || {}).key)) {
       // Typing here stays in the editor; the version saved elsewhere is kept too.
       const { school, text } = updates.otherDraft;
       saveDocument({ name: `Other version - Essay - ${school}`, type: 'essay', source: 'Another tab', status: 'Ready', text, linkedSchool: school, linkedWorkflow: 'essay_editor' });
@@ -602,6 +609,7 @@ export default function App() {
   };
   if (!sessionSaverRef.current) {
     sessionSaverRef.current = createSessionSaver({
+      store: { read: () => unsavedRef.current?.read() ?? null, write: record => unsavedRef.current?.write(record) },
       onStatus: setSaveStatus,
       onSaved: (body, token, sent) => {
         applyStaffUpdatesRef.current?.(body, token);
@@ -684,8 +692,11 @@ export default function App() {
           return;
         }
         if (!res.ok) throw new Error('unavailable');
-        const { data, user, planRequest: openRequest, strategist: assigned } = await res.json();
+        const { data: serverData, user, planRequest: openRequest, strategist: assigned } = await res.json();
         if (cancelled) return;
+        // Anything typed here that never reached the server is put back first.
+        unsavedRef.current = user?.id && user.role !== 'admin' && user.role !== 'consultant' ? unsavedStore(user.id) : null;
+        const { data, restored } = unsavedRef.current ? withUnsaved(serverData, unsavedRef.current) : { data: serverData, restored: null };
         setLoadFailed(false);
         setPlanRequest(openRequest || null);
         setStrategist(assigned || '');
@@ -778,10 +789,11 @@ export default function App() {
         setOverride(data?.override ?? data?.scores?.overall ?? 0);
         setStaffEdits(data?.staffEdits || null);
         // What the server holds, so that only later changes are sent back.
-        sessionSaver.setBase({ ...(data || {}), override: data?.override ?? data?.scores?.overall ?? 0 });
+        sessionSaver.setBase({ ...(serverData || {}), override: serverData?.override ?? serverData?.scores?.overall ?? 0 }, restored);
+        setDraftConflicts(serverData?.draftConflicts || {});
         setSessionHydrated(true);
         setHydratedToken(auth.token);
-        setSaveStatus('saved');
+        setSaveStatus(restored ? 'saving' : 'saved');
 
       } catch (error) {
         console.error('[session] load failed:', error);
@@ -968,7 +980,7 @@ export default function App() {
       ]);
       if (status !== 'saved' && status !== 'signed-out'
         && !window.confirm('Your latest changes have not been saved. Sign out anyway?')) return;
-      sessionSaver.cancel();
+      sessionSaver.forget();
       fetch('/api/logout', {
         method: 'POST',
         headers: { Authorization: `Bearer ${auth.token}` },
@@ -981,6 +993,34 @@ export default function App() {
     setAuth(null);
     window.location.reload();
   }, [auth?.token, auth?.user?.id, setAuth, sessionSaver]);
+
+  // "Use that one" puts the other copy in the draft; either way it is settled.
+  const resolveDraft = useCallback((school, use) => {
+    const key = `essays.${school}`;
+    const other = draftConflicts[key];
+    if (!other) return;
+    if (use) {
+      setEssays(prev => ({ ...prev, [school]: other.value }));
+      if (school === essaySchool) {
+        setEssayText(other.value?.text || '');
+        setEssayQuestion(other.value?.question || '');
+      }
+    }
+    setDraftConflicts(prev => Object.fromEntries(Object.entries(prev).filter(([name]) => name !== key)));
+    sessionSaver.resolve(key, other.id);
+  }, [draftConflicts, essaySchool, sessionSaver]);
+
+  // A second copy of the story or CV text is kept in Documents.
+  useEffect(() => {
+    for (const [field, name] of [['narrativeText', 'Other version - Story'], ['cvText', 'Other version - CV']]) {
+      const other = draftConflicts[field];
+      if (!other?.value) continue;
+      saveDocument({ name, type: 'essay', source: 'Another tab', status: 'Ready', text: String(other.value), linkedWorkflow: 'essay_editor' });
+      setDraftConflicts(prev => Object.fromEntries(Object.entries(prev).filter(([key]) => key !== field)));
+      sessionSaver.resolve(field, other.id);
+      showToast('This also changed elsewhere. That version is in Documents.');
+    }
+  }, [draftConflicts, saveDocument, sessionSaver, showToast]);
 
   const resetSession = useCallback(async (options) => {
     const trackKey = getTrackConfig(profile || {}).key;
@@ -2421,7 +2461,7 @@ export default function App() {
     authUser: auth?.user || null, authToken: auth?.token || null, authError, authBusy, adminSecret,
     requiresOAuthDetails, saveUserDetails, saveProfileFields, updateAuthUser, setProfile,
     login, register, adminAuth,
-    go, signOut, refreshSession, essayReviews, essayWork, reviewInChat, stopReview, saveStatus, send, sendIdleCheckin, submitCv, handleFileUpload, work, setWork, attachCv, stopWork, retryWork, restartWork, rewriteEssay, analyzeEssay, rewriteNote, undoRewrite, applySuggestion, dismissRewriteNote, strategistUnread, setStrategistUnread, selectEssaySchool, resetSession, showToast,
+    go, signOut, refreshSession, essayReviews, essayWork, reviewInChat, stopReview, saveStatus, draftConflicts, resolveDraft, send, sendIdleCheckin, submitCv, handleFileUpload, work, setWork, attachCv, stopWork, retryWork, restartWork, rewriteEssay, analyzeEssay, rewriteNote, undoRewrite, applySuggestion, dismissRewriteNote, strategistUnread, setStrategistUnread, selectEssaySchool, resetSession, showToast,
     noop: () => showToast('This section is coming soon.'),
     forgot: () => { setAuthError(''); setScreen('password-reset'); },
   };
@@ -2439,7 +2479,7 @@ export default function App() {
         </div>
       )}
 
-      {screen === 'candidate' && !loadFailed && saveStatus !== 'saved' && (
+      {screen === 'candidate' && !loadFailed && saveStatus !== 'saved' && saveStatus !== 'saving' && (
         <div role="alert" style={{
           position: 'fixed', left: '50%', top: 12, transform: 'translateX(-50%)', zIndex: 9998, maxWidth: 'calc(100vw - 24px)',
           display: 'flex', alignItems: 'center', gap: 12, padding: '10px 16px', borderRadius: 10,

@@ -11,6 +11,7 @@ import { getUserAssignments } from '../lib/assignments.js';
 import { openPlanRequest } from '../lib/plan-requests.js';
 import { isUndergradProfile, scoresAreStale, recomputeUndergradScores } from '../lib/undergrad/recompute-scores.js';
 import { traced } from '../lib/ai-call.js';
+import { applyDrafts } from '../lib/draft-versions.js';
 
 // PRODUCTION HOTFIX (see commit message): self-heals any Undergraduate
 // candidate who was already stuck with stale/empty scores before the
@@ -38,45 +39,77 @@ const fingerprint = (text) => createHash('sha256').update(text).digest('hex').sl
 // Non-chat candidate text fields are stored in English. Chat messages are
 // exempt: they stay in the candidate's language (see App.jsx chat schema).
 //
-// The browser re-sends every field on every save, so a field is only translated
-// when its text changed. `translationSources` remembers which original each
-// stored translation came from.
-async function translateNonChatFields(data, stored, userId) {
-  const next = { ...data };
-  const conversationId = next.sessionId || 'legacy_session';
-  const previousSources = stored.translationSources || {};
+// A save never waits for that: what was typed is written first and translated
+// afterwards. The browser re-sends every field, so `translationSources`
+// remembers which original each stored translation came from.
+export const translator = { toEnglish };
+
+function textFields(data) {
+  const fields = ['cvText', 'essayText', 'essayQuestion'].map((field) => [field, data[field]]);
+  for (const [school, entry] of Object.entries(data.essays || {})) {
+    fields.push([`essays.${school}.question`, entry?.question], [`essays.${school}.text`, entry?.text]);
+  }
+  return fields.filter(([, text]) => text && typeof text === 'string');
+}
+
+const at = (data, key) => (key.startsWith('essays.')
+  ? data.essays?.[key.slice(7, key.lastIndexOf('.'))]?.[key.slice(key.lastIndexOf('.') + 1)]
+  : data[key]);
+
+function set(data, key, value) {
+  if (!key.startsWith('essays.')) return { ...data, [key]: value };
+  const school = key.slice(7, key.lastIndexOf('.'));
+  const part = key.slice(key.lastIndexOf('.') + 1);
+  return { ...data, essays: { ...data.essays, [school]: { ...data.essays[school], [part]: value } } };
+}
+
+// Puts back translations already made, and lists what still needs one.
+function keepTranslations(data, stored) {
+  let next = { ...data };
   const translationSources = {};
-
-  const translate = async (key, text, storedText) => {
-    if (!text || typeof text !== 'string') return text;
-    if (text === storedText) {
-      if (previousSources[key]) translationSources[key] = previousSources[key];
-      return text;
-    }
-    const source = fingerprint(text);
-    if (storedText && previousSources[key] === source) {
-      translationSources[key] = source;
-      return storedText;
-    }
-    const english = await toEnglish(text, userId, conversationId);
-    if (english !== text) translationSources[key] = source;
-    return english;
-  };
-
-  for (const field of ['cvText', 'essayText', 'essayQuestion']) {
-    if (next[field]) next[field] = await translate(field, next[field], stored[field]);
+  const pending = [];
+  for (const [key, text] of textFields(data)) {
+    const previous = stored.translationSources?.[key];
+    const held = at(stored, key);
+    if (text === held) {
+      if (previous) translationSources[key] = previous;
+    } else if (held && previous === fingerprint(text)) {
+      translationSources[key] = previous;
+      next = set(next, key, held);
+    } else pending.push([key, text]);
   }
-
-  if (next.essays) {
-    next.essays = Object.fromEntries(await Promise.all(Object.entries(next.essays).map(async ([school, entry]) => [school, entry && {
-      ...entry,
-      question: await translate(`essays.${school}.question`, entry?.question, stored.essays?.[school]?.question),
-      text: await translate(`essays.${school}.text`, entry?.text, stored.essays?.[school]?.text),
-    }])));
-  }
-
   next.translationSources = translationSources;
-  return next;
+  return { next, pending };
+}
+
+// Translates what was just stored, and writes each result only where the text it
+// came from is still there.
+async function translate(userId, conversationId, pending) {
+  for (const [key, text] of pending) {
+    const english = await translator.toEnglish(text, userId, conversationId);
+    if (english === text) continue;
+    await withSessionLock(userId, async () => {
+      const current = (await getUserData(userId)) || {};
+      if (at(current, key) !== text) return;
+      const next = set(current, key, english);
+      next.translationSources = { ...current.translationSources, [key]: fingerprint(text) };
+      next.translationOriginals = { ...current.translationOriginals, [key]: { from: text, to: english } };
+      await setUserData(userId, next);
+    });
+  }
+}
+
+const running = new Set();
+export const translationsDone = () => Promise.all([...running]);
+
+function translateLater(userId, conversationId, pending) {
+  if (!pending.length) return;
+  const job = translate(userId, conversationId, pending)
+    .catch((error) => console.error('[session] translation was not saved:', error?.message))
+    .finally(() => running.delete(job));
+  running.add(job);
+  // On Vercel, keeps the function alive after the answer is sent.
+  globalThis[Symbol.for('@vercel/request-context')]?.get?.()?.waitUntil?.(job);
 }
 
 // Stored translations of fields this save did not touch are still valid.
@@ -120,12 +153,13 @@ async function saveSession(user, userId, body) {
   const stored = (await getUserData(userId)) || {};
   if (partial && !reset && isReplaced(stored, sessionId)) return { ok: true, stale: true };
 
-  const translated = await translateNonChatFields(partial ? { ...data, sessionId } : data, stored, userId);
-  if (translated.programs) translated.programs = normalizeProgramList(translated.programs);
+  const { next: prepared, pending } = keepTranslations(partial ? { ...data, sessionId } : data, stored);
+  if (prepared.programs) prepared.programs = normalizeProgramList(prepared.programs);
 
-  // Translating takes long enough for another save to land, so the rest reads
-  // again, and takes turns with other saves.
-  return withSessionLock(userId, () => writeSession(user, userId, body, translated));
+  // Read again while taking turns with other saves.
+  const answer = await withSessionLock(userId, () => writeSession(user, userId, body, prepared));
+  if (!answer.stale) translateLater(userId, sessionId || data.sessionId || 'legacy_session', pending);
+  return answer;
 }
 
 async function writeSession(user, userId, body, translated) {
@@ -140,6 +174,7 @@ async function writeSession(user, userId, body, translated) {
     next = mergeSession(current, translated);
     next.translationSources = mergeTranslationSources(current.translationSources, data, translated.translationSources);
   }
+  const conflicted = merging && applyDrafts({ current, changes: data, next, drafts: body.drafts, resolved: body.resolved });
   const olderChat = Number(body.chatVersion || 0) < Number(current.chatVersion || 0);
   const writesChat = !merging || 'chat' in data;
   if (writesChat) {
@@ -160,7 +195,7 @@ async function writeSession(user, userId, body, translated) {
   await setUserData(userId, merged);
   await touchActivity(userId);
 
-  const behind = merging && (Number(body.stateVersion || 0) < Number(current.stateVersion || 0) || (writesChat && olderChat));
+  const behind = merging && (conflicted || Number(body.stateVersion || 0) < Number(current.stateVersion || 0) || (writesChat && olderChat));
   // Essays stored in other words than sent (translated): the tab keeps the
   // writer's words, and needs to know what the server's copy of them says.
   const translatedEssays = Object.fromEntries(Object.entries(data.essays || {})
@@ -170,6 +205,7 @@ async function writeSession(user, userId, body, translated) {
     ok: true,
     ...(Object.keys(translatedEssays).length ? { translated: translatedEssays } : {}),
     stateVersion: merged.stateVersion,
+    ...(body.drafts ? { draftVersions: Object.fromEntries(Object.keys(body.drafts).map((key) => [key, merged.draftVersions?.[key] || 0])) } : {}),
     chatVersion: merged.chatVersion,
     ...(behind ? { latest: merged } : {}),
     ...(staffUpdates ? { staffUpdates, staffEdits: merged.staffEdits } : {}),

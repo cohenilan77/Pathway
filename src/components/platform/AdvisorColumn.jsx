@@ -234,7 +234,7 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
       </form>}
       {journey?.loading
         ? <p className="pp-saved" role="status">Loading your account…</p>
-        : <p className="pp-saved">Saved to your account. Your Pathway team can read this chat.</p>}
+        : <p className="pp-saved">{!journey || journey.saveStatus === 'saved' ? 'Saved to your account.' : journey.saveStatus === 'saving' ? 'Saving…' : 'Not saved yet. Trying again.'} Your Pathway team can read this chat.</p>}
       <p className="pp-vh" aria-live="polite">{busy ? '' : activeReminder ? `Reminder due: ${activeReminder.title}` : spoken(parseOptions(view.latestAiText)?.mainText || view.latestAiText)}</p>
     </div>
   );
