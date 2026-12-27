@@ -43,7 +43,7 @@ import { JOURNEY_V2, PLATFORM_SHELL, usesNewJourney, usesPlatformShell } from '.
 import { goalContext, goalState } from '../lib/goal.js';
 import { keepChosen, savedListTab } from '../lib/platform-view.js';
 import { followChoice } from '../lib/planner.js';
-import { CV_OPTION, CV_QUESTION, firstWorkQuestion, isCvQuestion, isOpeningQuestion, nextWorkQuestion, openingChoice, openingQuestion, saysNoCv, workField } from '../lib/first-visit.js';
+import { CV_OPTION, CV_QUESTION, firstWorkQuestion, isCvQuestion, isOpeningQuestion, nextWorkQuestion, noCvStep, onNoCvPath, openingChoice, openingQuestion, saysNoCv, workField } from '../lib/first-visit.js';
 import { workAnswer } from '../lib/candidate-facts.js';
 import { refusalOf } from './lib/refusal.js';
 import { newSessionKeeps, newSessionText } from './lib/new-session.js';
@@ -1143,7 +1143,13 @@ export default function App() {
       if (saysNoCv(raw_t)) { answerLocally(firstWorkQuestion(), { noCv: true }); return; }
     }
     let workPatch = null;
-    if (!cvTurn && guided && profile?.firstVisit && workField(lastSaid) && !raw_t.includes('?')) {
+    if (!cvTurn && guided && onNoCvPath({ profile, scores, cvText }) && !isSchoolListRequest(raw_t, lastSaid)) {
+      // The fixed questions decide what is asked here, never the model.
+      const step = noCvStep(raw_t, chat);
+      if (step.reply) { answerLocally(step.reply, step.patch); return; }
+      workPatch = step.patch;
+      setProfile(prev => ({ ...(prev || {}), ...workPatch }));
+    } else if (!cvTurn && guided && profile?.firstVisit && workField(lastSaid) && !raw_t.includes('?')) {
       workPatch = workAnswer(lastSaid, raw_t);
       const next = nextWorkQuestion(lastSaid);
       if (workPatch && next) { answerLocally(next, workPatch); return; }

@@ -25,7 +25,8 @@ import { turnLimits } from '../lib/turn-limits.js';
 import { createAnthropicClient } from '../lib/anthropic-client.js';
 import { checkNotice, NOTICE_SYSTEM } from '../lib/notice.js';
 import { goalState } from '../lib/goal.js';
-import { firstWorkQuestion, nextWorkQuestion, workField } from '../lib/first-visit.js';
+import { firstWorkQuestion, nextWorkQuestion, noCvStep, onNoCvPath, workField } from '../lib/first-visit.js';
+import { DEFERRED } from '../lib/deferred.js';
 import { freeAnalysisUsed, freeTrialBlock, hasPlan, journeyOn } from '../lib/plans.js';
 import { recordUsage } from '../lib/usage.js';
 import { buildCandidateFacts, buildComplementaryQuestion, isCvText, isIntakeQuestion, isIntakeDetour, goalCorrection, askAgain, isAskingSomething, timesAsked, isAdvanceRequest, isSchoolListRequest, wantsNewList, stripStructuredBlocks, workAnswer } from '../lib/candidate-facts.js';
@@ -143,7 +144,12 @@ export function answerFirst(raw, message, asked = String(message).includes('?'))
 }
 
 // `score` asks for the result, or the question still missing for it, without a model reply.
-async function finalizeKpiResponse(response, candidateState, candidateId, { score } = {}) {
+// Something put off is not evidence.
+const withoutDeferred = (facts) => Object.fromEntries(Object.entries(facts || {})
+  .filter(([, value]) => ![value].flat().every(item => item === DEFERRED)));
+
+// `thin` ends the questions without a CV: whatever is known now is the result.
+async function finalizeKpiResponse(response, candidateState, candidateId, { score, thin } = {}) {
   const isUndergradCandidate = isUndergradProfile(candidateState?.profile) || isUndergradProfile(response?.statePatch?.profile);
   if (isUndergradCandidate) return finalizeUndergradKpiResponse(response, candidateState);
 
@@ -169,6 +175,7 @@ async function finalizeKpiResponse(response, candidateState, candidateId, { scor
     candidateType: mergedProfile.category || mergedProfile.degree,
     targetSchools: finalized?.statePatch?.chosenSchools || candidateState?.chosenSchools || [],
   });
+  if (thin) Object.assign(candidateFacts, { readyForScoring: true, needsMatchingFollowUp: false });
   const nextStatePatch = { ...(finalized?.statePatch || {}) };
   const persistedProfile = {
     ...mergedProfile,
@@ -236,7 +243,7 @@ async function finalizeKpiResponse(response, candidateState, candidateId, { scor
   const lastAiText = [...(candidateState?.messages || [])].reverse().find(item => item?.role === 'ai' || item?.role === 'assistant')?.text;
   const schoolRequest = isSchoolListRequest(latestUserText, lastAiText);
   // A request for schools is acted on, however it is worded.
-  const unanswered = !schoolRequest && (isIntakeDetour(lastAiText, latestUserText)
+  const unanswered = !thin && !schoolRequest && (isIntakeDetour(lastAiText, latestUserText)
     || (latestUserText.includes('?') && !isCvText(latestUserText) && isIntakeQuestion(lastAiText)));
   const correction = goalCorrection(lastAiText, latestUserText);
   // Twice is enough: after that the question is left and the next one is asked.
@@ -300,7 +307,8 @@ async function finalizeKpiResponse(response, candidateState, candidateId, { scor
   // upload + one direction follow-up; optional unknowns remain tasks.
   if (candidateFacts.readyForScoring && !priorScoresExist) {
     if (!nextStatePatch.scores) {
-      const scoringProfile = mergeSourcedEvidence({ ...(persistedProfile.candidateFacts || {}), ...persistedProfile }, candidateFacts);
+      const known = mergeSourcedEvidence({ ...(persistedProfile.candidateFacts || {}), ...persistedProfile }, candidateFacts);
+      const scoringProfile = thin ? withoutDeferred(known) : known;
       const normalized = normalizeProfileFacts(scoringProfile, {}, { chosenSchools: candidateState?.chosenSchools || [] });
       const kpi = scoreCandidateKPIs(normalized, scoringProfile);
       if (!candidateFacts.targetGeographyKnown) {
@@ -345,7 +353,7 @@ async function finalizeKpiResponse(response, candidateState, candidateId, { scor
     };
   }
 
-  if (shouldRequestProfileUpload({ ...candidateState, profile: persistedProfile })) {
+  if (!thin && shouldRequestProfileUpload({ ...candidateState, profile: persistedProfile })) {
     delete nextStatePatch.scores;
     delete nextStatePatch.programs;
     nextStatePatch.profile = persistedProfile;
@@ -636,12 +644,17 @@ async function computedCvReply(state, message, candidateId, request) {
 
 const lastSaid = (messages) => [...(messages || [])].reverse().find(item => item?.role === 'ai' || item?.role === 'assistant')?.text;
 
+// Without a CV the fixed questions decide what is asked, for every plan.
+const withoutCv = (data, message, messages) => onNoCvPath(data) && turnLimits(message).kind !== 'cv'
+  && !isSchoolListRequest(message, lastSaid(messages));
+
 // A used free account still gets what code can work out alone: its CV scored
 // again, and the answers to the questions that follow it. Never a model call.
 async function answeredByCode(user, message, messages) {
-  if (!journeyOn() || hasPlan(user, 'ai')) return false;
+  if (!journeyOn()) return false;
   const data = (await getUserData(user.id)) || {};
-  if (isUndergradProfile(data.profile) || !(await freeAnalysisUsed(user, data))) return false;
+  if (withoutCv(data, message, messages)) return true;
+  if (hasPlan(user, 'ai') || isUndergradProfile(data.profile) || !(await freeAnalysisUsed(user, data))) return false;
   if (turnLimits(message).kind === 'cv') return true;
   const asked = lastSaid(messages);
   if (message.includes('?') || message.length > 300 || isSchoolListRequest(message, asked)) return false;
@@ -719,6 +732,16 @@ async function handler(req, res) {
     const merged = mergeCandidateState({ body: req.body, frontendState: req.body?.candidateState, storedState: current });
     // Scored afresh from what is known now. A list already made stays as it is.
     const state = { ...merged, message: latestMessage, scores: {}, profile: { ...merged.profile, computedOnly: true, ...(turnLimits(latestMessage).kind === 'cv' ? { notice: null } : {}) } };
+    if (journeyOn() && withoutCv({ ...merged, profile: { ...current.profile, ...req.body.profile }, scores: current.scores, cvText: current.cvText }, latestMessage, req.body.messages)) {
+      // The messages before this reply end with what it answers.
+      const before = req.body.messages || [];
+      const step = noCvStep(latestMessage, before.at(-1)?.role === 'user' ? before.slice(0, -1) : before);
+      const profile = { ...state.profile, ...step.patch };
+      if (step.done) return res.status(200).json(await computedReply({ ...state, profile }, latestMessage, candidateId, req.body, { score: true, thin: true }));
+      const response = makeAdvisorResponse({ architecture: 'hybrid', agent: 'AdvisorAgent', raw: step.reply, statePatch: { profile } });
+      await persistStatePatch(candidateId, response, req.body);
+      return res.status(200).json(response);
+    }
     // The three work questions are asked one at a time, as on the first visit.
     const asked = lastSaid(req.body.messages);
     const answer = workAnswer(asked, latestMessage);
