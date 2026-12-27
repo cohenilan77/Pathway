@@ -123,3 +123,32 @@ test('undo keeps later typing, and an empty text file is reported', () => {
   assert.match(app, /That file is empty, so nothing was added\./);
   assert.match(read('src/components/candidate/Documents.jsx'), /insightCount \? /);
 });
+
+test('an unclear reply offers choices once, then the question is left, and nothing is kept', async (t) => {
+  aiText = '<PROFILE>{"destination":"Mars","postMbaGoal":"nah"}</PROFILE>No problem.';
+  const bare = { ...profile, postMbaGoal: undefined };
+  const user = await newUser(t, { profile: bare });
+  const messages = [{ role: 'ai', text: WHERE }];
+  const say = async (message) => {
+    messages.push({ role: 'user', text: message });
+    const { body } = await call(advisorHandler, user, { message, messages: [...messages], profile: bare, candidateState: { profile: bare } });
+    const reply = String(body.message || body.raw || body.error);
+    messages.push({ role: 'ai', text: reply });
+    return reply;
+  };
+  const second = await say('Somewhere warm');
+  assert.ok(second.endsWith('Where do you want to study? → USA | UK | Europe | Open to anywhere | Not sure yet'), second);
+  const third = await say('nah');
+  assert.ok(!third.includes('Where do you want to study?'), third);
+  const saved = (await getUserData(user.id)).profile;
+  assert.ok(!saved.destination && !saved.postMbaGoal && !saved.targetCountries?.length, JSON.stringify(saved));
+});
+
+test('a reply that names places without settling them is asked back with those places', async (t) => {
+  aiText = 'Happy to help.';
+  const user = await newUser(t, { profile });
+  const { body } = await turn(user, "I can't decide between the US and Europe");
+  const reply = String(body.message || body.raw);
+  assert.ok(reply.endsWith('Just to check. Where do you want to study? → USA | Europe | Open to anywhere | Not sure yet'), reply);
+  assert.ok(!(await getUserData(user.id)).profile.destination);
+});

@@ -11,7 +11,7 @@ import { updateCandidateProfile } from '../lib/agents/tools/update.js';
 import { appendMessage } from '../lib/chat.js';
 import { recordCandidateActivity } from '../lib/candidate-activity.js';
 import { applyDeterministicKpiToResponse, buildDeterministicAdvisorContext, mergeSourcedEvidence } from '../lib/deterministic-kpi-response.js';
-import { buildCandidateFacts, buildComplementaryQuestion, isCvText, isIntakeQuestion, isIntakeDetour, goalCorrection, isAdvanceRequest, isSchoolListRequest, stripStructuredBlocks } from '../lib/candidate-facts.js';
+import { buildCandidateFacts, buildComplementaryQuestion, isCvText, isIntakeQuestion, isIntakeDetour, goalCorrection, askAgain, isAskingSomething, timesAsked, isAdvanceRequest, isSchoolListRequest, stripStructuredBlocks } from '../lib/candidate-facts.js';
 import { mergeCandidateState, shouldRequestProfileUpload } from '../lib/candidate-state.js';
 import { responseAttemptsScoring } from '../lib/onboarding.js';
 import { normalizeProfileFacts } from '../lib/profile-facts.js';
@@ -212,11 +212,22 @@ async function finalizeKpiResponse(response, candidateState, candidateId) {
   // then ask the same again.
   const lastAiText = [...(candidateState?.messages || [])].reverse().find(item => item?.role === 'ai' || item?.role === 'assistant')?.text;
   // A request for schools is acted on, however it is worded.
-  const askedBack = !schoolRequest && (isIntakeDetour(lastAiText, latestUserText)
+  const unanswered = !schoolRequest && (isIntakeDetour(lastAiText, latestUserText)
     || (latestUserText.includes('?') && !isCvText(latestUserText) && isIntakeQuestion(lastAiText)));
   const correction = goalCorrection(lastAiText, latestUserText);
+  // Twice is enough: after that the question is left and the next one is asked.
+  const askedBack = unanswered && (!!correction || timesAsked(lastAiText, candidateState?.messages) < 2);
+  // A reply that answered nothing changes nothing, whatever the model made of it.
+  if (unanswered) {
+    for (const field of ['postMbaGoal', 'careerGoal', 'goalClarity', 'targetCountries', 'destination']) {
+      persistedProfile[field] = candidateState?.profile?.[field];
+    }
+  }
   if (correction) Object.assign(persistedProfile, { postMbaGoal: correction, careerGoal: correction, goalClarity: correction });
-  const nextQuestion = askedBack ? lastAiText.split('\n').pop() : buildComplementaryQuestion(candidateFacts);
+  // A request or a correction repeats the question as it was; an unclear reply
+  // gets the choices to tap.
+  const repeated = correction || isAskingSomething(latestUserText) ? lastAiText?.split('\n').pop() : null;
+  const nextQuestion = askedBack ? repeated || askAgain(lastAiText, latestUserText) : buildComplementaryQuestion(candidateFacts);
   const matchingQuestion = nextQuestion && `${answerFirst(modelRaw, latestUserText, askedBack || latestUserText.includes('?'))}${nextQuestion}`;
 
   // A source-backed profile gets at most one matching-critical follow-up. Mark
