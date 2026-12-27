@@ -4,6 +4,7 @@ import { toEnglish } from '../lib/translate.js';
 import { keepStaffEdits } from '../lib/staff-edits.js';
 import { mergeSession, mergeChat } from '../lib/session-merge.js';
 import { rememberFreeTrial } from '../lib/plans.js';
+import { withSessionLock } from '../lib/session-lock.js';
 import { normalizeProgramList } from '../lib/program-normalizer.js';
 import { getCandidateClock } from '../lib/candidate-clock.js';
 import { getUserAssignments } from '../lib/assignments.js';
@@ -100,6 +101,7 @@ function keepRemoteChat(chat, stored) {
   return [...chat, ...remoteOnly];
 }
 
+// Never roll this file or lib/session-merge.js back alone: open tabs send only what changed.
 // `partial` saves carry only what the tab changed. A tab opened before that
 // sends the whole session and no `partial` flag.
 async function saveSession(user, userId, body) {
@@ -111,7 +113,14 @@ async function saveSession(user, userId, body) {
   const translated = await translateNonChatFields(partial ? { ...data, sessionId } : data, stored, userId);
   if (translated.programs) translated.programs = normalizeProgramList(translated.programs);
 
-  // Read again: translating takes long enough for another save to land.
+  // Translating takes long enough for another save to land, so the rest reads
+  // again, and takes turns with other saves.
+  return withSessionLock(userId, () => writeSession(user, userId, body, translated));
+}
+
+async function writeSession(user, userId, body, translated) {
+  const { partial, reset, staffEdits, sessionId } = body;
+  const data = body.data || {};
   const current = (await getUserData(userId)) || {};
   if (partial && !reset && isReplaced(current, sessionId)) return { ok: true, stale: true };
 
