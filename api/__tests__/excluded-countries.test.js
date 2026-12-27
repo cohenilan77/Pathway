@@ -118,3 +118,34 @@ test('the list instructions never read an exclusion as "only that country", and 
   for (const path of ['api/chat.js', 'lib/agents/sub/MatchingAgent.js']) assert.match(read(path), /never read an exclusion as "only that country"/, path);
   assert.match(read('src/App.jsx'), /typedPatch\.profile\?\.excludedCountries \?\? requestProfile\?\.excludedCountries/);
 });
+
+test('an exclusion said at any later point is saved and held by the next list', async (t) => {
+  const { say } = await candidate(t, { ...base, destination: 'Global', targetCountries: ['Global'] });
+  const asked = await say('why no US schools?');
+  assert.equal(asked.saved.profile.excludedCountries, undefined);
+  const said = await say('No US schools please', 'Should I recommend them now? → Recommend my portfolio');
+  assert.deepEqual(said.saved.profile.excludedCountries, ['USA']);
+  assert.equal(said.saved.profile.destination, 'Anywhere except USA');
+  const listed = await say('Recommend schools for me');
+  assert.deepEqual(inTheUS(listed.saved.programs.map((item) => item.name)), []);
+});
+
+test('after exclusions change, a request for a new list builds one', async (t) => {
+  t.after(() => { schools = [...US, ...ELSEWHERE, UNPLACED]; });
+  const { say } = await candidate(t, { ...base, destination: 'Global', targetCountries: ['Global'] });
+  const first = await say('Recommend schools for me');
+  assert.ok(inTheUS(first.saved.programs.map((item) => item.name)).length);
+  const changed = await say('No US schools please');
+  assert.equal(changed.saved.profile.listOutdated, true);
+  // Nothing new comes back: the old list is kept, and not offered as a new one.
+  schools = [];
+  const failed = await say('Give me a new school list');
+  assert.doesNotMatch(failed.raw, /Here's your school list again/);
+  assert.equal(failed.saved.profile.listOutdated, true);
+  schools = ELSEWHERE.map((item) => ({ ...item, name: `${item.name} two` }));
+  prompts = [];
+  const rebuilt = await say('Give me a new school list');
+  assert.ok(prompts.length, 'the model was asked for a list');
+  assert.ok(rebuilt.saved.programs.every((item) => item.name.endsWith(' two')), JSON.stringify(rebuilt.saved.programs.map((item) => item.name)));
+  assert.equal(rebuilt.saved.profile.listOutdated, false);
+});

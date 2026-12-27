@@ -33,7 +33,9 @@ import { normalizeUndergradAdvisorOutput } from '../lib/undergrad/advisor-output
 import { normalizeReminders } from '../lib/reminders.js';
 import { ensureUndergradState, completeTask } from '../lib/undergrad/store.js';
 import { syncRoadmap } from '../lib/undergrad/agents/roadmap-agent.js';
-import { isRequestText, isSchoolListRequest } from '../lib/candidate-facts.js';
+import { isRequestText, isSchoolListRequest, wantsNewList } from '../lib/candidate-facts.js';
+import { exclusionChange, exclusionReply } from '../lib/exclusions.js';
+import { statedExclusions } from '../lib/intake-reading.js';
 import { essayPlacement } from '../lib/essay-drafts.js';
 import { gateProgramReadyReply } from '../lib/program-ready-gate.js';
 import { PROGRAM_GENERATION_FAILURE_REPLY, hasValidProgramList, validateProgramList } from '../lib/program-validation.js';
@@ -53,6 +55,7 @@ const MAX_UPLOAD_BYTES = 3 * 1024 * 1024;
 const LIST_YES = /^(?:(?:yes|yeah|yep|sure|ok(?:ay)?|please(?: do)?|go ahead|go for it|do it|(?:please )?try again|retry)(?:[\s,.!]+|$))+$/i;
 const LIST_WAITING_PROMPT = 'Your free school list is ready to build. Should I start it now? → Recommend my portfolio | I have schools in mind | See plans';
 const NAME_SCHOOLS_PROMPT = 'Which schools do you have in mind? → Recommend my portfolio';
+const OUTDATED_FREE_LIST_REPLY = 'Your free plan includes one school list, and the one you have was made before you changed your countries. A new list needs a paid plan. → See plans';
 const ANALYSIS_READY_MESSAGE = 'Your analysis is ready.';
 const PROGRAM_LIST_RECOVERY = /\b(?:show(?: me)? (?:the )?(?:programs?|schools?|school list|university list|list)|show\s+now|sho\s+wnow|list\s+(?:of\s+)?s?hc?ools?|where (?:is|are) (?:the )?(?:programs?|school list|university list|list)|i (?:do not|don't|cannot|can't) see (?:the )?(?:programs?|schools?|list|matches)|stop asking.*show)\b/i;
 
@@ -970,6 +973,14 @@ export default function App() {
     let raw_t = (text != null ? text : input).trim();
     if (!raw_t || busy) return;
 
+    // Ruling a country out, or letting one back, is saved at once, also when the
+    // reply never reaches the advisor. A list made before it is out of date.
+    const exclusion = profile && !isCvSubmissionMessage(raw_t) ? exclusionChange(raw_t, profile) : null;
+    const currentProfile = exclusion
+      ? { ...profile, ...exclusion, ...(programs?.length ? { listOutdated: true } : {}) }
+      : profile;
+    if (exclusion) setProfile(currentProfile);
+
     // "I have schools in mind" gets its question at once, and the names given
     // next become the list request. Both used to end at the paid-plan message.
     const lastAdvisorText = [...chat].reverse().find(m => m.role === 'ai')?.text || '';
@@ -984,7 +995,7 @@ export default function App() {
     }
     // School names, not a request for something else and not "not these".
     const named = raw_t.replace(/^please\s+|[\s,]+please[.!]*$/gi, '');
-    if (lastAdvisorText === NAME_SCHOOLS_PROMPT && raw_t.length <= 250 && !isRequestText(named) && !/\bnot\b|n['’]t\b/i.test(named) && !isSchoolListRequest(raw_t)) {
+    if (lastAdvisorText === NAME_SCHOOLS_PROMPT && raw_t.length <= 250 && !isRequestText(named) && !/\bnot\b|n['’]t\b/i.test(named) && !statedExclusions(named).length && !isSchoolListRequest(raw_t)) {
       raw_t = `Build my school list. Include these schools: ${named}. Add similar ones that fit me.`;
     }
 
@@ -1019,14 +1030,21 @@ export default function App() {
     const isTargetSelection = /^i'?d like to move forward with:/i.test(raw_t);
     const isProgramRecovery = PROGRAM_LIST_RECOVERY.test(raw_t);
     const hasSavedPrograms = hasValidProgramList(programs);
-    const explicitRegenerateProgramList = /\bregenerate\b[\s\S]{0,80}(?:programs?|portfolio|schools?|school\s+list|matches|list)\b/i.test(raw_t);
+    // A new list asked for after the countries changed is built again.
+    const rebuild = !!currentProfile?.listOutdated && hasSavedPrograms && wantsNewList(raw_t);
+    if (rebuild && plan === 'free') {
+      setChat(prev => [...prev, { role: 'user', channel: 'web', text: raw_t }, { role: 'ai', channel: 'web', text: OUTDATED_FREE_LIST_REPLY }]);
+      setInput('');
+      return;
+    }
+    const explicitRegenerateProgramList = rebuild || /\bregenerate\b[\s\S]{0,80}(?:programs?|portfolio|schools?|school\s+list|matches|list)\b/i.test(raw_t);
     const hasLockedTargets = Array.isArray(chosenSchools) && chosenSchools.length > 0;
     // A bare advance ("continue", "continue my analysis") must move the
     // journey forward, never re-open the list — only an explicit ask for the
     // list itself ("show my school list", "where is my list") should do that.
     const isBareAdvance = /^(?:next|continue|proceed|move on|advance|go on|keep going|continue\s+(?:my\s+)?analysis|continue\s+(?:my\s+)?narrative)[.!?]*$/i.test(raw_t);
     // A CV can contain any of these words; sending one is never a list request.
-    const isExplicitListRequest = !isCvSubmissionMessage(raw_t) && ((!isBareAdvance && (isSchoolListRequest(raw_t) || isProgramRecovery))
+    const isExplicitListRequest = !isCvSubmissionMessage(raw_t) && !statedExclusions(raw_t).length && ((!isBareAdvance && (isSchoolListRequest(raw_t, lastAdvisorText) || isProgramRecovery))
       || /\b(?:show|see|open|view|display|where(?:'s| is)?)\b[\s\S]{0,30}\b(?:school\s+list|university\s+list|program\s+list|portfolio|my\s+list|schools|programs)\b/i.test(raw_t));
     const isPostTargetNarrativeContinue = hasLockedTargets && isBareAdvance;
     const requestsFirstProgramList = (isExplicitListRequest || isBareAdvance) && !hasSavedPrograms;
@@ -1070,7 +1088,7 @@ export default function App() {
       setPrograms(normalizedExisting);
       setChat(prev => [...prev,
         { role: 'user', channel: 'web', text: raw_t },
-        { role: 'ai', channel: 'web', text: 'Here’s your list again. You can review and select schools directly below.' },
+        { role: 'ai', channel: 'web', text: `Here’s your list again. ${currentProfile?.listOutdated ? 'It was made before you changed your countries. ' : ''}You can review and select schools directly below.` },
       ]);
       setInput('');
       // Only undergraduates have a Schools tab; for everyone else it is blank.
@@ -1082,12 +1100,12 @@ export default function App() {
     // The request must carry this same profile immediately; React state updates
     // alone would arrive one render too late and derail the server-side cycle.
     const openingPath = awaitingGraduateDegree ? null : resolveOpeningPathChoice(raw_t);
-    let requestProfile = profile;
+    let requestProfile = currentProfile;
     if (graduateDegreeProfile) {
       requestProfile = graduateDegreeProfile;
       setProfile(requestProfile);
     } else if (openingPath) {
-      requestProfile = { ...(profile || {}), ...openingPath };
+      requestProfile = { ...(currentProfile || {}), ...openingPath };
       setProfile(requestProfile);
       if (openingPath.category === 'Undergraduate') setCandTab('studentProfile');
       // Graduate needs a specific degree next. Show the degree bubbles
@@ -1118,7 +1136,8 @@ export default function App() {
     const upgradeMessage = isUndergradCandidate ? PLAN_UPGRADE_MESSAGE_UNDERGRAD
       : validateProgramList(programs).count ? PLAN_UPGRADE_MESSAGE : LIST_WAITING_PROMPT;
     if (plan === 'free' && freeExhausted && !isTargetSelection && !requestsFirstProgramList) {
-      setChat(prev => [...prev, { role: 'user', channel: 'web', text: raw_t }, { role: 'ai', channel: 'web', text: upgradeMessage }]);
+      const reply = exclusion ? exclusionReply(exclusion, { hasList: !!programs?.length }) : upgradeMessage;
+      setChat(prev => [...prev, { role: 'user', channel: 'web', text: raw_t }, { role: 'ai', channel: 'web', text: reply }]);
       setInput('');
       return;
     }
@@ -1170,7 +1189,7 @@ export default function App() {
     try {
       const stage = buildStageContext(stepIdx, requestProfile, scores, programs, essays, tasks, strengths, chat[0]?.timestamp, weaknesses);
       let systemContext = buildAISystemContext(stage);
-      if (requestsFirstProgramList) {
+      if (requestsFirstProgramList || rebuild) {
         systemContext += '\n\nPROGRAM LIST RECOVERY: The candidate explicitly asked to see the missing list. This response MUST include a valid <PROGRAMS>[...]</PROGRAMS> block with at least 10 items. Do not say the list is ready, live, or in a tab unless that block is present in this same response.';
       }
       // Stage guardrail: if the candidate reaches for a later stage before its
@@ -1293,6 +1312,8 @@ export default function App() {
         // Ruled-out countries are the server's to set: a model's PROFILE block has none.
         const excludedCountries = typedPatch.profile?.excludedCountries ?? requestProfile?.excludedCountries;
         if (parsed.profile && excludedCountries) parsed.profile = { ...parsed.profile, excludedCountries };
+        const listOutdated = typedPatch.profile?.listOutdated ?? requestProfile?.listOutdated;
+        if (parsed.profile && listOutdated !== undefined) parsed.profile = { ...parsed.profile, listOutdated };
         const category = parsed.profile?.category || requestProfile?.category;
         const isUndergrad = category === 'Undergraduate';
         if (isUndergrad && candTab === 'advisor') setCandTab('studentProfile');
