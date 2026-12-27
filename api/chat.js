@@ -6,6 +6,7 @@ import { computeFit } from '../lib/scoring.js';
 import { normalizeProgramList } from '../lib/program-normalizer.js';
 import { enforceProgramFormatInRaw, requestedProgramFormat } from '../lib/program-format.js';
 import { ensureSelectionContinuity, selectionFromMessage, N1_QUESTION, R1_QUESTION, ensureNarrativeProgress } from '../lib/selection-continuity.js';
+import { storyAsk } from '../lib/story.js';
 import { getUserIdByToken, getUserById } from '../lib/db.js';
 import { canContinueWhatsAppAiAdvisor } from '../lib/whatsappAiAdvisor/guard.js';
 import {
@@ -1221,7 +1222,7 @@ export default async function handler(req, res) {
     if (Array.isArray(chosenSchools) && chosenSchools.length && asksForTargetsAgain) {
       raw = isPhdCategory
         ? `<CHOSEN_SCHOOLS>${JSON.stringify(chosenSchools)}</CHOSEN_SCHOOLS>Your targets are locked in. Now let's build your research narrative. ${R1_QUESTION}`
-        : `<CHOSEN_SCHOOLS>${JSON.stringify(chosenSchools)}</CHOSEN_SCHOOLS>Your targets are locked in. Now let's shape your Narrative & Strategy. ${N1_QUESTION}`;
+        : `<CHOSEN_SCHOOLS>${JSON.stringify(chosenSchools)}</CHOSEN_SCHOOLS>Your targets are locked in. Now let's shape your Narrative & Strategy. ${storyAsk(messages, profile)}`.trim();
     }
 
     // Candidate-facts gates are deterministic, but only at the scoring boundary.

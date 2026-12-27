@@ -9,7 +9,7 @@ import AdminPortal from './components/admin/AdminPortal.jsx';
 import ContactModal from './components/ContactModal.jsx';
 import { LANGUAGES } from './constants.js';
 import { normalizeProgramList } from '../lib/program-normalizer.js';
-import { N1_QUESTION } from '../lib/selection-continuity.js';
+import { storyAsk } from '../lib/story.js';
 import { buildProfileSourceBundle } from '../lib/profile-source-bundle.js';
 import { calculateCandidateOverall } from '../lib/candidate-kpi-schemas.js';
 import { resolveOpeningPathChoice } from '../lib/onboarding.js';
@@ -1193,7 +1193,7 @@ export default function App() {
       // The free plan ends here, so do not ask a question it cannot continue.
       const aiText = plan === 'free'
         ? PLAN_UPGRADE_MESSAGE
-        : `Your targets are already locked in. Now let's continue your Narrative & Strategy. ${N1_QUESTION}`;
+        : `Your targets are already locked in. Now let's continue your Narrative & Strategy. ${storyAsk(chat, profile)}`.trim();
       setChat(prev => [...prev, { role: 'user', channel: 'web', text: raw_t }, { role: 'ai', channel: 'web', text: aiText }]);
       setInput('');
       setWork(null);
@@ -2249,7 +2249,7 @@ export default function App() {
     const seen = profile.lastSeenPlan;
     setProfile(prev => ({ ...(prev || {}), lastSeenPlan: plan }));
     if (seen && planRank(plan) > planRank(seen)) {
-      setChat(prev => [...prev, { role: 'ai', channel: 'web', text: firstPaidMessage(plan, profile, strategist) }]);
+      setChat(prev => [...prev, { role: 'ai', channel: 'web', text: firstPaidMessage(plan, profile, strategist, prev) }]);
       // They land on the question, ready to answer it.
       setTimeout(() => document.querySelector('.pj #pp-input')?.focus(), 600);
     }
@@ -2326,7 +2326,7 @@ export default function App() {
     const userText = `I confirm these target schools: ${confirmed.join(' | ')}.`;
     const aiText = plan === 'free'
       ? `Your target schools are saved. ${PLAN_UPGRADE_MESSAGE}`
-      : `Your targets are locked in. Now let's shape your Narrative & Strategy. ${N1_QUESTION}`;
+      : `Your targets are locked in. Now let's shape your Narrative & Strategy. ${storyAsk(chat, profile)}`.trim();
     setChosenSchools(confirmed);
     const inShell = usesPlatformShell(getTrackConfig(profile || {}).key);
     if (profile?.firstVisit) setProfile(prev => ({ ...(prev || {}), firstVisit: false }));
@@ -2339,7 +2339,7 @@ export default function App() {
       if (lastTwo[0]?.text === userText && lastTwo[1]?.text === aiText) return prev;
       return [...prev, { role: 'user', channel: 'web', text: userText }, { role: 'ai', channel: 'web', text: aiText }];
     });
-  }, [programs, showToast, plan, profile]);
+  }, [programs, showToast, plan, profile, chat]);
 
   // Undergrad engine candidate-side actions (mark task/roadmap item done,
   // acknowledge a reminder, rebuild the roadmap). All persist via `undergrad`.
