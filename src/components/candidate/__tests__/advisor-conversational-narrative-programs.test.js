@@ -45,7 +45,7 @@ test('a stale non-null narrative without answered N1-N4 cannot skip to CV/essay 
 });
 
 test('the narrative CTA and modal are never shown to Undergraduate candidates', () => {
-  assert.match(conversational, /const showNarrativeCTA = !isUndergrad && !busy && chosenSchools\?\.length > 0 && \(narrativeQnAComplete \? !rawNarrative : narrativeDataIntegrityIssue\)/);
+  assert.match(conversational, /const showNarrativeCTA = !isUndergrad && !busy && !strategy && !narrativeText && chosenSchools\?\.length > 0 && \(narrativeQnAComplete \? !rawNarrative : narrativeDataIntegrityIssue\)/);
   assert.match(conversational, /\{showNarrativeModal && !isUndergrad && \(/);
   assert.match(advisor, /const showNarrativeCTA = !isUndergrad && !busy && !narrative && lastAiText\.includes\('Narrative Strategy tab'\)/);
   assert.match(advisor, /\{showNarrativeModal && !isUndergrad && \(/);

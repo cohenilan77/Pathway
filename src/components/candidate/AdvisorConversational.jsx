@@ -300,7 +300,7 @@ function openingLine(message) {
 
 export default function AdvisorConversational({
   STEPS, stepIdx, chat, input, setInput, send, busy, scores, profile, setProfile, programs,
-  setShowCvModal, cvText, narrative, setNarrative, chosenSchools, setChosenSchools, confirmTargetSchools, setCandTab, authUser, signOut,
+  setShowCvModal, cvText, narrative, narrativeText, strategy, setNarrative, chosenSchools, setChosenSchools, confirmTargetSchools, setCandTab, authUser, signOut,
   essays, planner, savePlanner, tasks, completedTasks, setCompletedTasks, undergrad, setUndergradTaskStatus, plan,
   reminders, setReminders, openReminderId, setOpenReminderId, failedTurn, retryLastTurn, resumedQuestion,
   column = false, hint = null, onHint, savedAnswers, history = text => text, payment = null, result = null, actions = null, firstVisit = false, journey = null,
@@ -385,7 +385,8 @@ export default function AdvisorConversational({
   // must route back to the Pivot/Upgrade modal, not stay hidden behind it.
   const narrativeDataIntegrityIssue = !!rawNarrative && !narrativeQnAComplete;
   // The Pivot/Upgrade narrative concept is never shown to undergraduates.
-  const showNarrativeCTA = !isUndergrad && !busy && chosenSchools?.length > 0 && (narrativeQnAComplete ? !rawNarrative : narrativeDataIntegrityIssue);
+  // Once there is a story, its card is where it goes on.
+  const showNarrativeCTA = !isUndergrad && !busy && !strategy && !narrativeText && chosenSchools?.length > 0 && (narrativeQnAComplete ? !rawNarrative : narrativeDataIntegrityIssue);
   const handleNarrativeChoose = () => {
     setShowNarrativeModal(false);
     send('Start my Narrative Strategy review using my existing evidence.', { action: 'start_narrative_strategy' });

@@ -16,7 +16,11 @@ import WorkCard from '../journey/WorkCard.jsx';
 import UploadCard from '../journey/UploadCard.jsx';
 
 // Sent and matched as they are; shown in plainer words.
-const PLAIN = { 'Recommend my portfolio': 'Recommend schools for me' };
+const PLAIN = {
+  'Recommend my portfolio': 'Recommend schools for me',
+  'This feels true. I confirm this story.': 'Yes, this is my story',
+  'Start my Narrative Strategy review using my existing evidence.': 'Build my story',
+};
 const CONFIRMED = 'I confirm these target schools: ';
 const plain = text => (String(text).startsWith(CONFIRMED)
   ? `My schools: ${text.slice(CONFIRMED.length).replace(/\.$/, '').split(' | ').join(', ')}.`
@@ -139,7 +143,9 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
   const offered = journey && asksSchools >= 0 && !!view.result;
   const listOpen = journey && view.hasPrograms && !view.isConfirmed;
   const answering = last?.role === 'ai' && /[?]/.test(last.text) && (waiting || !!workField(last.text));
-  const next = journey && !busy && !work && !activeReminder && !view.failedTurn && last?.role === 'ai'
+  // The story card has its own buttons.
+  const storyLast = !!journey && last?.role === 'ai' && !!journey.storyCard(last);
+  const next = journey && !storyLast && !busy && !work && !activeReminder && !view.failedTurn && last?.role === 'ai'
     && !parseOptions(last.text) && !answering && !view.payment && !offered && !listOpen
     && !view.showNarrativeCTA && !view.showProgramRecovery ? journey.nextAction : null;
 
@@ -156,6 +162,8 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
           }
           const essay = journey && message.sourceMessageId?.startsWith('essay-') ? journey.essayCard(message) : null;
           if (essay) return <div className="pj-slot" key={index} data-latest={latest || undefined}>{essay}</div>;
+          const story = journey && message.role === 'ai' ? journey.storyCard(message) : null;
+          if (story) return <div className="pj-slot" key={index} data-latest={latest || undefined}>{story}</div>;
           if (index === savedAt) return <div className="pj-slot" key={index}>{list}</div>;
           const milestone = view.milestones.find(item => item.anchor === index + 1);
           return (
@@ -190,7 +198,7 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
           </div>
         )}
         {!activeReminder && !hint && view.showNarrativeCTA && (
-          <div className="pp-acts"><button type="button" onClick={on.narrative}>Next: build your narrative strategy</button></div>
+          <div className="pp-acts"><button type="button" onClick={on.narrative}>{journey ? 'Build your story' : 'Next: build your narrative strategy'}</button></div>
         )}
         {!activeReminder && view.showProgramRecovery && (
           <div className="pp-acts"><button type="button" disabled={busy} onClick={() => on.send('Generate my complete school list now. I cannot see any schools in Chat or Analysis.')}>Generate my school list</button></div>

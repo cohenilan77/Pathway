@@ -2,6 +2,9 @@ import React, { useContext, useEffect, useState } from 'react';
 import { EssaySheetContext } from '../journey/shellContext.js';
 import { downloadAsPdf, downloadAsDocx } from '../../lib/documentExport.js';
 import GMATSimulation from './GMATSimulation.jsx';
+import StoryPage, { savedStory } from '../journey/StoryPage.jsx';
+import { usesNewJourney } from '../../lib/platformShell.js';
+import { getTrackConfig } from '../../trackConfig.js';
 import { insightItems, savedReview } from '../../../lib/saved-shapes.js';
 
 const docNavStyle = (active) => ({
@@ -61,7 +64,7 @@ export function EssayReview({ review: stored }) {
   );
 }
 
-export default function Documents({ docTab, setDocTab, cvText, setCvText, cvFile, essayText, setEssayText, essaySchool, setEssaySchool, essayQuestion, setEssayQuestion, essays, interviews, selectEssaySchool, chosenSchools, insights, essayReview, rewriteEssay, analyzeEssay, saveEssayToDocuments, saveCvToDocuments, busy, setShowCvModal, setCandTab, send, showToast, narrative, narrativeText, setNarrativeText, narrativeTextUpdatedAt, setNarrativeTextUpdatedAt, authToken, authUser, currentConfig, variant, rewriteNote, undoRewrite, applySuggestion, dismissRewriteNote }) {
+export default function Documents({ docTab, setDocTab, cvText, setCvText, cvFile, essayText, setEssayText, essaySchool, setEssaySchool, essayQuestion, setEssayQuestion, essays, interviews, selectEssaySchool, chosenSchools, insights, essayReview, rewriteEssay, analyzeEssay, saveEssayToDocuments, saveCvToDocuments, busy, setShowCvModal, setCandTab, send, showToast, narrative, narrativeText, strategy, profile, setInput, setNarrativeText, narrativeTextUpdatedAt, setNarrativeTextUpdatedAt, authToken, authUser, currentConfig, variant, rewriteNote, undoRewrite, applySuggestion, dismissRewriteNote }) {
   const openEssaySheet = useContext(EssaySheetContext);
   // Arriving at the editor opens the same sheet the chat opens.
   useEffect(() => { if (openEssaySheet && docTab === 'editor') openEssaySheet(); }, [docTab]);
@@ -77,6 +80,8 @@ export default function Documents({ docTab, setDocTab, cvText, setCvText, cvFile
   const [editingNarrative, setEditingNarrative] = useState(false);
   const [narrativeEdit, setNarrativeEdit] = useState('');
   const [savingNarrative, setSavingNarrative] = useState(false);
+  // The card is drawn in the new layout only; it carries the styles.
+  const story = usesNewJourney(getTrackConfig(profile || {}).key) && savedStory({ strategy, profile, narrativeText });
   const NARRATIVE_TEXT_MIN = 200;
   const NARRATIVE_TEXT_MAX = 800;
 
@@ -545,7 +550,9 @@ export default function Documents({ docTab, setDocTab, cvText, setCvText, cvFile
           {docTab === 'narrative' && (
             <div style={{ width: '100%', maxWidth: 640 }}>
               <h2 style={{ fontSize: 24, fontWeight: 800, color: '#111a33', margin: '0 0 8px', letterSpacing: '-.4px' }}>Your Narrative</h2>
-              {narrativeText ? (
+              {story ? (
+                <StoryPage {...{ strategy, profile, narrativeText, busy, send, setInput, setCandTab }} />
+              ) : narrativeText ? (
                 editingNarrative ? (
                   <div style={{ background: '#ffffff', borderRadius: 16, border: '1px solid #e3ebfa', padding: 22 }}>
                     <textarea value={narrativeEdit} onChange={e => setNarrativeEdit(e.target.value)} rows={8}

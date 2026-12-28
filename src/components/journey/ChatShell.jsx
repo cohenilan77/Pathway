@@ -8,6 +8,9 @@ import Advisor from '../candidate/Advisor.jsx';
 import CandidateBell from '../candidate/CandidateBell.jsx';
 import ErrorBoundary from '../shared/ErrorBoundary.jsx';
 import PlanRequest from './PlanRequest.jsx';
+import StoryCard from './StoryCard.jsx';
+import { savedStory } from './StoryPage.jsx';
+import { CHANGE_STORY, CONFIRM_STORY, isStoryMessage, storyFromText } from '../../../lib/story-card.js';
 import EssaySheet from './EssaySheet.jsx';
 import { EssaySheetContext, JourneyContext } from './shellContext.js';
 import WorkCard from './WorkCard.jsx';
@@ -67,6 +70,7 @@ export default function ChatShell(props) {
   const take = (step) => {
     setSteps(false);
     if (step.id === 'notes') { openEssays(step.school); return; }
+    if (step.id === 'storyCheck') { if (!onAdvisor) setCandTab('advisor'); setTimeout(() => document.querySelector('.pj-story')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80); return; }
     // What happens in the chat is done there.
     if (!onAdvisor && (step.request || step.story || step.message || step.cv || ['advisor', 'schools', 'plan'].includes(step.tab))) setCandTab('advisor');
     // With no schools chosen there is no plan card in the chat to open.
@@ -172,7 +176,22 @@ export default function ChatShell(props) {
     setChat(prev => [...prev, { role: 'ai', channel: 'web', text: firstWorkQuestion() }]);
   };
 
+  // The story stands where it was last sent. Earlier versions are one line.
+  const storyAt = (chat || []).reduce((found, message, index) => (message?.role === 'ai' && (isStoryMessage(message.text) || storyFromText(message.text)) ? index : found), -1);
+  const storyMessage = storyAt < 0 ? null : chat[storyAt];
+  const changeStory = () => { setInput(CHANGE_STORY); focusInput(); };
+  const confirmStory = () => send(CONFIRM_STORY, { action: 'confirm_strategy' });
+  const storyCard = (message) => {
+    const written = storyFromText(message.text);
+    if (!written && !isStoryMessage(message.text)) return null;
+    if (message.text !== storyMessage?.text) return <p className="pj-story-old">An earlier version of your story.</p>;
+    const saved = savedStory(props);
+    const view = saved || (written && { ...written, confirmed: !!props.narrativeText });
+    return view ? <StoryCard view={view} busy={busy} onConfirm={confirmStory} onChange={changeStory} /> : null;
+  };
+
   const journey = {
+    storyCard,
     hasResult: !!summary, saveStatus: props.saveStatus, fileName: props.cvFile?.name, loading: sessionLoading, work, goal, nextAction, take, renderResult, askQuestions, attach: attachCv, stop: stopWork, retry: retryWork, restart: restartWork,
     progressOpen, closeProgress: () => setProgress(false), signIn: onSignOut, contact: () => setShowContactModal(true), openEssays, essaysLocked: locked, essayCard, essayStatus,
   };
@@ -221,7 +240,7 @@ export default function ChatShell(props) {
         <Logo />
         <ul>
           {navItems.map(item => {
-            const current = candTab === item.key || (item.key === 'advisor' && onAdvisor) || (item.key === 'workspace' && ['analysis', 'documents', 'documentDepository', 'scholarships'].includes(candTab));
+            const current = candTab === item.key || (item.key === 'advisor' && onAdvisor) || (item.key === 'workspace' && ['analysis', 'story', 'documents', 'documentDepository', 'scholarships'].includes(candTab));
             const locked = isPlanLocked(item.key);
             return (
               <li key={item.key}>
