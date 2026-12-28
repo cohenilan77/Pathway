@@ -1,4 +1,4 @@
-import { nextStep } from '../../../lib/next-step.js';
+import { nextStep, planRank, waitingRequest } from '../../../lib/next-step.js';
 import { savedView } from '../../../lib/saved-shapes.js';
 import { runStep } from '../../lib/runStep.js';
 import React, { useState } from 'react';
@@ -31,7 +31,7 @@ import { activeReminders } from '../../../lib/undergrad/candidate-view.js';
 import { getTrackConfig } from '../../trackConfig.js';
 import { estimatePracticeScore } from '../../lib/testScoring.js';
 import { undergradProfileStage } from '../../../lib/undergrad-profile.js';
-import { getPlan, planName, planRequiredMessage } from '../../../lib/plan-catalog.js';
+import { getPlan, planName, planRequiredMessage, planWaitingMessage } from '../../../lib/plan-catalog.js';
 import { undergradGradeConfig } from '../../../lib/undergrad/profile-temperature.js';
 
 const UNDERGRAD_DISCLAIMER = 'This is coaching guidance, not an admissions guarantee.';
@@ -1239,7 +1239,8 @@ export default function CandidatePortal(props) {
   const handleHelp = () => { setShowHelp(true); setMenuOpen(false); };
   const handleUpgrade = () => { setCandTab('settings'); setMenuOpen(false); };
   const handleSignOut = () => { setMenuOpen(false); signOut(); };
-  const currentPlan = authUser?.plan || plan || 'free';
+  // The same value the plan cards show, so a marked plan and its locks agree.
+  const currentPlan = plan || authUser?.plan || 'free';
   const planAccess = PLAN_ACCESS[currentPlan] ?? null;
   const isPlanLocked = (key) => planAccess !== null && !planAccess.has(key);
 
@@ -1253,7 +1254,10 @@ export default function CandidatePortal(props) {
     if (isPlanLocked(key)) {
       setCandTab('settings');
       setMenuOpen(false);
-      showToast(planRequiredMessage(key === 'chat' ? 'ai_strategy' : 'ai', navItems.find(item => item.key === key)?.label));
+      const needed = key === 'chat' ? 'ai_strategy' : 'ai';
+      const label = navItems.find(item => item.key === key)?.label;
+      const waiting = waitingRequest(props.planRequest, currentPlan);
+      showToast(waiting && planRank(waiting.plan) >= planRank(needed) ? planWaitingMessage(waiting.plan, label) : planRequiredMessage(needed, label));
       return;
     }
     // "Workspace" is a nav grouping, not a page of its own — land on its
@@ -1349,7 +1353,7 @@ export default function CandidatePortal(props) {
   const unreadReplies = candTab === 'chat' || isPlanLocked('chat') ? 0 : props.strategistUnread?.count || 0;
   const candidateAlerts = [
     ...(unreadReplies ? [{ id: `strategist-reply-${props.strategistUnread.latestAt}`, title: 'Your strategist replied', message: `${unreadReplies} unread in Live Chat.` }] : []),
-    ...buildCandidateAlerts({ documents, tasks, completedTasks, plan: authUser?.plan || plan }),
+    ...buildCandidateAlerts({ documents, tasks, completedTasks, plan: currentPlan }),
   ];
 
   // Sidebar plan/upgrade card. Grad/MBA/PhD/Personal Development render this

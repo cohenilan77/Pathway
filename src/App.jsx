@@ -49,7 +49,7 @@ import { workAnswer } from '../lib/candidate-facts.js';
 import { refusalOf } from './lib/refusal.js';
 import { newSessionKeeps, newSessionText } from './lib/new-session.js';
 import { ANALYSIS_READY_QUESTION } from '../lib/analysis-summary.js';
-import { firstPaidMessage, justSwitchedOn, nextStep, planRank, storyOpening } from '../lib/next-step.js';
+import { firstPaidMessage, justSwitchedOn, nextStep, planRank, storyOpening, waitingRequest } from '../lib/next-step.js';
 import { useDialog } from './lib/useDialog.js';
 import { essayPlacement } from '../lib/essay-drafts.js';
 import { gateProgramReadyReply } from '../lib/program-ready-gate.js';
@@ -654,6 +654,24 @@ export default function App() {
     else localStorage.removeItem('pathway_auth');
   }, []);
 
+  // The plan as the server has it now, for a page that was already open.
+  const followPlan = useCallback((token, nextPlan, request, name) => {
+    setPlanState(nextPlan);
+    localStorage.setItem('pathway_plan', nextPlan);
+    // The same request stays as it is; one sent a moment ago may not be in this answer yet.
+    setPlanRequest(prev => {
+      if (request) return prev?.plan === request.plan && prev.createdAt === request.createdAt ? prev : request;
+      return waitingRequest(prev, nextPlan) && Date.now() - prev.createdAt < 60_000 ? prev : null;
+    });
+    if (name) setStrategist(name);
+    setAuthState(prev => {
+      if (prev?.token !== token || !prev.user || prev.user.plan === nextPlan) return prev;
+      const next = { ...prev, user: { ...prev.user, plan: nextPlan } };
+      localStorage.setItem('pathway_auth', JSON.stringify(next));
+      return next;
+    });
+  }, []);
+
   const setLanguage = useCallback((next) => {
     setLanguageState(next);
     localStorage.setItem('pathway_language', next);
@@ -822,12 +840,20 @@ export default function App() {
       headers: { Authorization: `Bearer ${auth.token}` },
     })
       .then(res => (res.ok ? res.json() : null))
-      .then(body => { if (body?.unread) setStrategistUnread(body.unread); })
+      .then(body => {
+        if (stopped || !body) return;
+        if (body.unread) setStrategistUnread(body.unread);
+        if (body.plan) followPlan(auth.token, body.plan, body.planRequest, body.strategist);
+      })
       .catch(() => {});
+    let stopped = false;
     heartbeat();
     const interval = setInterval(heartbeat, 60_000);
-    return () => clearInterval(interval);
-  }, [screen, auth?.token]);
+    // Coming back to the page shows a plan switched on meanwhile straight away.
+    const back = () => { if (document.visibilityState === 'visible') heartbeat(); };
+    document.addEventListener('visibilitychange', back);
+    return () => { stopped = true; clearInterval(interval); document.removeEventListener('visibilitychange', back); };
+  }, [screen, auth?.token, followPlan]);
 
   // Candidate-specific navigation telemetry powers the admin activity trace.
   // It records meaningful tab changes only; the regular online heartbeat stays quiet.

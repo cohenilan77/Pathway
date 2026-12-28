@@ -18,7 +18,7 @@ import { LockIcon } from '../platform/icons.jsx';
 import { emptySearches } from '../../../lib/exclusions.js';
 import { analysisSummary, isExploring } from '../../../lib/analysis-summary.js';
 import { GOAL_STEPS, goalState } from '../../../lib/goal.js';
-import { requestLine, storyOpening } from '../../../lib/next-step.js';
+import { planRank, requestLine, storyOpening, waitingRequest } from '../../../lib/next-step.js';
 import { FIRST_TASK } from '../../../lib/story.js';
 import { schoolDates } from '../../../lib/planner.js';
 import { firstWorkQuestion } from '../../../lib/first-visit.js';
@@ -208,8 +208,10 @@ export default function ChatShell(props) {
   }, [progressOpen]);
 
   const go = (key) => { setDrawer(false); setMenu(false); setSheet(null); onNav(key); };
-  const requested = currentPlan === 'free' && !!planRequest;
-  const lockName = key => (key === 'chat' ? 'AI + Strategy' : 'AI plan');
+  const requested = !!waitingRequest(planRequest, currentPlan);
+  const waiting = waitingRequest(planRequest, currentPlan);
+  // What was asked for reads as asked for, not as still to be bought.
+  const lockName = key => (waiting && planRank(waiting.plan) >= planRank(key === 'chat' ? 'ai_strategy' : 'ai') ? 'Requested' : key === 'chat' ? 'AI + Strategy' : 'AI plan');
 
   return (
     <div className="pj" data-drawer={drawer || undefined}>
