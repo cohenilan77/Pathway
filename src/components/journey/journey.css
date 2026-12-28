@@ -384,3 +384,8 @@
 
 .pj-story-page { width:100%; max-width:760px; margin:0 auto; padding:20px 24px 48px; }
 @media (max-width:640px) { .pj-story-page { padding:16px 16px 40px; } .pj-story-page .pj-act { position:static; margin:0; padding:0; border:0; } }
+
+/* Longer words in other languages get a little more room in the menu. */
+.pj-side { overflow-x:hidden; }
+@media (min-width:901px) { html:not([lang^="en"]) .pj-side { width:284px; } }
+html:not([lang^="en"]) .pj-side li button { gap:10px; }

@@ -31,6 +31,7 @@ import { freeAnalysisUsed, freeTrialBlock, hasPlan, journeyOn } from '../lib/pla
 import { recordUsage } from '../lib/usage.js';
 import { buildCandidateFacts, buildComplementaryQuestion, isCvText, isIntakeQuestion, isIntakeDetour, goalCorrection, askAgain, isAskingSomething, timesAsked, isAdvanceRequest, isSchoolListRequest, wantsNewList, stripStructuredBlocks, workAnswer } from '../lib/candidate-facts.js';
 import { mergeCandidateState, shouldRequestProfileUpload } from '../lib/candidate-state.js';
+import { LANGUAGES } from '../src/constants.js';
 import { responseAttemptsScoring, keepChosenType, keptType } from '../lib/onboarding.js';
 import { normalizeProfileFacts } from '../lib/profile-facts.js';
 import { scoreCandidateKPIs } from '../lib/kpi-engine.js';
@@ -826,6 +827,7 @@ async function handler(req, res) {
     const result = await coordinator.execute({
       candidateId: candidateId || 'anonymous', message, action: body.action, payload: body.payload,
       conversationHistory: body.messages || [], candidateState: effectiveState,
+      language: LANGUAGES.includes(body.language) ? body.language : undefined,
     });
     routingResult = result;
     const routedMetadata = hybridMetadata(result.metadata, {

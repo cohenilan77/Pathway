@@ -1,0 +1,61 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import es from './es.js';
+import { translator } from './translate.js';
+import { GOAL_STEPS, EXPLORE_STEPS, goalState } from '../../lib/goal.js';
+import { CV_OPTION, CV_QUESTION, NO_CV_OPTION, OPENING_OPTIONS } from '../../lib/first-visit.js';
+import { WORK_QUESTIONS, roundOptions } from '../../lib/candidate-facts.js';
+import { NARRATIVE_QUESTIONS } from '../../lib/selection-continuity.js';
+import { getPlan, PLAN_UPGRADE_MESSAGE } from '../../lib/plan-catalog.js';
+import { ANALYSIS_READY_QUESTION, ANALYSIS_UPDATED_MESSAGE, EXPLORE_READY_MESSAGE } from '../../lib/analysis-summary.js';
+import { firstPaidMessage, requestLine, storyOpening } from '../../lib/next-step.js';
+import { asksStoryChange, changeStoryText, storyReadyMessage } from '../../lib/story-card.js';
+import { reminderChoices } from '../../lib/reminders.js';
+import { newSessionText } from '../lib/new-session.js';
+
+const t = translator(es);
+
+test('the wording the app itself writes on the Advisor screen is in the Spanish list', () => {
+  const lead = text => text.split(' → ')[0];
+  const now = Date.UTC(2026, 9, 5);
+  const said = [
+    ...GOAL_STEPS, ...EXPLORE_STEPS, ...OPENING_OPTIONS.filter(option => option !== 'MBA'), CV_OPTION, NO_CV_OPTION, lead(CV_QUESTION),
+    ...Object.values(WORK_QUESTIONS).flatMap(item => [item.question, ...item.options]),
+    ...[0, 1, 5, 10].flatMap(month => roundOptions(new Date(2026, month, 20))),
+    ...NARRATIVE_QUESTIONS, ...getPlan('ai').features, lead(PLAN_UPGRADE_MESSAGE),
+    lead(ANALYSIS_READY_QUESTION), ANALYSIS_UPDATED_MESSAGE, EXPLORE_READY_MESSAGE,
+    storyReadyMessage(1), storyReadyMessage(3), storyOpening([], { degree: 'MBA' }), firstPaidMessage('ai', { degree: 'MBA', postMbaGoal: 'Consulting' }), firstPaidMessage('ai_strategy', { degree: 'MBA' }),
+    requestLine({ createdAt: now }), newSessionText(true), newSessionText(false),
+    ...[1, 4].flatMap(day => reminderChoices(now + day * 86400000).map(choice => choice.label)),
+  ];
+  assert.deepEqual(said.filter(text => t(text) == null), []);
+});
+
+test('every step the goal line can name is in the Spanish list', () => {
+  const base = { profile: { category: 'Graduate', degree: 'MBA', applicationRound: 'This round (January)' } };
+  const steps = [
+    {}, base, { ...base, cvText: 'cv', scores: { a: 1 } }, { ...base, scores: { a: 1 }, programs: [{}] }, { ...base, scores: { a: 1 }, programs: [{}], chosenSchools: ['A'] },
+    { ...base, scores: { a: 1 }, programs: [{}], chosenSchools: ['A'], instantPlans: true }, { ...base, scores: { a: 1 }, programs: [{}], chosenSchools: ['A'], plan: 'ai' },
+    { ...base, scores: { a: 1 }, programs: [{}], chosenSchools: ['A'], plan: 'ai', narrativeText: 'x' }, { ...base, scores: { a: 1 }, programs: [{}], chosenSchools: ['A'], plan: 'ai', narrativeText: 'x', cvText: 'cv' },
+  ].map(goalState);
+  for (const goal of steps) {
+    assert.notEqual(t(goal.title), null, goal.title);
+    if (goal.now) assert.doesNotMatch(t(goal.now), /\b(the|your|of|step)\b/i, goal.now);
+  }
+});
+
+test('names, numbers and layout spaces survive', () => {
+  assert.equal(t('Hi Dana.'), 'Hola, Dana.');
+  assert.equal(t('Goal: MBA, January round'), 'Objetivo: MBA, convocatoria de enero');
+  assert.equal(t('Your answer: '), 'Tu respuesta: ');
+  assert.equal(t('Add London Business School MBA'), 'Añadir London Business School MBA');
+  assert.equal(t('Save 1 school'), 'Guardar 1 escuela');
+});
+
+test('what students and the AI write is left alone', () => {
+  for (const text of ['I led a team of 8 through a launch.', 'Your story is ready. My own second sentence is here.', 'London Business School', '']) assert.equal(t(text), null);
+});
+
+test('the words put in the box for a change are recognised in every language', () => {
+  for (const language of ['English', 'Spanish', 'Hebrew']) assert.ok(asksStoryChange(`${changeStoryText(language)}el título`));
+});

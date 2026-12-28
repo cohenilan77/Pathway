@@ -76,7 +76,7 @@ const PROGRAM_LIST_RECOVERY = /\b(?:show(?: me)? (?:the )?(?:programs?|schools?|
 
 const WELCOME_MESSAGE = {
   English: "Welcome — I’m glad you’re here. We’ll take this one clear step at a time.",
-  Spanish: "Bienvenido — me alegra que estés aquí. Avanzaremos paso a paso, con claridad.",
+  Spanish: "Me alegra que estés aquí. Avanzaremos paso a paso, con claridad.",
   Hebrew: "ברוכים הבאים — שמח שאתם כאן. נתקדם יחד, צעד ברור בכל פעם.",
   Arabic: "مرحبًا — يسعدني أنك هنا. سنتقدم معًا بخطوة واضحة في كل مرة.",
   Chinese: "欢迎你——很高兴你来到这里。我们会一步一步，清晰地向前推进。",
@@ -687,7 +687,7 @@ export default function App() {
     localStorage.setItem('pathway_language', next);
     // Only the untouched welcome message is swapped; a real conversation is kept.
     setChat(prev => (prev.length <= 1 ? buildInitialChat(next, auth?.user?.name, snapshotRef.current?.profile) : prev));
-  }, []);
+  }, [auth?.user?.name]);
 
   // Pick up the session token (or error) handed back by /api/oauth-callback after
   // a Google/Outlook sign-in redirect, then strip it from the URL.

@@ -10,7 +10,7 @@ import ErrorBoundary from '../shared/ErrorBoundary.jsx';
 import PlanRequest from './PlanRequest.jsx';
 import StoryCard from './StoryCard.jsx';
 import { savedStory } from './StoryPage.jsx';
-import { CHANGE_STORY, CONFIRM_STORY, isStoryMessage, storyFromText } from '../../../lib/story-card.js';
+import { CONFIRM_STORY, changeStoryText, correctionText, isStoryMessage, storyFromText } from '../../../lib/story-card.js';
 import EssaySheet from './EssaySheet.jsx';
 import { EssaySheetContext, JourneyContext } from './shellContext.js';
 import WorkCard from './WorkCard.jsx';
@@ -32,6 +32,8 @@ import { isSchoolListRequest } from '../../../lib/candidate-facts.js';
 import { PROGRAM_GENERATION_FAILURE_REPLY } from '../../../lib/program-validation.js';
 import { getTrackConfig } from '../../trackConfig.js';
 import { newSessionKeeps, newSessionText } from '../../lib/new-session.js';
+import { hasPack } from '../../i18n/translate.js';
+import { usePageLanguage } from '../../i18n/usePageLanguage.js';
 import './journey.css';
 
 const Logo = () => (
@@ -45,6 +47,7 @@ export default function ChatShell(props) {
   const { candTab, navItems, isPlanLocked, onNav, currentPlan, name, initials, greeting, title, children, onHelp, onSignOut,
     send, setInput, chat, setChat, profile, setProfile, scores, programs, chosenSchools, cvText, insights, sessionLoading, busy,
     work, setWork, attachCv, stopWork, retryWork, restartWork, essayWork, reviewInChat, stopReview, essayReviews, essays, essayText, essaySchool, selectEssaySchool, startStory, setShowContactModal, setCandTab, planRequest, setPlanRequest, authUser, authToken, planner, language, setLanguage, resetSession } = props;
+  usePageLanguage(language);
   const [drawer, setDrawer] = useState(false);
   const [menu, setMenu] = useState(false);
   const [confirmNew, setConfirmNew] = useState(false);
@@ -89,7 +92,7 @@ export default function ChatShell(props) {
   const openPlan = () => {
     setProfile(prev => ({ ...(prev || {}), paymentDismissed: null }));
     setAskPlan(value => value + 1);
-    setTimeout(() => document.querySelector('.pj-plan-card, [aria-label="AI plan"]')?.scrollIntoView({ block: 'nearest' }), 60);
+    setTimeout(() => document.querySelector('.pj-plan-card, .pp-plan-offer')?.scrollIntoView({ block: 'nearest' }), 60);
   };
   const locked = isPlanLocked('documents');
   const openEssays = (school) => {
@@ -143,10 +146,10 @@ export default function ChatShell(props) {
   // While the list is being built, or has just failed, that card has the only button.
   const listBusy = (work && isSchoolListRequest(work.text || '')) || lastAi?.includes(PROGRAM_GENERATION_FAILURE_REPLY);
   const renderResult = () => (summary && !chosenSchools?.length ? (
-    <ResultCard summary={summary} cvText={cvText} notice={profile?.notice}
+    <ResultCard summary={summary} cvText={cvText} notice={hasPack(language) ? null : profile?.notice}
       onSchools={programs?.length || listBusy || isExploring(profile) || emptySearches(chat, profile) ? null : schools}
       onHave={programs?.length || isExploring(profile) ? null : () => send('I have schools in mind')}
-      onWrong={() => { setInput('Correct this: '); focusInput(); }} />
+      onWrong={() => { setInput(correctionText(language)); focusInput(); }} />
   ) : null);
 
   // A free candidate who has chosen schools sees what comes next and its price,
@@ -179,7 +182,7 @@ export default function ChatShell(props) {
   // The story stands where it was last sent. Earlier versions are one line.
   const storyAt = (chat || []).reduce((found, message, index) => (message?.role === 'ai' && (isStoryMessage(message.text) || storyFromText(message.text)) ? index : found), -1);
   const storyMessage = storyAt < 0 ? null : chat[storyAt];
-  const changeStory = () => { setInput(CHANGE_STORY); focusInput(); };
+  const changeStory = () => { setInput(changeStoryText(language)); focusInput(); };
   const confirmStory = () => send(CONFIRM_STORY, { action: 'confirm_strategy' });
   const storyCard = (message) => {
     const written = storyFromText(message.text);
@@ -255,7 +258,7 @@ export default function ChatShell(props) {
           })}
         </ul>
         <div className="pj-plan">
-          <b>{planName(currentPlan)} plan{requested && <span>Request sent</span>}</b>
+          <b>{`${planName(currentPlan)} plan`}{requested && <span>Request sent</span>}</b>
           {currentPlan !== 'ai_strategy' && <button type="button" className="pj-link" onClick={() => go('settings')}>See plans</button>}
         </div>
       </nav>
@@ -283,10 +286,10 @@ export default function ChatShell(props) {
               <>
                 <div className="pj-away" onClick={() => setMenu(false)} />
                 <div className="pj-menu">
-                  <p><b>{name}</b><span>{planName(currentPlan)} plan</span></p>
+                  <p><b translate="no">{name}</b><span>{`${planName(currentPlan)} plan`}</span></p>
                   <button type="button" onClick={() => go('settings')}>Settings and billing</button>
                   <button type="button" onClick={() => { setMenu(false); onHelp(); }}>Help</button>
-                  <label>Language<select value={language} onChange={event => setLanguage(event.target.value)}>{LANGUAGES.map(item => <option key={item}>{item}</option>)}</select></label>
+                  <label>Language<select translate="no" value={language} onChange={event => setLanguage(event.target.value)}>{LANGUAGES.map(item => <option key={item}>{item}</option>)}</select></label>
                   {confirmNew
                     ? <div className="pj-confirm"><span>{newSessionText(newSessionKeeps({ plan: currentPlan, scores: props.scores, trackKey: getTrackConfig(profile || {}).key }))}</span><div className="pj-row"><button type="button" className="pj-btn pj-primary" onClick={() => { setMenu(false); resetSession({ confirmed: true }); }}>Start new</button><button type="button" className="pj-link" onClick={() => setConfirmNew(false)}>Cancel</button></div></div>
                     : <button type="button" onClick={() => setConfirmNew(true)}>New session</button>}

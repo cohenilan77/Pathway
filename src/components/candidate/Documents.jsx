@@ -64,7 +64,7 @@ export function EssayReview({ review: stored }) {
   );
 }
 
-export default function Documents({ docTab, setDocTab, cvText, setCvText, cvFile, essayText, setEssayText, essaySchool, setEssaySchool, essayQuestion, setEssayQuestion, essays, interviews, selectEssaySchool, chosenSchools, insights, essayReview, rewriteEssay, analyzeEssay, saveEssayToDocuments, saveCvToDocuments, busy, setShowCvModal, setCandTab, send, showToast, narrative, narrativeText, strategy, profile, setInput, setNarrativeText, narrativeTextUpdatedAt, setNarrativeTextUpdatedAt, authToken, authUser, currentConfig, variant, rewriteNote, undoRewrite, applySuggestion, dismissRewriteNote }) {
+export default function Documents({ docTab, setDocTab, cvText, setCvText, cvFile, essayText, setEssayText, essaySchool, setEssaySchool, essayQuestion, setEssayQuestion, essays, interviews, selectEssaySchool, chosenSchools, insights, essayReview, rewriteEssay, analyzeEssay, saveEssayToDocuments, saveCvToDocuments, busy, setShowCvModal, setCandTab, send, showToast, narrative, narrativeText, strategy, profile, language, setInput, setNarrativeText, narrativeTextUpdatedAt, setNarrativeTextUpdatedAt, authToken, authUser, currentConfig, variant, rewriteNote, undoRewrite, applySuggestion, dismissRewriteNote }) {
   const openEssaySheet = useContext(EssaySheetContext);
   // Arriving at the editor opens the same sheet the chat opens.
   useEffect(() => { if (openEssaySheet && docTab === 'editor') openEssaySheet(); }, [docTab]);
@@ -551,7 +551,7 @@ export default function Documents({ docTab, setDocTab, cvText, setCvText, cvFile
             <div style={{ width: '100%', maxWidth: 640 }}>
               <h2 style={{ fontSize: 24, fontWeight: 800, color: '#111a33', margin: '0 0 8px', letterSpacing: '-.4px' }}>Your Narrative</h2>
               {story ? (
-                <StoryPage {...{ strategy, profile, narrativeText, busy, send, setInput, setCandTab }} />
+                <StoryPage {...{ language, strategy, profile, narrativeText, busy, send, setInput, setCandTab }} />
               ) : narrativeText ? (
                 editingNarrative ? (
                   <div style={{ background: '#ffffff', borderRadius: 16, border: '1px solid #e3ebfa', padding: 22 }}>
