@@ -223,7 +223,8 @@
 .pj-note[data-open] .pj-note-n { background:var(--go); color:#fff; }
 .pj-note-body { display:flex; flex-direction:column; gap:6px; padding:0 14px 14px; overflow-wrap:anywhere; }
 .pj .pj-note-body h4 { font-size:12px; font-weight:600; color:var(--mid); margin:6px 0 0; }
-.pj .pj-note-body p, .pj .pj .pj-note-body blockquote.pj-quote-found { display:none; }
+.pj .pj-note-body p { margin:0; }
+.pj .pj-note-body blockquote.pj-quote-found { display:none; }
 .pj-note-body blockquote { margin:0; }
 .pj-note-body blockquote { border-inline-start:3px solid var(--line); padding-inline-start:10px; color:var(--mid); }
 .pj-note-wording { background:var(--gobg); border-radius:10px; padding:8px 10px; }

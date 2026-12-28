@@ -112,7 +112,7 @@ export default function Scholarships({ authToken, showToast, chosenSchools, prog
             {searching ? 'Searching…' : (searchSchoolNames.length ? 'Find scholarships for my schools' : 'Find scholarships for my profile')}
           </button>
           {searchSchoolNames.length > 0 && (
-            <span style={{ fontSize: 12.5, color: '#5a6a8f' }}>Searches {searchSchoolNames.length} school{searchSchoolNames.length === 1 ? '' : 's'} on your list.</span>
+            <span style={{ fontSize: 12.5, color: '#5a6a8f' }}>{`Searches ${searchSchoolNames.length} school${searchSchoolNames.length === 1 ? '' : 's'} on your list.`}</span>
           )}
         </div>
 
@@ -137,7 +137,7 @@ export default function Scholarships({ authToken, showToast, chosenSchools, prog
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'flex-start', flexWrap: 'wrap' }}>
                     <div style={{ minWidth: 0 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                        <a href={s.url} target="_blank" rel="noreferrer" style={{ fontSize: 15, fontWeight: 800, color: '#111a33', textDecoration: 'none' }}>{s.name}</a>
+                        <a translate="no" href={s.url} target="_blank" rel="noreferrer" style={{ fontSize: 15, fontWeight: 800, color: '#111a33', textDecoration: 'none' }}>{s.name}</a>
                         <span style={{ borderRadius: 999, padding: '2px 9px', fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '.3px', background: sc.bg, color: sc.color }}>
                           {(s.status || 'interested') === 'suggested' ? 'Suggested' : (s.status || 'interested')[0].toUpperCase() + (s.status || 'interested').slice(1)}
                         </span>

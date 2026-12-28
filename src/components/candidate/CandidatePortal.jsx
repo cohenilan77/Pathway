@@ -221,7 +221,7 @@ function DocumentDepositoryPage({ documents = [], setCandTab, send, archiveDocum
           <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: '.8px', color: '#8b97b8', marginBottom: 16 }}>DOCUMENT REPOSITORY</div>
           <div className="pw-depository-cats" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             {categories.map(([key, label]) => (
-              <button key={key} onClick={() => setCategory(key)} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', border: 'none', borderRadius: 12, padding: '11px 14px', background: category === key ? '#e3ebfa' : 'transparent', color: category === key ? '#0b6b4f' : '#38456b', fontSize: 13.5, fontWeight: category === key ? 800 : 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+              <button key={key} onClick={() => setCategory(key)} style={{ display: 'flex', gap: 8, justifyContent: 'space-between', alignItems: 'center', width: '100%', border: 'none', borderRadius: 12, padding: '11px 14px', background: category === key ? '#e3ebfa' : 'transparent', color: category === key ? '#0b6b4f' : '#38456b', fontSize: 13.5, fontWeight: category === key ? 800 : 600, cursor: 'pointer', fontFamily: 'inherit' }}>
                 <span>{label}</span><span>{countFor(key)}</span>
               </button>
             ))}
@@ -263,7 +263,7 @@ function DocumentDepositoryPage({ documents = [], setCandTab, send, archiveDocum
                       <div className="pw-depository-mobile-card-head">
                         <label>
                           <input type="checkbox" checked={selected.has(doc.id)} onChange={() => toggleSelected(doc.id)} />
-                          <span>{doc.name}</span>
+                          <span translate="no">{doc.name}</span>
                         </label>
                         <span style={{ background: color.bg, color: color.color }}>{doc.status || 'Ready'}</span>
                       </div>
@@ -297,7 +297,7 @@ function DocumentDepositoryPage({ documents = [], setCandTab, send, archiveDocum
                     return (
                       <tr key={doc.id} style={{ background: selected.has(doc.id) ? '#f2f6ff' : '#f2f6ff' }}>
                         <td style={{ padding: '14px 20px', borderBottom: '1px solid #dbe4f7' }}>
-                          <div style={{ fontSize: 14, fontWeight: 800, color: '#111a33' }}>{doc.name}</div>
+                          <div style={{ fontSize: 14, fontWeight: 800, color: '#111a33' }} translate="no">{doc.name}</div>
                           <div style={{ fontSize: 12, color: '#5a6a8f', marginTop: 2 }}>{typeLabel(doc.type)}{doc.linkedSchool ? ` · ${doc.linkedSchool}` : ''} · v{doc.version || 1}</div>
                         </td>
                         <td style={{ textAlign: 'center', borderBottom: '1px solid #dbe4f7' }}><input type="checkbox" checked={selected.has(doc.id)} onChange={() => toggleSelected(doc.id)} /></td>
@@ -1489,7 +1489,7 @@ export default function CandidatePortal(props) {
         >
           {content}
         </ChatShell>
-        {showHelp && <HelpModal authToken={authToken} sessionId={sessionId} onClose={() => setShowHelp(false)} />}
+        {showHelp && <HelpModal authToken={authToken} sessionId={sessionId} language={language} onClose={() => setShowHelp(false)} />}
       </>
     );
   }

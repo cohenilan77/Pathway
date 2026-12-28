@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useDialog } from '../../lib/useDialog.js';
 import { renderFormattedText } from '../../lib/formatText.jsx';
 
-export default function HelpModal({ authToken, sessionId, onClose }) {
+export default function HelpModal({ authToken, sessionId, language, onClose }) {
   const [text, setText] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -14,7 +14,7 @@ export default function HelpModal({ authToken, sessionId, onClose }) {
     fetch('/api/help', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}) },
-      body: JSON.stringify({ conversationId: sessionId }),
+      body: JSON.stringify({ conversationId: sessionId, language }),
     })
       .then(res => res.json())
       .then(data => {
@@ -25,7 +25,7 @@ export default function HelpModal({ authToken, sessionId, onClose }) {
       .catch(() => { if (!cancelled) setError(true); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [authToken, sessionId]);
+  }, [authToken, sessionId, language]);
 
   const dialog = useDialog(onClose);
 

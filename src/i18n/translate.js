@@ -24,7 +24,9 @@ export function translator({ words, patterns = [] }) {
     if (known.has(upper(text))) return lower(known.get(upper(text)));
     for (const [pattern, write] of patterns) {
       const match = pattern.exec(text);
-      if (match) return write(part => find(part) ?? part, ...match.slice(1));
+      // A pattern may still say it does not know this text.
+      const said = match && write(part => find(part) ?? part, ...match.slice(1));
+      if (said != null) return said;
     }
     const ended = /^(.+)\.$/.exec(text);
     return ended && known.has(ended[1]) ? `${known.get(ended[1])}.` : null;
@@ -118,6 +120,12 @@ export const packNow = language => loaded[language] || null;
 export async function loadPack(language) {
   if (PACKS[language] && !loaded[language]) loaded[language] = (await PACKS[language]()).default;
   return packNow(language);
+}
+
+// For the browser's own question boxes, which are not part of the page.
+export function sayIn(language, text) {
+  const pack = packNow(language);
+  return (pack && translator(pack)(text)) || text;
 }
 
 // Before the first screen is drawn, so a reload never shows English first. A

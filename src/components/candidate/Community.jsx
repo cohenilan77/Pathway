@@ -233,7 +233,7 @@ function CommunityFeed({ groupId, group, messages, onSendMessage, sending, curre
                     {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                   </span>
                 </div>
-                <div style={{
+                <div translate="no" style={{
                   fontSize: '13.5px',
                   color: ownMessage ? '#fff' : '#111a33',
                   lineHeight: 1.55,

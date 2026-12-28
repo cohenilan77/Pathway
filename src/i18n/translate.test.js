@@ -59,3 +59,26 @@ test('what students and the AI write is left alone', () => {
 test('the words put in the box for a change are recognised in every language', () => {
   for (const language of ['English', 'Spanish', 'Hebrew']) assert.ok(asksStoryChange(`${changeStoryText(language)}el título`));
 });
+
+test('every reason the scoring can give is in the Spanish list', async () => {
+  const { readFileSync } = await import('node:fs');
+  const code = readFileSync(new URL('../../lib/kpi-engine.js', import.meta.url), 'utf8');
+  const fill = { gpa: '3.6', testScore: '690', years: '41', 'facts.track': 'MBA', dimensionName: 'Testing' };
+  const reasons = [...code.matchAll(/(['`])([A-Z$][^'`\n]{2,40} — [^'`\n]+ — [^'`\n]+)\1/g)]
+    .map(match => match[2].replace(/\$\{([^}]+)\}/g, (_, name) => fill[name] || (/testType \|\|/.test(name) ? 'Your test' : 'GMAT')));
+  assert.ok(reasons.length > 70, `${reasons.length} found`);
+  assert.deepEqual(reasons.filter(text => t(text) == null), []);
+});
+
+test('the names of what is scored, and of the plans, are in the Spanish list', async () => {
+  const { TRACK_CONFIG, trackConfig } = await import('../trackConfig.js');
+  const tracks = Object.entries(TRACK_CONFIG || trackConfig || {}).filter(([name]) => !/under/i.test(name));
+  assert.ok(tracks.length > 2);
+  const names = tracks.flatMap(([, track]) => [track.scoreLabel, track.docLabel, ...track.kpis.map(item => item[1])]);
+  const plans = ['free', 'ai', 'ai_strategy'].flatMap(id => getPlan(id).features);
+  assert.deepEqual([...names, ...plans].filter(text => t(text) == null), []);
+});
+
+test('a message a student might type is not changed by a pattern', () => {
+  for (const text of ['Tech — I like it — because it is fun', 'Choose me', 'Hello everyone', 'Is Oxford good?']) assert.equal(t(text), null, text);
+});

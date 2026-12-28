@@ -1,4 +1,7 @@
-// Spanish. The Advisor screen: menu, goal line, chat, cards, Progress and bell.
+// Spanish. This file has the Advisor screen: menu, goal line, chat, cards,
+// Progress and bell. The other screens are in es-pages.js.
+import { patterns as pagePatterns, words as pageWords } from './es-pages.js';
+
 const MONTHS = { January: 'enero', February: 'febrero', March: 'marzo', April: 'abril', May: 'mayo', June: 'junio', July: 'julio', August: 'agosto', September: 'septiembre', October: 'octubre', November: 'noviembre', December: 'diciembre',
   Jan: 'ene', Feb: 'feb', Mar: 'mar', Apr: 'abr', Jun: 'jun', Jul: 'jul', Aug: 'ago', Sep: 'sep', Sept: 'sep', Oct: 'oct', Nov: 'nov', Dec: 'dic',
   Monday: 'Lunes', Tuesday: 'Martes', Wednesday: 'Miércoles', Thursday: 'Jueves', Friday: 'Viernes', Saturday: 'Sábado', Sunday: 'Domingo' };
@@ -116,7 +119,7 @@ const patterns = [
   [/^Goal: ([^,]+)(?:, (.+))?$/, (t, degree, when) => `Objetivo: ${t(degree)}${when ? `, ${low(t(when))}` : ''}`],
   [/^Now: (.+), step (\d) of (\d)$/, (t, doing, at, all) => `Ahora: ${low(t(doing))}, paso ${at} de ${all}`],
   [/^(.+)\. Step (\d) of (\d)\.$/, (t, doing, at, all) => `${t(doing)}. Paso ${at} de ${all}.`],
-  [/^Fix note (\d+) of (\d+)$/, (t, at, all) => `Corrige la nota ${at} de ${all}`],
+  [/^[Ff]ix note (\d+) of (\d+)$/, (t, at, all) => `Corrige la nota ${at} de ${all}`],
   [/^(\d+) unread$/, (t, count) => `${count} sin leer`],
   [/^Reminders: (\d+) due, (\d+) coming up(?:, (\d+) new updates)?$/, (t, due, soon, news) => `Recordatorios: ${due} para ahora, ${soon} próximos${news ? `, ${n(news, 'novedad', 'novedades')}` : ''}`],
   [/^Reminder set: (.+)\. You can turn it off in the bell\.$/, (t, when) => `Recordatorio: ${t(when)}. Puedes desactivarlo en la campana.`],
@@ -168,4 +171,4 @@ const patterns = [
   [/^([^:]{2,30}): (.+)\. Change in chat$/, (t, what, value) => `${t(what)}: ${t(value)}. Cambiar en el chat`],
 ];
 
-export default { code: 'es', words, patterns };
+export default { code: 'es', words: { ...pageWords, ...words }, patterns: [...patterns, ...pagePatterns] };

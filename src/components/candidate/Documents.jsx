@@ -427,7 +427,7 @@ export default function Documents({ docTab, setDocTab, cvText, setCvText, cvFile
                     <div className="pw-sim-list-row" key={school} style={{ background: '#ffffff', borderRadius: 16, border: '1px solid #e3ebfa', padding: '18px 22px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 14 }}>
                       <div>
                         <div style={{ fontSize: 15, fontWeight: 700, color: '#111a33' }}>{school}</div>
-                        <div style={{ fontSize: 12, color: '#8b97b8' }}>{essays[school].text.trim().split(/\s+/).filter(Boolean).length} words</div>
+                        <div style={{ fontSize: 12, color: '#8b97b8' }}>{`${essays[school].text.trim().split(/\s+/).filter(Boolean).length} words`}</div>
                       </div>
                   <div className="pw-sim-actions" style={{ display: 'flex', gap: 8 }}>
                         <button onClick={() => selectEssaySchool(school)}
@@ -557,7 +557,7 @@ export default function Documents({ docTab, setDocTab, cvText, setCvText, cvFile
                   <div style={{ background: '#ffffff', borderRadius: 16, border: '1px solid #e3ebfa', padding: 22 }}>
                     <textarea value={narrativeEdit} onChange={e => setNarrativeEdit(e.target.value)} rows={8}
                       style={{ width: '100%', fontFamily: 'inherit', fontSize: 14, lineHeight: 1.6, color: '#38456b', border: '1.5px solid #e3ebfa', borderRadius: 12, padding: 14, resize: 'vertical' }} />
-                    <div style={{ fontSize: 12, color: '#8b97b8', marginTop: 6 }}>{narrativeEdit.trim().length} / {NARRATIVE_TEXT_MAX} characters (minimum {NARRATIVE_TEXT_MIN})</div>
+                    <div style={{ fontSize: 12, color: '#8b97b8', marginTop: 6 }}>{narrativeEdit.trim().length} / {`${NARRATIVE_TEXT_MAX} characters (minimum ${NARRATIVE_TEXT_MIN})`}</div>
                     <div style={{ display: 'flex', gap: 10, marginTop: 14 }}>
                       <button onClick={saveNarrativeEdit} disabled={savingNarrative}
                         style={{ background: 'linear-gradient(135deg,#3a63ff,#6d8cff)', color: '#f2f6ff', border: 'none', borderRadius: 12, padding: '10px 20px', fontSize: 13, fontWeight: 700, cursor: savingNarrative ? 'not-allowed' : 'pointer', fontFamily: 'inherit', opacity: savingNarrative ? 0.6 : 1 }}>

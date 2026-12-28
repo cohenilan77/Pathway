@@ -1,6 +1,7 @@
 import { createAnthropicClient } from '../lib/anthropic-client.js';
 import { requireAiAccess } from '../lib/ai-access.js';
 import { recordUsage } from '../lib/usage.js';
+import { LANGUAGES } from '../src/constants.js';
 import { traced } from '../lib/ai-call.js';
 const MODEL = 'claude-haiku-4-5-20251001';
 
@@ -37,7 +38,7 @@ async function handler(req, res) {
     const response = await client.messages.create({
       model: MODEL,
       max_tokens: 700,
-      system: 'You are a concise product guide for the Pathway admissions platform. Using ONLY the facts given, produce a short summary the user can scan in seconds. For each pipeline step and each tab, give one short line in the format "Name — what to do; goal: why it matters." Use plain text only — no markdown, no asterisks, no bold. Use a dash for bullets. Group into two sections with plain text headers: "YOUR 7-STEP PROCESS" and "PORTAL TABS".',
+      system: 'You are a concise product guide for the Pathway admissions platform. Using ONLY the facts given, produce a short summary the user can scan in seconds. For each pipeline step and each tab, give one short line in the format "Name — what to do; goal: why it matters." Use plain text only — no markdown, no asterisks, no bold. Use a dash for bullets. Group into two sections with plain text headers: "YOUR 7-STEP PROCESS" and "PORTAL TABS".' + (LANGUAGES.includes(req.body?.language) && req.body.language !== 'English' ? ` Write everything, including the two headers, in ${req.body.language}.` : ''),
       messages: [{ role: 'user', content: PLATFORM_FACTS }],
     });
 

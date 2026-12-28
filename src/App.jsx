@@ -8,6 +8,7 @@ import CandidatePortal from './components/candidate/CandidatePortal.jsx';
 import AdminPortal from './components/admin/AdminPortal.jsx';
 import ContactModal from './components/ContactModal.jsx';
 import { LANGUAGES } from './constants.js';
+import { sayIn } from './i18n/translate.js';
 import { normalizeProgramList } from '../lib/program-normalizer.js';
 import { storyAsk } from '../lib/story.js';
 import { buildProfileSourceBundle } from '../lib/profile-source-bundle.js';
@@ -1018,7 +1019,7 @@ export default function App() {
         new Promise(resolve => setTimeout(() => resolve('failed'), 5000)),
       ]);
       if (status !== 'saved' && status !== 'signed-out'
-        && !window.confirm('Your latest changes have not been saved. Sign out anyway?')) return;
+        && !window.confirm(sayIn(language, 'Your latest changes have not been saved. Sign out anyway?'))) return;
       sessionSaver.forget();
       fetch('/api/logout', {
         method: 'POST',
@@ -1068,7 +1069,7 @@ export default function App() {
     const keeps = journey && newSessionKeeps({ plan, scores, trackKey });
     const trialNote = plan === 'free' && scores ? ' Your free analysis has been used, so a new one needs a paid plan.' : '';
     // The new menu asks in its own words before it calls this.
-    const confirmed = options?.confirmed === true || window.confirm(journey ? newSessionText(keeps)
+    const confirmed = options?.confirmed === true || window.confirm(journey ? sayIn(language, newSessionText(keeps))
       : `Start a new session? This will clear your chat, profile, scores, school matches, documents, tasks, essays, and saved analysis.${trialNote}`);
     if (!confirmed) return;
     // Anything still on its way belongs to the session being left.

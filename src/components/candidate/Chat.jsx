@@ -164,7 +164,7 @@ const OPTIONS_PATTERN = /→\s*(.+)$/;
               {messages.filter(m => m.senderRole !== 'system' && m.senderRole !== 'ai' && m.channel !== 'advisor').map((m) => (
                 m.senderRole === 'candidate' ? (
                   <div key={m.id} style={{ alignSelf: 'flex-end', background: 'linear-gradient(135deg,#3a63ff,#6d8cff)', color: '#f2f6ff', borderRadius: '18px 18px 6px 18px', padding: '14px 19px', fontSize: 14.5, lineHeight: 1.55, maxWidth: '82%', whiteSpace: 'pre-wrap', boxShadow: '0 10px 22px rgba(58,99,255,.28)' }}>
-                    <bdi style={{ display: 'block', unicodeBidi: 'plaintext' }}>{m.text}</bdi>
+                    <bdi translate="no" style={{ display: 'block', unicodeBidi: 'plaintext' }}>{m.text}</bdi>
                     {m.sentAt && <bdi style={{ display: 'block', fontSize: 12, opacity: 0.75, marginTop: 6 }}>{formatChatDate(m.sentAt, language)}</bdi>}
                   </div>
                 ) : (
@@ -172,7 +172,7 @@ const OPTIONS_PATTERN = /→\s*(.+)$/;
                     const parsed = parseOptions(m.text);
                     return (
                       <div key={m.id} style={{ alignSelf: 'flex-start', background: '#eef4ff', border: '1px solid #dbe4f7', borderRadius: '6px 18px 18px 18px', padding: '16px 19px', fontSize: 14.5, lineHeight: 1.62, color: '#38456b', whiteSpace: 'pre-wrap', maxWidth: '90%' }}>
-                        <bdi style={{ display: 'block', unicodeBidi: 'plaintext' }}>{parsed ? parsed.mainText : m.text}</bdi>
+                        <bdi translate="no" style={{ display: 'block', unicodeBidi: 'plaintext' }}>{parsed ? parsed.mainText : m.text}</bdi>
                         {parsed && (
                           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
                             {parsed.options.map((opt) => (
