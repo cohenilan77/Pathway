@@ -9,6 +9,7 @@ import { normalizeProgramList } from '../lib/program-normalizer.js';
 import { getCandidateClock } from '../lib/candidate-clock.js';
 import { getUserAssignments } from '../lib/assignments.js';
 import { openPlanRequest } from '../lib/plan-requests.js';
+import { instantPlans } from '../lib/instant-plans.js';
 import { isUndergradProfile, scoresAreStale, recomputeUndergradScores } from '../lib/undergrad/recompute-scores.js';
 import { traced } from '../lib/ai-call.js';
 import { applyDrafts } from '../lib/draft-versions.js';
@@ -273,6 +274,7 @@ async function handleSession(req, res) {
       user: publicUser(user),
       data,
       planRequest,
+      instantPlans: instantPlans(),
       strategist: consultant?.name || '',
       journey,
       assignmentStats: {

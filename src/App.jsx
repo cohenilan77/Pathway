@@ -385,6 +385,12 @@ function loadAiConfig() {
   } catch { return null; }
 }
 
+const PLAN_CHOSEN = {
+  free: 'You are on the Free plan.',
+  ai: 'AI is your plan. Workspace, essays and Community are open.',
+  ai_strategy: 'AI + Strategy is your plan. Everything is open, including Live Chat.',
+};
+
 function loadPlan() {
   try {
     const s = localStorage.getItem('pathway_plan');
@@ -545,7 +551,10 @@ export default function App() {
   const [showCvModal, setShowCvModal] = useState(false);
   const [showContactModal, setShowContactModal] = useState(false);
   // The candidate's own open plan request, and their strategist's name.
-  const [planRequest, setPlanRequest] = useState(null);
+  const [openRequest, setPlanRequest] = useState(null);
+  // Where choosing a plan switches it on, there is nothing to ask for or wait for.
+  const [instantPlans, setInstantPlans] = useState(false);
+  const planRequest = instantPlans ? null : openRequest;
   const [strategist, setStrategist] = useState('');
   const [cvDraft, setCvDraft] = useState('');
   const [cvFileTextDraft, setCvFileTextDraft] = useState('');
@@ -654,6 +663,7 @@ export default function App() {
     else localStorage.removeItem('pathway_auth');
   }, []);
 
+  const planChosenAt = useRef(0);
   // The plan as the server has it now, for a page that was already open.
   const followPlan = useCallback((token, nextPlan, request, name) => {
     setPlanState(nextPlan);
@@ -711,13 +721,14 @@ export default function App() {
           return;
         }
         if (!res.ok) throw new Error('unavailable');
-        const { data: serverData, user, planRequest: openRequest, strategist: assigned } = await res.json();
+        const { data: serverData, user, planRequest: savedRequest, strategist: assigned, instantPlans: instant } = await res.json();
         if (cancelled) return;
         // Anything typed here that never reached the server is put back first.
         unsavedRef.current = user?.id && user.role !== 'admin' && user.role !== 'consultant' ? unsavedStore(user.id) : null;
         const { data, restored } = unsavedRef.current ? withUnsaved(serverData, unsavedRef.current) : { data: serverData, restored: null };
         setLoadFailed(false);
-        setPlanRequest(openRequest || null);
+        setPlanRequest(savedRequest || null);
+        setInstantPlans(!!instant);
         setStrategist(assigned || '');
         if (user) {
           setAuth({ token: auth.token, user });
@@ -753,7 +764,7 @@ export default function App() {
           undergrad: data?.undergrad,
           plan: user?.plan || 'free',
           step: usesNewJourney(getTrackConfig(loadedProfile || {}).key)
-            ? nextStep({ ...savedView(data || {}), profile: loadedProfile, plan: user?.plan || 'free', planRequest: openRequest }) : undefined,
+            ? nextStep({ ...savedView(data || {}), profile: loadedProfile, plan: user?.plan || 'free', planRequest: instant ? null : savedRequest, instantPlans: !!instant }) : undefined,
         });
         setChat(returnMessage ? [...loadedChat, { role: 'ai', channel: 'web', text: returnMessage }] : loadedChat);
         // Nothing was left unfinished on the day the new plan starts.
@@ -835,7 +846,7 @@ export default function App() {
   // logout, the two-minute activity window expires and offline routing resumes.
   useEffect(() => {
     if (screen !== 'candidate' || !auth?.token) return undefined;
-    const heartbeat = () => fetch('/api/activity', {
+    const heartbeat = () => { const asked = Date.now(); return fetch('/api/activity', {
       method: 'POST',
       headers: { Authorization: `Bearer ${auth.token}` },
     })
@@ -843,9 +854,10 @@ export default function App() {
       .then(body => {
         if (stopped || !body) return;
         if (body.unread) setStrategistUnread(body.unread);
-        if (body.plan) followPlan(auth.token, body.plan, body.planRequest, body.strategist);
+        // An answer asked for before a plan was chosen here is already out of date.
+        if (body.plan && asked > planChosenAt.current) followPlan(auth.token, body.plan, body.planRequest, body.strategist);
       })
-      .catch(() => {});
+      .catch(() => {}); };
     let stopped = false;
     heartbeat();
     const interval = setInterval(heartbeat, 60_000);
@@ -2332,6 +2344,33 @@ export default function App() {
     }
   }, [sessionHydrated, hydratedToken, auth?.token, profile, plan, strategist]);
 
+  const choosing = useRef(false);
+  const choosePlan = useCallback(async (key) => {
+    if (choosing.current || !auth?.token) return false;
+    choosing.current = true;
+    try {
+      const res = await fetch('/api/choose-plan', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${auth.token}` },
+        body: JSON.stringify({ plan: key }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || !body.plan) throw new Error(body.error || '');
+      planChosenAt.current = Date.now();
+      followPlan(auth.token, body.plan, null);
+      showToast(PLAN_CHOSEN[body.plan]);
+      return true;
+    } catch (error) {
+      showToast(error.message && !/fetch|network|load failed/i.test(error.message) ? error.message : 'The plan was not changed. Please try again.');
+      return false;
+    } finally { choosing.current = false; }
+  }, [auth?.token, followPlan, showToast]);
+  // Every plan button comes through here: a plan is chosen or asked for, and
+  // anything else opens the contact window.
+  const contactOrChoose = useCallback((target) => {
+    if (instantPlans && PLAN_CHOSEN[target]) choosePlan(target);
+    else setShowContactModal(target);
+  }, [instantPlans, choosePlan]);
+
   const startStory = useCallback(() => {
     setResumedQuestion(false);
     setChat(prev => {
@@ -2490,7 +2529,7 @@ export default function App() {
     essayQuestion, setEssayQuestion,
     essays, documents, setDocuments, archiveDocument, saveDocument, saveEssayToDocuments, saveCvToDocuments, interviews,
     showCvModal, setShowCvModal,
-    showContactModal, setShowContactModal,
+    showContactModal, setShowContactModal: contactOrChoose, instantPlans, choosePlan,
     cvDraft, setCvDraft,
     aiConfig, setAiConfig,
     plan,

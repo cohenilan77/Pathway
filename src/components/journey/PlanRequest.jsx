@@ -5,7 +5,7 @@ import PaymentCard from '../platform/PaymentCard.jsx';
 import { requestLine } from '../../../lib/next-step.js';
 import { sendPlanRequest } from '../../../lib/send-plan-request.js';
 
-export default function PlanRequest({ schools, mba, request, token, name, email, program, missingDates, onSent, onDates, onCompare, onLater, startOpen }) {
+export default function PlanRequest({ schools, mba, request, token, name, email, program, missingDates, onSent, onDates, onCompare, onLater, startOpen, onChoose }) {
   const [step, setStep] = useState(startOpen ? 'confirm' : 'offer');
   const sending = useRef(false);
 
@@ -32,6 +32,29 @@ export default function PlanRequest({ schools, mba, request, token, name, email,
           <button type="button" className="pp-link" onClick={onCompare}>Compare plans</button>
         </div>
       </section>
+    );
+  }
+  if (onChoose) {
+    const choose = async () => {
+      if (sending.current) return;
+      sending.current = true;
+      setStep('sending');
+      const chosen = await onChoose('ai');
+      sending.current = false;
+      if (!chosen) setStep('failed');
+    };
+    return (
+      <PaymentCard schools={[]} mba={mba} footer={(
+        <>
+          <p className="pp-note">It opens at once. Nothing is charged on this test version.</p>
+          {step === 'failed' && <p className="pj-failed" role="alert">The plan was not changed. Try again.</p>}
+          <div className="pp-row">
+            <button type="button" className="pp-btn pp-primary" disabled={step === 'sending'} onClick={choose}>{step === 'sending' ? 'Opening…' : step === 'failed' ? 'Try again' : 'Choose AI plan'}</button>
+            <button type="button" className="pp-btn" onClick={onCompare}>Compare plans</button>
+            <button type="button" className="pp-link" onClick={onLater}>Not now</button>
+          </div>
+        </>
+      )} />
     );
   }
   const offer = step === 'offer';

@@ -64,7 +64,7 @@ export default function EssaySheet(props) {
           <EssayExample />
           <p>{`AI plan: ${ai.price} ${ai.priceSuffix}, ${ai.period}.`}</p>
           {planRequest && <p role="status">{requestLine(planRequest)}</p>}
-          <div className="pp-row"><button type="button" className="pp-btn pp-primary" onClick={planRequest ? onClose : onPlan}>{planRequest ? 'Back to the chat' : 'Request AI plan'}</button></div>
+          <div className="pp-row"><button type="button" className="pp-btn pp-primary" onClick={planRequest ? onClose : props.instantPlans ? () => props.choosePlan('ai') : onPlan}>{planRequest ? 'Back to the chat' : props.instantPlans ? 'Choose AI plan' : 'Request AI plan'}</button></div>
         </div>
       </section>
     );

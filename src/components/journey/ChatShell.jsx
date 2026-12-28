@@ -69,7 +69,8 @@ export default function ChatShell(props) {
     if (step.id === 'notes') { openEssays(step.school); return; }
     // What happens in the chat is done there.
     if (!onAdvisor && (step.request || step.story || step.message || step.cv || ['advisor', 'schools', 'plan'].includes(step.tab))) setCandTab('advisor');
-    if (step.request === 'ai') { openPlan(); return; }
+    // With no schools chosen there is no plan card in the chat to open.
+    if (step.request === 'ai' && chosenSchools?.length) { openPlan(); return; }
     if (step.request) { setShowContactModal(step.request); return; }
     if (step.story) { startStory(); focusInput(); return; }
     if (step.message) { send(step.message); return; }
@@ -154,7 +155,7 @@ export default function ChatShell(props) {
       ? <div className="pj-later"><p className="pp-note">Your work is saved.</p><button type="button" className="pj-link" onClick={openPlan}>See the AI plan</button></div>
       : <PlanRequest key={askPlan} startOpen={askPlan > 0} schools={chosenSchools} mba={String(profile?.degree || '').toUpperCase() === 'MBA'} request={planRequest}
           token={authToken} name={profile?.name || authUser?.name} email={authUser?.email || profile?.email} program={profile?.degree}
-          missingDates={chosenSchools.filter(school => !dates[school]).length} onSent={setPlanRequest} onDates={addDates} onCompare={() => onNav('settings')}
+          missingDates={chosenSchools.filter(school => !dates[school]).length} onChoose={props.instantPlans ? props.choosePlan : undefined} onSent={setPlanRequest} onDates={addDates} onCompare={() => onNav('settings')}
           onLater={() => setProfile(prev => ({ ...(prev || {}), paymentDismissed: chat.length }))} />;
 
   // Once the story has been asked for, a button for it would only repeat the message.

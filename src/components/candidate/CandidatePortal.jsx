@@ -31,7 +31,7 @@ import { activeReminders } from '../../../lib/undergrad/candidate-view.js';
 import { getTrackConfig } from '../../trackConfig.js';
 import { estimatePracticeScore } from '../../lib/testScoring.js';
 import { undergradProfileStage } from '../../../lib/undergrad-profile.js';
-import { getPlan, planName, planRequiredMessage, planWaitingMessage } from '../../../lib/plan-catalog.js';
+import { getPlan, planName, planChooseMessage, planRequiredMessage, planWaitingMessage } from '../../../lib/plan-catalog.js';
 import { undergradGradeConfig } from '../../../lib/undergrad/profile-temperature.js';
 
 const UNDERGRAD_DISCLAIMER = 'This is coaching guidance, not an admissions guarantee.';
@@ -1257,7 +1257,7 @@ export default function CandidatePortal(props) {
       const needed = key === 'chat' ? 'ai_strategy' : 'ai';
       const label = navItems.find(item => item.key === key)?.label;
       const waiting = waitingRequest(props.planRequest, currentPlan);
-      showToast(waiting && planRank(waiting.plan) >= planRank(needed) ? planWaitingMessage(waiting.plan, label) : planRequiredMessage(needed, label));
+      showToast(waiting && planRank(waiting.plan) >= planRank(needed) ? planWaitingMessage(waiting.plan, label) : props.instantPlans ? planChooseMessage(needed, label) : planRequiredMessage(needed, label));
       return;
     }
     // "Workspace" is a nav grouping, not a page of its own — land on its
