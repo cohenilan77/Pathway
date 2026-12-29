@@ -27,7 +27,7 @@ export function Due({ row, name, reminder, onSave, onRemoveReminder }) {
         <input type="date" aria-label={`Due date for ${name}`} value={value} onChange={event => setValue(event.target.value)} autoFocus />
         <button type="submit" className="pp-link" disabled={saving || !value}>Save</button>
         {row.due && <button type="button" className="pp-link" disabled={saving} onClick={() => save('')}>Remove date</button>}
-        <button type="button" className="pp-link" onClick={() => setEditing(false)}>Close</button>
+        <button type="button" className="pp-link" data-close onClick={() => setEditing(false)}>Close</button>
         {reminder
           ? <small>{`Reminder ${new Date(reminder.dueAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}. `}<button type="button" className="pp-link" onClick={() => onRemoveReminder(reminder.id)}>Remove reminder</button></small>
           : <small>{row.due ? 'No reminder for this date.' : 'A reminder is set 7 days before.'}</small>}

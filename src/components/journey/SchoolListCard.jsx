@@ -5,10 +5,11 @@ import { schoolRows, sharedReasons, shortNames, startingRows, visibleSchools, wo
 import { excludedFrom, listMissesPlaces, placeOf, statedPlaces } from '../../../lib/exclusions.js';
 import { listForPlaces, placesKey, placesLabel } from '../../../lib/school-places.js';
 import { MIN_GENERATED_PROGRAMS } from '../../../lib/program-validation.js';
-import { dateChange, dateReminder, followChoice, reminderForDate, schoolDates } from '../../../lib/planner.js';
+import { isSent, dateChange, dateReminder, followChoice, reminderForDate, schoolDates } from '../../../lib/planner.js';
 import { removeReminder } from '../../../lib/reminders.js';
 import { Due } from '../platform/SchoolsScreen.jsx';
 import { OkIcon } from '../platform/icons.jsx';
+import { SCHOOL_COLOURS } from '../../../lib/school-progress.js';
 
 const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
@@ -64,7 +65,7 @@ export default function SchoolListCard({ programs, chosenSchools, profile, essay
     else { onSave(selected); onPicks([]); }
   };
   const saveDate = async (name, value, previous) => {
-    setReminders(items => reminderForDate(items, name, value || null, previous));
+    if (!isSent(planner, name)) setReminders(items => reminderForDate(items, name, value || null, previous));
     await savePlanner(dateChange(name, value));
   };
 
@@ -79,7 +80,7 @@ export default function SchoolListCard({ programs, chosenSchools, profile, essay
     const meta = [item.fit != null && `Fit ${item.fit}`, item.admitRate != null && item.admitRateSource && `Admits ${item.admitRate}%`,
       !choosing && item.draftWords > 0 && `Essay ${count(item.draftWords, 'word')}`].filter(Boolean);
     return (
-      <li key={item.name} data-on={(choosing && on) || undefined}>
+      <li key={item.name} data-on={(choosing && on) || undefined} data-colour={choosing && on ? SCHOOL_COLOURS[selected.indexOf(item.name) % SCHOOL_COLOURS.length] : undefined}>
         <div className="pj-school">
           <button type="button" className="pj-school-name" aria-expanded={expanded} onClick={() => setOpen(expanded ? null : item.name)}>
             <svg className="pp-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
@@ -164,7 +165,7 @@ export default function SchoolListCard({ programs, chosenSchools, profile, essay
         <>
           <p className="pj-caveat">Add the date each application is due, and you get a reminder a week before.</p>
           <div className="pj-row">
-            <button type="button" className="pj-link" onClick={() => setEditing([...chosenSchools])}>Change</button>
+            <button type="button" className="pj-link" data-change onClick={() => setEditing([...chosenSchools])}>Change</button>
             {onEssays && <button type="button" className="pj-link" onClick={() => onEssays()}>{essaysLocked ? 'See example essay feedback' : 'Write an essay'}</button>}
           </div>
         </>

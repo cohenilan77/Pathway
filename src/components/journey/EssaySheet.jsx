@@ -10,17 +10,21 @@ import { requestLine } from '../../../lib/next-step.js';
 import '../platform/platform.css';
 
 // What can be done with a note, in the words used here.
-const actionsFor = (note, hint) => (note.done?.kind === 'kept'
+const actionsFor = (note, hint, canAnswer) => (canAnswer && !note.done && !(note.replacement && note.found)
+  ? [{ label: 'Answer in the chat', type: 'note-answer', index: note.index }, { label: 'Keep mine', type: 'note-keep', index: note.index }]
+  : note.done?.kind === 'kept'
   ? [{ label: 'Undo', type: 'note-reopen', index: note.index }]
   : hint.actions.map(action => (action.label === 'Keep it' ? { ...action, label: 'Keep mine' } : action)));
 
 export default function EssaySheet(props) {
   const { locked, planRequest, onPlan, onClose, essayText, setEssayText, essaySchool, essayQuestion, setEssays, essays, essayReview, setEssayReview,
-    chosenSchools, essayWork, reviewInChat, stopReview, saveStatus, draftConflicts, resolveDraft, showToast, chat, cvText, narrativeText, refreshSession } = props;
+    chosenSchools, essayWork, reviewInChat, stopReview, saveStatus, draftConflicts, resolveDraft, showToast, chat, cvText, narrativeText, refreshSession,
+    // Beside the chat: its colour, the school's short name, its days and what an answer in the chat does.
+    dock, colour, dockName, dockDays, onAnswer, onBack } = props;
   const [noteIndex, setNoteIndex] = useState(null);
   const closeRef = useRef(null);
   const boxRef = useRef(null);
-  useEffect(() => { closeRef.current?.focus(); }, []);
+  useEffect(() => { closeRef.current?.focus({ preventScroll: true }); }, []);
   useEffect(() => { setNoteIndex(null); }, [essaySchool, essayReview?.reviewedAt]);
 
   // A tab opened earlier shows what was written since, before anything is typed here.
@@ -33,10 +37,20 @@ export default function EssaySheet(props) {
     return () => { document.removeEventListener('visibilitychange', look); window.removeEventListener('focus', look); };
   }, [locked]);
 
-  const head = (
+  const status = locked ? '' : saveStatus === 'saved' ? 'Saved' : saveStatus === 'saving' ? 'Saving…' : 'Not saved yet. Your text is kept on this device.';
+  const frame = dock ? { className: 'pj-sheet pj-dock pp', role: 'region', 'data-colour': colour } : { className: 'pj-sheet pp', role: 'dialog' };
+  const head = dock ? (
+    <header className="pj-dock-head">
+      {onBack && <button type="button" className="pj-x" aria-label="Back to the school" onClick={onBack}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button>}
+      <h2>{dockName ? <><span translate="no">{dockName}</span>{' '}<span>essay</span></> : 'Essays'}</h2>
+      {dockDays != null && <span className="pj-pill">{`${dockDays} day${dockDays === 1 ? '' : 's'}`}</span>}
+      <span className="pj-dock-status" role="status" data-calm={/^(saved|saving)$/.test(saveStatus) || undefined}>{status}</span>
+      <button ref={closeRef} type="button" className="pj-x" aria-label="Close" onClick={onClose}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
+    </header>
+  ) : (
     <header className="pj-sheet-head">
       <h2>Essays</h2>
-      <span role="status">{locked ? '' : saveStatus === 'saved' ? 'Saved' : saveStatus === 'saving' ? 'Saving…' : 'Not saved yet. Your text is kept on this device.'}</span>
+      <span role="status">{status}</span>
       <button ref={closeRef} type="button" className="pj-btn" onClick={onClose}>Close</button>
     </header>
   );
@@ -50,14 +64,26 @@ export default function EssaySheet(props) {
   // column the note sits at the top of the page, so the page goes there.
   useEffect(() => {
     if (openIndex < 0 || document.activeElement?.id === 'pp-essay') return;
-    if (window.matchMedia('(max-width:1100px)').matches) boxRef.current?.querySelector('.pp-page')?.scrollTo(0, 0);
+    if (dock || window.matchMedia('(max-width:1100px)').matches) boxRef.current?.querySelector('.pp-page')?.scrollTo(0, 0);
     else boxRef.current?.querySelector('mark.pp-picked')?.scrollIntoView({ block: 'nearest' });
   }, [openIndex]);
+
+  // An answer just given in the chat is shown where it went.
+  const answeredAt = Math.max(0, ...notes.filter(item => item.done?.kind === 'answered').map(item => item.done.when || 0));
+  useEffect(() => {
+    if (!dock || !answeredAt || Date.now() - answeredAt > 5000) return undefined;
+    const timer = setTimeout(() => {
+      const marks = [...(boxRef.current?.querySelectorAll('mark.pj-added') || [])];
+      const latest = notes.find(item => item.done?.when === answeredAt)?.done.text?.trim();
+      (marks.find(mark => mark.textContent === latest) || marks.at(-1))?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }, 120);
+    return () => clearTimeout(timer);
+  }, [answeredAt]);
 
   if (locked) {
     const ai = getPlan('ai');
     return (
-      <section className="pj-sheet pp" role="dialog" aria-label="Essays">
+      <section {...frame} aria-label="Essays">
         {head}
         <div className="pj-sheet-locked">
           <p>Essay feedback opens with the AI plan. This is what a review looks like.</p>
@@ -79,7 +105,8 @@ export default function EssaySheet(props) {
   const act = (action, note) => {
     // Once dealt with, the next note opens.
     setNoteIndex(null);
-    if (action.type === 'note-keep') setEssayReview(current => withDone(current, action.index, { kind: 'kept' }));
+    if (action.type === 'note-answer') onAnswer(note);
+    else if (action.type === 'note-keep') setEssayReview(current => withDone(current, action.index, { kind: 'kept' }));
     else if (action.type === 'note-reopen') setEssayReview(current => withDone(current, action.index, null));
     else if (action.type === 'note-accept') {
       const result = acceptNote(essayText, note);
@@ -97,7 +124,7 @@ export default function EssaySheet(props) {
   const other = draftConflicts?.[`essays.${school}`];
 
   return (
-    <section className="pj-sheet pp" role="dialog" aria-label="Essays" ref={boxRef}>
+    <section {...frame} aria-label="Essays" ref={boxRef}>
       {head}
       {other && (
         <div className="pj-other" role="alert">
@@ -109,11 +136,11 @@ export default function EssaySheet(props) {
           </div>
         </div>
       )}
-      <EssaysScreen {...props} setEssayText={setDraft} sheet busy={false} analyzeEssay={reviewInChat} reviewError={null} noteIndex={openIndex} onSelectNote={setNoteIndex} noteCard={null}
+      <EssaysScreen {...props} setEssayText={setDraft} sheet dock={dock} busy={false} analyzeEssay={reviewInChat} reviewError={null} noteIndex={openIndex} onSelectNote={setNoteIndex} noteCard={null}
         work={waiting && (
           <WorkCard work={{ kind: 'essay', ...waiting }} onRetry={reviewInChat} onRestart={() => reviewInChat({ again: true })} onStop={stopReview} onSignIn={props.signOut} onContact={() => props.setShowContactModal(true)} />
         )}
-        cards={<NoteCards notes={notes} openIndex={openIndex} onOpen={setNoteIndex} actionsFor={actionsFor} onAction={act} />} />
+        cards={<NoteCards notes={notes} openIndex={openIndex} onOpen={setNoteIndex} actionsFor={(note, hint) => actionsFor(note, hint, !!onAnswer)} onAction={act} />} />
     </section>
   );
 }

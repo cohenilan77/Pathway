@@ -44,7 +44,7 @@ export default function EssaysScreen(props) {
     applySuggestion, dismissRewriteNote, essayReview, reviewError, insights, busy, sessionLoading, noteIndex, onSelectNote, noteCard, onNoteAction, onDocuments,
     // As a sheet over the chat: the draft beside its note cards, one button per
     // essay, and the wait shown as a card.
-    sheet, work, cards,
+    sheet, work, cards, dock,
   } = props;
   const textRef = useRef(null);
   const promptRef = useRef(null);
@@ -71,7 +71,7 @@ export default function EssaysScreen(props) {
   const noteRow = note => (
     <button type="button" key={note.index} aria-pressed={note.index === noteIndex} onClick={() => onSelectNote(note.index)}>
       <span dir="auto">{note.issue || note.suggestion}</span>
-      <small>{note.done ? (note.done.kind === 'accepted' ? 'Accepted' : 'Left as it is') : note.at != null ? '' : 'General note'}</small>
+      <small>{note.done ? (note.done.kind === 'accepted' ? 'Accepted' : note.done.kind === 'answered' ? 'Answered' : 'Left as it is') : note.at != null ? '' : 'General note'}</small>
     </button>
   );
   const draft = !!essayText.trim();
@@ -95,7 +95,7 @@ export default function EssaysScreen(props) {
   const openAt = () => {
     const field = textRef.current;
     if (!field || field.selectionStart !== field.selectionEnd) return;
-    const note = notes.find(item => item.at != null && field.selectionStart > item.at && field.selectionStart < item.at + item.line.length);
+    const note = notes.find(item => item.at != null && field.selectionStart > item.at && field.selectionStart < item.at + item.length);
     if (note) onSelectNote(note.index);
   };
 
@@ -127,7 +127,8 @@ export default function EssaysScreen(props) {
       <div className="pp-page">
         <h1 className="pp-vh">Essays</h1>
         <Column {...column('pj-essay-draft')}>
-        {sheet && items.length > 0 && items[0] !== '' && (
+        {/* Beside the chat the bubbles choose the school, so only other drafts need a button. */}
+        {sheet && items.length > 0 && items[0] !== '' && !(dock && items.every(name => chosen.includes(name))) && (
           <div className="pj-picks" role="group" aria-label="Choose an essay">
             {items.map(name => (
               <button type="button" key={name || 'none'} aria-pressed={name === (essaySchool || '')} onClick={() => { if (name !== essaySchool) { selectEssaySchool(name); onSelectNote(null); } }}>
@@ -171,7 +172,7 @@ export default function EssaysScreen(props) {
         )}
         <div className="pp-editor">
           <div className="pp-marks" aria-hidden="true" dir="auto">
-            {pieces.map((piece, i) => (piece.index == null ? <span key={i}>{piece.text}</span> : <mark key={i} className={piece.index === noteIndex ? 'pp-picked' : ''}>{piece.text}</mark>))}
+            {pieces.map((piece, i) => (piece.index == null ? <span key={i}>{piece.text}</span> : <mark key={i} className={piece.index === noteIndex ? 'pp-picked' : notes.find(note => note.index === piece.index)?.done ? 'pj-added' : ''}>{piece.text}</mark>))}
           </div>
           <textarea ref={textRef} id="pp-essay" rows={1} dir="auto" value={essayText} onChange={event => setEssayText(event.target.value)} onClick={openAt} placeholder="Write or paste your draft here." aria-label={`Essay draft${essaySchool ? ` for ${label(essaySchool)}` : ''}`} />
         </div>

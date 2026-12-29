@@ -388,7 +388,7 @@ function loadAiConfig() {
 
 const PLAN_CHOSEN = {
   free: 'You are on the Free plan.',
-  ai: 'AI is your plan. Workspace, essays and Community are open.',
+  ai: 'AI is your plan. Your story, essays and Community are open.',
   ai_strategy: 'AI + Strategy is your plan. Everything is open, including Live Chat.',
 };
 
@@ -2538,7 +2538,7 @@ export default function App() {
     authUser: auth?.user || null, authToken: auth?.token || null, authError, authBusy, adminSecret,
     requiresOAuthDetails, saveUserDetails, saveProfileFields, updateAuthUser, setProfile,
     login, register, adminAuth,
-    go, signOut, refreshSession, essayReviews, essayWork, reviewInChat, stopReview, saveStatus, draftConflicts, resolveDraft, send, sendIdleCheckin, submitCv, handleFileUpload, work, setWork, attachCv, stopWork, retryWork, restartWork, rewriteEssay, analyzeEssay, rewriteNote, undoRewrite, applySuggestion, dismissRewriteNote, strategistUnread, setStrategistUnread, selectEssaySchool, resetSession, showToast,
+    go, signOut, refreshSession, essayReviews, setEssayReviews, essayWork, reviewInChat, stopReview, saveStatus, draftConflicts, resolveDraft, send, sendIdleCheckin, submitCv, handleFileUpload, work, setWork, attachCv, stopWork, retryWork, restartWork, rewriteEssay, analyzeEssay, rewriteNote, undoRewrite, applySuggestion, dismissRewriteNote, strategistUnread, setStrategistUnread, selectEssaySchool, resetSession, showToast,
     noop: () => showToast('This section is coming soon.'),
     forgot: () => { setAuthError(''); setScreen('password-reset'); },
   };

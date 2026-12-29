@@ -20,6 +20,19 @@ const words = {
   'Start a new chat? Your CV, result, school list and essays are kept.': '¿Empezar un chat nuevo? Se conservan tu CV, tu resultado, tu lista de escuelas y tus ensayos.',
   'Start a new session? This deletes your chat, profile, result, school list, documents, essays, tasks and reminders. It cannot be undone.': '¿Empezar una sesión nueva? Se borrarán tu chat, perfil, resultado, lista de escuelas, documentos, ensayos, tareas y recordatorios. No se puede deshacer.',
 
+  // School bubbles, the school panel and the essay beside the chat
+  Chat: 'Chat', 'My schools': 'Mis escuelas', 'My story': 'Mi historia', Files: 'Archivos', 'My progress': 'Mi progreso', Settings: 'Ajustes', School: 'Escuela',
+  date: 'fecha', day: 'día', days: 'días', past: 'pasó', Sent: 'Enviada', 'Date passed': 'Fecha pasada', 'Due date': 'Fecha límite',
+  'Check it on the school’s site': 'Compruébala en la web de la escuela', 'It is on the school’s site': 'Está en la web de la escuela',
+  'Add it once, for every school': 'Añádelo una vez, sirve para todas', 'Shared by all your schools': 'La misma para todas tus escuelas', 'Opens with the AI plan': 'Se abre con el plan IA', 'Why you, and why now': 'Por qué tú y por qué ahora',
+  Essay: 'Ensayo', essay: '(ensayo)', Recommenders: 'Recomendantes', 'Everyone said yes': 'Todos han dicho que sí', 'Tap when everyone has said yes': 'Toca cuando todos hayan dicho que sí',
+  'Send it': 'Enviarla', 'Tap when your application is in': 'Toca cuando hayas enviado tu solicitud', 'Change my schools': 'Cambiar mis escuelas', 'Back to the school': 'Volver a la escuela',
+  'Draft written. Feedback is next': 'Borrador escrito. Faltan los comentarios', 'Every note looked at': 'Todas las notas revisadas', 'Not saved. Try again.': 'No se guardó. Inténtalo de nuevo.',
+  'Answer in the chat': 'Responder en el chat', Answered: 'Respondida', 'Added to your draft, in your words.': 'Añadido a tu borrador, con tus palabras.',
+  'Your next message goes into your essay.': 'Tu próximo mensaje irá a tu ensayo.', 'Okay. Your essay stays as it is.': 'De acuerdo. Tu ensayo se queda como está.',
+  'What would you say there? Tell me like you would tell a friend.': '¿Qué dirías ahí? Cuéntamelo como a un amigo.', 'What would you say there?': '¿Qué dirías ahí?', 'Tell me like you would tell a friend.': 'Cuéntamelo como a un amigo.',
+  'It is in your essay, in your words. Read it once in place and change anything you like.': 'Ya está en tu ensayo, con tus palabras. Léelo una vez y cambia lo que quieras.',
+
   // Goal line and next step
   'Know where you stand': 'Saber dónde estás', 'Choose schools': 'Elegir escuelas', 'Your story': 'Tu historia', Essays: 'Ensayos', 'Ready to apply': 'Todo listo para solicitar',
   'Explore directions': 'Explorar caminos', 'Try one out': 'Probar uno', 'Choose your direction': 'Elegir tu camino',
@@ -81,7 +94,7 @@ const words = {
   'It opens at once.': 'Se abre al momento.', 'Nothing is charged on this test version.': 'En esta versión de prueba no se cobra nada.', 'Choose AI plan': 'Elegir plan IA', 'Request AI plan': 'Solicitar plan IA', 'Compare plans': 'Comparar planes', 'Not now': 'Ahora no', 'Opening…': 'Abriendo…', 'Sending…': 'Enviando…', 'Send request': 'Enviar solicitud',
   'Sending a request does not charge you.': 'Enviar una solicitud no tiene ningún cargo.', 'Not sent. Try again.': 'No se envió. Inténtalo de nuevo.', 'The plan was not changed. Try again.': 'El plan no cambió. Inténtalo de nuevo.', 'Plan request': 'Solicitud de plan', 'Nothing has been charged.': 'No se ha cobrado nada.', 'Your plan is not active yet.': 'Tu plan aún no está activo.', 'Add application dates': 'Añadir fechas de solicitud',
   'While you wait, add the date each application is due. It is free, and you get a reminder a week before.': 'Mientras esperas, añade la fecha límite de cada solicitud. Es gratis y te avisamos una semana antes.', 'Your dates are in. There is nothing else you need to do until the plan is switched on; your work is saved.': 'Tus fechas están guardadas. No tienes que hacer nada más hasta que se active el plan; tu trabajo está guardado.',
-  'Your work is saved.': 'Tu trabajo está guardado.', 'See the AI plan': 'Ver el plan IA', 'AI is your plan. Workspace, essays and Community are open.': 'Tu plan es IA. Tu trabajo, los ensayos y la Comunidad están abiertos.',
+  'Your work is saved.': 'Tu trabajo está guardado.', 'See the AI plan': 'Ver el plan IA', 'AI is your plan. Your story, essays and Community are open.': 'Tu plan es IA. Tu historia, los ensayos y la Comunidad están abiertos.',
   'Your free analysis is complete, and your work is saved.': 'Tu análisis gratis está completo y tu trabajo está guardado.', 'To continue with essays, practice tests and your next steps, choose a plan.': 'Para seguir con ensayos, exámenes de práctica y tus próximos pasos, elige un plan.',
   'Your AI plan is on.': 'Tu plan IA está activo.', 'Your AI + Strategy plan is on.': 'Tu plan IA + Estrategia está activo.', 'Live Chat is open.': 'El chat en vivo está abierto.', 'We are assigning your strategist.': 'Estamos asignando tu estratega.', 'You will see their name in Live Chat.': 'Verás su nombre en el chat en vivo.',
 
@@ -90,7 +103,7 @@ const words = {
   Draft: 'Borrador', Confirmed: 'Confirmada', 'Your application story': 'La historia de tu solicitud', 'Where it leads': 'Hacia dónde lleva', 'What proves it': 'Lo que lo demuestra', 'What they may question': 'Lo que pueden cuestionar', 'Your answer:': 'Tu respuesta:',
   'Why this degree, each school and more': 'Por qué este título, cada escuela y más', 'Why this degree and more': 'Por qué este título y más', 'Why now': 'Por qué ahora', 'For each school': 'Para cada escuela', 'Lead with': 'Empieza por', 'Keep in the background': 'Deja en segundo plano', 'More proof': 'Más pruebas', 'Other questions': 'Otras dudas', 'Directions not chosen': 'Caminos descartados', 'The full draft': 'El borrador completo',
   'Yes, this is my story': 'Sí, esta es mi historia', 'Change something': 'Cambiar algo', 'Build your story': 'Crea tu historia', 'Build my story': 'Crear mi historia', 'An earlier version of your story.': 'Una versión anterior de tu historia.', 'Your story is ready.': 'Tu historia está lista.', 'Does it feel true?': '¿Te reconoces en ella?',
-  'Your story is saved.': 'Tu historia está guardada.', 'Your CV and essays will follow it.': 'Tu CV y tus ensayos la seguirán.', 'You can change it any time in Workspace, under Your story.': 'Puedes cambiarla cuando quieras en Tu trabajo, en Tu historia.',
+  'Your story is saved.': 'Tu historia está guardada.', 'Your CV and essays will follow it.': 'Tu CV y tus ensayos la seguirán.', 'You can change it any time in Workspace, under Your story.': 'Puedes cambiarla cuando quieras en Tu historia.', 'You can change it any time under Your story.': 'Puedes cambiarla cuando quieras en Tu historia.',
   'I could not save your story just now.': 'No pude guardar tu historia en este momento.', 'Your draft is still here.': 'Tu borrador sigue aquí.', 'Please try again.': 'Inténtalo de nuevo.', 'Essay feedback': 'Comentarios del ensayo', 'Open draft': 'Abrir borrador',
 
   // Reminders and the bell
@@ -157,6 +170,8 @@ const patterns = [
   [/^Add date for (.+)$/, (t, name) => `Añadir fecha para ${name}`],
   [/^Due date for (.+)$/, (t, name) => `Fecha límite de ${name}`],
   [/^Change the date for (.+), (\d.+)$/, (t, name, date) => `Cambiar la fecha de ${name}, ${t(date)}`],
+  [/^Your next message goes into your (.+) essay\.$/, (t, school) => `Tu próximo mensaje irá a tu ensayo para ${school}.`],
+  [/^Sent on (\d+ [A-Z][a-z]+)$/, (t, at) => `Enviada el ${day(at)}`],
   [/^(\d+) days?$/, (t, count) => n(count, 'día', 'días')],
   [/^(an?) (GMAT|GRE|LSAT|MCAT|SAT|ACT|IELTS|TOEFL) score( and a confirmed recommender)?(\.?)$/, (t, a, test, who, end) => `una nota del ${test}${who ? ' y un recomendante confirmado' : ''}${end}`],
   [/^My schools: (.+)\.$/, (t, names) => `Mis escuelas: ${names}.`],

@@ -1245,7 +1245,7 @@ export default function CandidatePortal(props) {
   const planAccess = PLAN_ACCESS[currentPlan] ?? null;
   const isPlanLocked = (key) => planAccess !== null && !planAccess.has(key);
 
-  const handleNavClick = (key) => {
+  const handleNavClick = (key, called) => {
     if (requiresOAuthDetails && key !== 'settings') {
       setCandTab('settings');
       setMenuOpen(false);
@@ -1256,7 +1256,7 @@ export default function CandidatePortal(props) {
       setCandTab('settings');
       setMenuOpen(false);
       const needed = key === 'chat' ? 'ai_strategy' : 'ai';
-      const label = navItems.find(item => item.key === key)?.label;
+      const label = called || navItems.find(item => item.key === key)?.label;
       const waiting = waitingRequest(props.planRequest, currentPlan);
       showToast(waiting && planRank(waiting.plan) >= planRank(needed) ? planWaitingMessage(waiting.plan, label) : props.instantPlans ? planChooseMessage(needed, label) : planRequiredMessage(needed, label));
       return;

@@ -43,7 +43,7 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
     if (!journey || !field) return;
     field.style.height = 'auto';
     field.style.height = `${Math.min(field.scrollHeight, 130)}px`;
-  }, [view.input]);
+  }, [view.input, view.busy]);
   const { visibleChat, lastIndex, busy, activeReminder, now, reminders } = view;
 
   const last = visibleChat[lastIndex];
@@ -94,7 +94,7 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
     const asked = done ? '' : split.question;
     const failed = view.failedTurn && view.failedTurn.message === message.text;
     const number = parsed ? null : numberQuestion(asked);
-    const aboutThem = !!asked && !!view.category && !failed && !parsed?.options.some(isAction) && !/^Should I leave out schools in /.test(asked);
+    const aboutThem = !!asked && !(journey && String(message.sourceMessageId || '').startsWith('note-')) && !!view.category && !failed && !parsed?.options.some(isAction) && !/^Should I leave out schools in /.test(asked);
     const existing = asked ? findReminder(reminders, 'question', asked) : null;
     return (
       <>
@@ -127,6 +127,9 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
       </>
     );
   };
+
+  // What is typed answers the advisor, or goes into the essay when that was asked.
+  const answer = () => { if (view.input.trim() && !busy && !journey?.takeAnswer?.(view.input)) on.reply(view.input); };
 
   // Read aloud as it is shown: the card stands in for the plan message.
   const spoken = text => view.history(view.payment ? String(text || '').replace(PLAN_UPGRADE_MESSAGE, '') : text || '');
@@ -223,11 +226,12 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
         {hint && <ScreenHint hint={hint} onAction={on.hint} />}
       </div>
       {journey && <input ref={fileRef} className="pp-vh" type="file" accept=".pdf,.docx,.txt,.rtf" tabIndex={-1} aria-label="Your CV file" onChange={event => { const file = event.target.files[0]; event.target.value = ''; journey.attach(file); }} />}
+      {journey?.composeNote}
       {journey ? (
-        <form className="pj-compose" {...(journey.loading ? { inert: '' } : {})} onSubmit={event => { event.preventDefault(); if (view.input.trim() && !busy) on.reply(view.input); }}>
+        <form className="pj-compose" {...(journey.loading ? { inert: '' } : {})} onSubmit={event => { event.preventDefault(); answer(); }}>
           <button type="button" className="pj-clip" onClick={chooseFile} disabled={busy} title="Add your CV" aria-label="Add your CV"><ClipIcon /></button>
           <textarea ref={inputRef} id="pp-input" rows={1} value={view.input} onChange={event => on.setInput(event.target.value)}
-            onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); if (view.input.trim() && !busy) on.reply(view.input); } }}
+            onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); answer(); } }}
             dir="auto" autoComplete="off" placeholder={journey.hasResult ? 'Ask, or tell me what changed' : 'Type your answer'} aria-label="Answer in your own words" />
           {busy
             ? <button type="button" className="pj-stop" onClick={journey.stop}>Stop</button>

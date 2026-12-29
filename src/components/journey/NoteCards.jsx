@@ -18,7 +18,7 @@ export default function NoteCards({ notes, openIndex, onOpen, actionsFor, onActi
         <button type="button" className="pj-note-head" aria-expanded={open} onClick={() => onOpen(open ? -1 : note.index)}>
           <span className="pj-note-n" aria-hidden="true">{note.index + 1}</span>
           <span dir="auto">{note.issue || note.suggestion}</span>
-          {note.done && <small>{note.done.kind === 'accepted' ? 'Accepted' : 'Kept as it was'}</small>}
+          {note.done && <small>{note.done.kind === 'accepted' ? 'Accepted' : note.done.kind === 'answered' ? 'Answered' : 'Kept as it was'}</small>}
         </button>
         {open && (
           <div className="pj-note-body">
@@ -27,6 +27,7 @@ export default function NoteCards({ notes, openIndex, onOpen, actionsFor, onActi
             {wording && <><h4>Suggested wording</h4><p className="pj-note-wording" dir="auto">{wording}</p></>}
             {advice && !note.done && <><h4>What to do</h4><p dir="auto">{advice}</p></>}
             {note.done?.kind === 'accepted' && <p>Changed in your draft.</p>}
+            {note.done?.kind === 'answered' && <p>Added to your draft, in your words.</p>}
             {!note.line && <p className="pj-note-quiet">This is about the essay as a whole.</p>}
             {hint.caution && <p className="pj-note-quiet">{hint.caution}</p>}
             <div className="pj-row">

@@ -14,7 +14,11 @@ import { CONFIRM_STORY, changeStoryText, correctionText, isStoryMessage, storyFr
 import EssaySheet from './EssaySheet.jsx';
 import { EssaySheetContext, JourneyContext } from './shellContext.js';
 import WorkCard from './WorkCard.jsx';
-import { essayNotes } from '../../../lib/essay-notes.js';
+import SchoolBubbles from './SchoolBubbles.jsx';
+import SchoolPanel from './SchoolPanel.jsx';
+import { BUBBLES } from '../../lib/platformShell.js';
+import { bubbleNames as shortBubbles, schoolBubbles } from '../../../lib/school-progress.js';
+import { answerNote, essayNotes, withDone, isDecline } from '../../../lib/essay-notes.js';
 import { shortNames } from '../../../lib/platform-view.js';
 import ResultCard from './ResultCard.jsx';
 import { LockIcon } from '../platform/icons.jsx';
@@ -35,6 +39,7 @@ import { newSessionKeeps, newSessionText } from '../../lib/new-session.js';
 import { hasPack } from '../../i18n/translate.js';
 import { usePageLanguage } from '../../i18n/usePageLanguage.js';
 import './journey.css';
+import './bubbles.css';
 
 const Logo = () => (
   <span className="pj-brand">
@@ -56,13 +61,25 @@ export default function ChatShell(props) {
   const [askPlan, setAskPlan] = useState(0);
   // The essay sheet, and where the chat was when it opened.
   const [sheet, setSheet] = useState(null);
+  // The school open beside the chat.
+  const [panel, setPanel] = useState(null);
   const onAdvisor = candTab === 'advisor' || candTab === 'studentProfile';
 
+  // Escape closes what is on top, one thing at a time.
   useEffect(() => {
-    const onKey = event => { if (event.key === 'Escape') { setDrawer(false); setMenu(false); setProgress(false); setSteps(false); setSheet(value => (value ? { ...value, closing: true } : value)); } };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, []);
+    const onKey = (event) => {
+      if (event.key !== 'Escape') return;
+      if (!BUBBLES || drawer || menu || progressOpen || stepsOpen) { setDrawer(false); setMenu(false); setProgress(false); setSteps(false); if (!BUBBLES) setSheet(value => (value ? { ...value, closing: true } : value)); return; }
+      // The bell and the date editor close themselves first.
+      if (document.querySelector('.pa-bellbox [aria-expanded=true]')) return;
+      const editor = event.target.closest?.('.pj-row-date .pp-date');
+      if (editor) { editor.querySelector('[data-close]')?.click(); setTimeout(() => document.querySelector('.pj-row-date button')?.focus(), 0); return; }
+      if (panel) { document.querySelector('.pj-bubbles button[aria-expanded=true]')?.focus(); setPanel(null); }
+      setSheet(value => (value ? { ...value, closing: true } : value));
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
+  }, [drawer, menu, progressOpen, stepsOpen, panel]);
 
   const goal = sessionLoading ? null : goalState({ ...props, plan: currentPlan });
   const focusInput = () => setTimeout(() => document.getElementById('pp-input')?.focus(), 0);
@@ -98,6 +115,8 @@ export default function ChatShell(props) {
   const openEssays = (school) => {
     const log = document.querySelector('.pj .pp-log');
     if (school && !locked && school !== essaySchool) selectEssaySchool(school);
+    // The essay opens beside the chat, so the chat is what stands next to it.
+    if (BUBBLES) { setPanel(null); if (!onAdvisor) setCandTab('advisor'); }
     setSheet({ opener: document.activeElement, top: log?.scrollTop, atEnd: !!log && log.scrollHeight - log.scrollTop - log.clientHeight < 40 });
   };
   const closeEssays = () => setSheet(value => (value ? { ...value, closing: true } : value));
@@ -106,13 +125,15 @@ export default function ChatShell(props) {
     if (!sheet?.closing) return;
     for (const node of document.querySelectorAll('.pj-main > [inert]')) node.removeAttribute('inert');
     const log = document.querySelector('.pj .pp-log');
-    if (log) log.scrollTop = sheet.atEnd ? log.scrollHeight : sheet.top;
+    // Beside the chat it was in use all along, so it stays where it is.
+    if (log && !BUBBLES) log.scrollTop = sheet.atEnd ? log.scrollHeight : sheet.top;
     if (sheet.opener !== document.body && sheet.opener?.isConnected) sheet.opener.focus({ preventScroll: true });
     else document.getElementById('pp-input')?.focus({ preventScroll: true });
     setSheet(null);
   }, [sheet?.closing]);
   // Nothing under the sheet can be reached while it is open.
   useEffect(() => {
+    if (BUBBLES) return;
     for (const node of document.querySelectorAll('.pj-main > .pj-top, .pj-main > .pj-chat, .pj-main > .pj-screen')) node.toggleAttribute('inert', !!sheet);
   }, [!!sheet, candTab]);
 
@@ -170,7 +191,7 @@ export default function ChatShell(props) {
   // While a story question is open there is nothing to start. The first task
   // after the plan begins has no question of its own, so it gets the button.
   const storyOpen = goal?.action?.story && !storyOpening(chat, profile) && !String(lastAi || '').includes(FIRST_TASK);
-  const nextAction = storyOpen || cardShown ? null : goal?.action;
+
 
   const askQuestions = () => {
     stopWork();
@@ -193,7 +214,90 @@ export default function ChatShell(props) {
     return view ? <StoryCard view={view} busy={busy} onConfirm={confirmStory} onChange={changeStory} /> : null;
   };
 
+  // Work beside the chat.
+  const bubbles = BUBBLES && !sessionLoading ? schoolBubbles(chosenSchools, props) : [];
+  const bubbleNames = shortBubbles(chosenSchools || []);
+  const panelItem = panel && bubbles.find(item => item.school === panel);
+  const openSchool = (school) => {
+    setSheet(null);
+    if (!onAdvisor) setCandTab('advisor');
+    setPanel(value => (value === school && !sheet ? null : school));
+  };
+  const closePanel = () => { setPanel(null); focusInput(); };
+  // On a phone the panel makes room for what was just asked for in the chat.
+  const inChat = (then) => {
+    if (window.matchMedia('(max-width:999px)').matches) setPanel(null);
+    setTimeout(then, 140);
+  };
+  const changeSchools = () => { setPanel(null); setTimeout(() => { document.querySelector('.pj-list [data-change]')?.click(); setTimeout(showList, 40); }, 140); };
+  const docked = !!(BUBBLES && (sheet || panelItem));
+  const essayItem = bubbles.find(item => item.school === (essaySchool || ''));
+  const colour = (sheet ? essayItem : panelItem)?.colour || bubbles[0]?.colour || 'pink';
+  // The chat gets narrower or shorter: its latest message stays in view.
+  useEffect(() => {
+    if (!BUBBLES) return undefined;
+    const timer = setTimeout(() => { const log = document.querySelector('.pj .pp-log'); if (log) log.scrollTop = log.scrollHeight; }, 60);
+    return () => clearTimeout(timer);
+  }, [docked]);
+
+  // A note answered in the chat. The question is the last message, so it is
+  // still the one being answered after a reload.
+  // Asking the advisor something first keeps it waiting; anything else ends it.
+  const noteAt = (chat || []).findLastIndex(message => /^(?:note|essay)-/.test(message?.sourceMessageId || ''));
+  const since = noteAt < 0 ? [] : chat.slice(noteAt + 1);
+  const waits = since.at(-1)?.role !== 'user' && since.every(message => message.role !== 'user' || /[?？]\s*$/.test(message.text || ''));
+  const asked = BUBBLES && !locked && noteAt >= 0 && waits && /^note-(\d+)-(\d+)-/.exec(chat[noteAt].sourceMessageId);
+  const askedSchool = asked ? Object.keys(essayReviews || {}).find(name => String(essayReviews[name]?.askedAt || essayReviews[name]?.reviewedAt || 0) === asked[1]
+    // A school taken off the list takes its question with it.
+    && (!name || !chosenSchools?.length || chosenSchools.includes(name) || (sheet && name === essaySchool))) : undefined;
+  // It stays tied to its own school, whichever essay is open now.
+  const askedHere = askedSchool === (essaySchool || '');
+  const askedText = askedHere ? essayText : essays?.[askedSchool]?.text || '';
+  const askedNote = askedSchool === undefined ? null : essayNotes(essayReviews[askedSchool], askedText).find(note => note.index === Number(asked[2]) && !note.done);
+  const noteReply = text => ({ role: 'ai', channel: 'web', text, sourceMessageId: `note-reply-${Date.now()}` });
+  // Opened once the answer is in the saved drafts, never from an older copy.
+  const [showEssay, setShowEssay] = useState(null);
+  useEffect(() => {
+    if (showEssay == null) return;
+    setShowEssay(null);
+    openEssays(showEssay);
+  }, [showEssay]);
+  const says = (text, extra) => setChat(prev => [...prev, { role: 'ai', channel: 'web', text, ...extra }]);
+  const askNote = (note) => {
+    const review = essayReviews?.[essaySchool || ''];
+    const about = String(note.ask || '').trim();
+    const said = String(note.issue || note.suggestion || '').trim();
+    const question = /\?$/.test(about) ? about : 'What would you say there? Tell me like you would tell a friend.';
+    says(`${said}${/[.!?]$/.test(said) || !said ? '' : '.'} ${question}`.trim(), { sourceMessageId: `note-${review?.askedAt || review?.reviewedAt || 0}-${note.index}-${Date.now()}` });
+    focusInput();
+  };
+  // Their own words, unchanged. A question back to the advisor is not an answer.
+  const takeAnswer = (text) => {
+    if (!askedNote || /[?？]\s*$/.test(text)) return false;
+    const said = { role: 'user', channel: 'web', text: String(text).trim(), at: Date.now(), sourceMessageId: `note-said-${Date.now()}` };
+    if (isDecline(text)) {
+      setChat(prev => [...prev, said, noteReply('Okay. Your essay stays as it is.')]);
+      setInput('');
+      return true;
+    }
+    const result = answerNote(askedText, askedNote, text);
+    if (!result) return false;
+    if (askedHere) props.setEssayText(result.text);
+    if (askedSchool) props.setEssays(prev => ({ ...prev, [askedSchool]: { ...(prev[askedSchool] || {}), ...(askedHere ? { question: props.essayQuestion } : {}), text: result.text } }));
+    props.setEssayReviews(prev => ({ ...prev, [askedSchool]: withDone(prev[askedSchool], askedNote.index, { kind: 'answered', at: result.at, text: result.added, after: result.after }) }));
+    setChat(prev => [...prev, said, noteReply('It is in your essay, in your words. Read it once in place and change anything you like.')]);
+    setInput('');
+    if (!sheet || !askedHere) setShowEssay(askedSchool);
+    return true;
+  };
+  // While a note waits for its answer, that is the next thing to do.
+  const nextAction = storyOpen || cardShown || askedNote ? null : goal?.action;
+  const composeNote = askedNote ? (
+    <p className="pj-into" role="status" data-colour={bubbles.find(item => item.school === askedSchool)?.colour}><span>{askedSchool ? `Your next message goes into your ${bubbleNames[askedSchool] || askedSchool} essay.` : 'Your next message goes into your essay.'}</span><button type="button" onClick={() => setChat(prev => [...prev, noteReply('Okay. Your essay stays as it is.')])}>Cancel</button></p>
+  ) : null;
+
   const journey = {
+    composeNote, takeAnswer,
     storyCard,
     hasResult: !!summary, saveStatus: props.saveStatus, fileName: props.cvFile?.name, loading: sessionLoading, work, goal, nextAction, take, renderResult, askQuestions, attach: attachCv, stop: stopWork, retry: retryWork, restart: restartWork,
     progressOpen, closeProgress: () => setProgress(false), signIn: onSignOut, contact: () => setShowContactModal(true), openEssays, essaysLocked: locked, essayCard, essayStatus,
@@ -227,27 +331,42 @@ export default function ChatShell(props) {
   // Closing the Progress panel returns to its button.
   useEffect(() => {
     if (!progressOpen) return undefined;
-    return () => document.querySelector('.pj-progress-open')?.focus();
+    return () => document.querySelector('.pj-progress-open, .pjb .pj-burger')?.focus();
   }, [progressOpen]);
 
-  const go = (key) => { setDrawer(false); setMenu(false); setSheet(null); onNav(key); };
+  const go = (key, called) => { setDrawer(false); setMenu(false); setSheet(null); setPanel(null); onNav(key, called); };
+  const workLocked = isPlanLocked('workspace');
+  const exploring = isExploring(profile);
+  const icon = key => navItems.find(item => item.key === key)?.icon;
+  const line = d => <svg viewBox="0 0 24 24" aria-hidden="true" style={{ fill: 'none', stroke: 'currentColor', strokeWidth: 1.9, strokeLinecap: 'round', strokeLinejoin: 'round' }}><path d={d} /></svg>;
+  // The menu in the student's words. Schools and essays open beside the chat.
+  const menuItems = !BUBBLES ? navItems : [
+    { key: 'advisor', label: 'Chat', icon: icon('advisor') },
+    ...(chosenSchools?.length ? [{ key: 'schools', label: 'My schools', icon: line('M3 9.5 12 5l9 4.5-9 4.5zM7 12v4.5c3 2 7 2 10 0V12'), run: () => { setDrawer(false); setSheet(null); if (!onAdvisor) setCandTab('advisor'); setPanel(bubbles[0]?.school); } }] : []),
+    ...(exploring || !profile?.category ? [] : [{ key: 'essays', label: 'Essays', icon: line('M4 20l1-4L16 5l3 3L8 19zM14 7l3 3'), lock: workLocked, run: () => { setDrawer(false); openEssays(); } }]),
+    { key: 'analysis', label: 'My story', icon: line('M6 4h9l4 4v12H6zM9 12h7M9 16h5'), lock: workLocked, on: ['analysis', 'story', 'documents', 'scholarships'], run: () => (savedStory(props) && !workLocked ? go('story') : go('workspace', 'My story')) },
+    { key: 'documentDepository', label: 'Files', icon: line('M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'), lock: workLocked },
+    ...navItems.filter(item => ['community', 'chat'].includes(item.key)),
+    ...(profile?.category ? [{ key: 'progress', label: 'My progress', icon: line('M5 20v-6M12 20V5M19 20v-9'), run: () => { go('advisor'); setProgress(true); } }] : []),
+    { key: 'settings', label: 'Settings', icon: icon('settings') || line('M4 7h10M18 7h2M4 17h2M10 17h10M14 4.5v5M6 14.5v5') },
+  ];
   const requested = !!waitingRequest(planRequest, currentPlan);
   const waiting = waitingRequest(planRequest, currentPlan);
   // What was asked for reads as asked for, not as still to be bought.
   const lockName = key => (waiting && planRank(waiting.plan) >= planRank(key === 'chat' ? 'ai_strategy' : 'ai') ? 'Requested' : key === 'chat' ? 'AI + Strategy' : 'AI plan');
 
   return (
-    <div className="pj" data-drawer={drawer || undefined}>
+    <div className={BUBBLES ? 'pj pjb' : 'pj'} data-drawer={drawer || undefined} data-colour={BUBBLES ? colour : undefined} data-docked={docked || undefined}>
       <div className="pj-scrim pj-menu-scrim" onClick={() => setDrawer(false)} />
       <nav className="pj-side" aria-label="Main menu" id="pj-side">
         <Logo />
         <ul>
-          {navItems.map(item => {
-            const current = candTab === item.key || (item.key === 'advisor' && onAdvisor) || (item.key === 'workspace' && ['analysis', 'story', 'documents', 'documentDepository', 'scholarships'].includes(candTab));
-            const locked = isPlanLocked(item.key);
+          {menuItems.map(item => {
+            const current = candTab === item.key || (item.key === 'advisor' && onAdvisor) || (item.key === 'workspace' && ['analysis', 'story', 'documents', 'documentDepository', 'scholarships'].includes(candTab)) || !!item.on?.includes(candTab);
+            const locked = item.lock ?? (!item.run && isPlanLocked(item.key));
             return (
               <li key={item.key}>
-                <button type="button" aria-current={current ? 'page' : undefined} data-locked={locked || undefined} onClick={() => go(item.key)}>
+                <button type="button" aria-current={current ? 'page' : undefined} data-locked={locked || undefined} onClick={item.run || (() => go(item.key, BUBBLES ? item.label : undefined))}>
                   {item.icon}
                   <span>{item.label}</span>
                   {item.key === 'chat' && props.unreadReplies > 0 && <em aria-label={`${props.unreadReplies} unread`}>{props.unreadReplies}</em>}
@@ -268,8 +387,9 @@ export default function ChatShell(props) {
           <button type="button" className="pj-burger" aria-label="Menu" aria-expanded={drawer} aria-controls="pj-side" onClick={() => setDrawer(true)}>
             <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
           </button>
-          <h1>{onAdvisor ? <><span className="pj-desk">{greeting}</span><span className="pj-phone">Advisor</span></> : title}</h1>
-          {onAdvisor && profile?.category && <button type="button" className="pj-btn pj-progress-open" onClick={() => setProgress(true)}>Progress</button>}
+          <h1>{onAdvisor && BUBBLES ? <span translate="no">Pathway</span> : onAdvisor ? <><span className="pj-desk">{greeting}</span><span className="pj-phone">Advisor</span></> : title}</h1>
+          {BUBBLES && <SchoolBubbles items={bubbles} names={bubbleNames} open={sheet ? essaySchool : panelItem?.school} onOpen={openSchool} />}
+          {!BUBBLES && onAdvisor && profile?.category && <button type="button" className="pj-btn pj-progress-open" onClick={() => setProgress(true)}>Progress</button>}
           <CandidateBell
             alerts={[
               // The bell names the same next step as the goal line.
@@ -303,7 +423,7 @@ export default function ChatShell(props) {
         {onAdvisor ? (
           <main className="pj-chat">
             {sessionLoading && <div className="pj-goal pj-goal-wait" aria-hidden="true" />}
-            {goal && (
+            {goal && !(BUBBLES && bubbles.length) && (
               <div className="pj-goal">
                 <button type="button" aria-expanded={stepsOpen} onClick={() => setSteps(value => !value)}>
                   <b>{goal.title}</b><span>{goal.now}</span>
@@ -322,7 +442,15 @@ export default function ChatShell(props) {
             </ErrorBoundary>
           </main>
         ) : <main className="pj-screen"><EssaySheetContext.Provider value={openEssays}><JourneyContext.Provider value={{ goal, take }}>{children}</JourneyContext.Provider></EssaySheetContext.Provider></main>}
-        {sheet && <EssaySheet {...props} locked={locked} onClose={closeEssays} onPlan={() => { setSheet(null); if (!onAdvisor) setCandTab('advisor'); openPlan(); }} />}
+        {panelItem && !sheet && (
+          <SchoolPanel item={panelItem} name={bubbleNames[panelItem.school]} fileName={props.cvFile?.name} locked={locked} planner={planner} savePlanner={props.savePlanner}
+            reminders={props.reminders} setReminders={props.setReminders} showToast={props.showToast} onClose={closePanel}
+            onCv={() => document.querySelector('.pj input[type=file]')?.click()} onEssay={() => openEssays(panelItem.school)}
+            onPlan={() => inChat(openPlan)} onStory={() => { if (storyMessage) inChat(() => document.querySelector('.pj-story')?.scrollIntoView({ behavior: 'smooth', block: 'start' })); else { startStory(); inChat(focusInput); } }}
+            onChange={changeSchools} />
+        )}
+        {sheet && <EssaySheet {...props} dock={BUBBLES} colour={colour} dockName={bubbleNames[essaySchool] || essaySchool} dockDays={essayItem && !essayItem.sent && essayItem.days >= 0 ? essayItem.days : null}
+          onAnswer={BUBBLES ? askNote : undefined} onBack={BUBBLES && essayItem ? () => { setSheet(null); setPanel(essaySchool); } : undefined} locked={locked} onClose={closeEssays} onPlan={() => { setSheet(null); if (!onAdvisor) setCandTab('advisor'); openPlan(); }} />}
       </div>
     </div>
   );

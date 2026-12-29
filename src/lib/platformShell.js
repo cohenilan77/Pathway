@@ -9,5 +9,9 @@ export const usesPlatformShell = trackKey => PLATFORM_SHELL && trackKey !== 'und
 // build sets VITE_JOURNEY_V2=false, which gives the earlier screens back.
 export const JOURNEY_V2 = import.meta.env?.VITE_JOURNEY_V2 !== 'false';
 
+// The chat with school bubbles and work beside it. On unless the build sets
+// VITE_BUBBLES=false, which gives the menu-and-column layout back.
+export const BUBBLES = import.meta.env?.VITE_BUBBLES !== 'false';
+
 export const usesNewJourney = trackKey => usesPlatformShell(trackKey)
   || (JOURNEY_V2 && !['undergraduate', 'admin', 'consultant'].includes(trackKey));
