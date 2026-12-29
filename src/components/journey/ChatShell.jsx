@@ -40,6 +40,7 @@ import { hasPack } from '../../i18n/translate.js';
 import { usePageLanguage } from '../../i18n/usePageLanguage.js';
 import './journey.css';
 import './bubbles.css';
+import './screens.css';
 
 const Logo = () => (
   <span className="pj-brand">
@@ -214,6 +215,13 @@ export default function ChatShell(props) {
     return view ? <StoryCard view={view} busy={busy} onConfirm={confirmStory} onChange={changeStory} /> : null;
   };
 
+  // Older pages and windows take the shared skin while this look is on screen.
+  useEffect(() => {
+    if (!BUBBLES) return undefined;
+    document.documentElement.classList.add('pp-skinned', 'pp-bubbly');
+    return () => document.documentElement.classList.remove('pp-skinned', 'pp-bubbly');
+  }, []);
+
   // Work beside the chat.
   const bubbles = BUBBLES && !sessionLoading ? schoolBubbles(chosenSchools, props) : [];
   const bubbleNames = shortBubbles(chosenSchools || []);
@@ -350,6 +358,7 @@ export default function ChatShell(props) {
     ...(profile?.category ? [{ key: 'progress', label: 'My progress', icon: line('M5 20v-6M12 20V5M19 20v-9'), run: () => { go('advisor'); setProgress(true); } }] : []),
     { key: 'settings', label: 'Settings', icon: icon('settings') || line('M4 7h10M18 7h2M4 17h2M10 17h10M14 4.5v5M6 14.5v5') },
   ];
+  const isCurrent = item => candTab === item.key || (item.key === 'advisor' && onAdvisor) || (item.key === 'workspace' && ['analysis', 'story', 'documents', 'documentDepository', 'scholarships'].includes(candTab)) || !!item.on?.includes(candTab);
   const requested = !!waitingRequest(planRequest, currentPlan);
   const waiting = waitingRequest(planRequest, currentPlan);
   // What was asked for reads as asked for, not as still to be bought.
@@ -362,7 +371,7 @@ export default function ChatShell(props) {
         <Logo />
         <ul>
           {menuItems.map(item => {
-            const current = candTab === item.key || (item.key === 'advisor' && onAdvisor) || (item.key === 'workspace' && ['analysis', 'story', 'documents', 'documentDepository', 'scholarships'].includes(candTab)) || !!item.on?.includes(candTab);
+            const current = isCurrent(item);
             const locked = item.lock ?? (!item.run && isPlanLocked(item.key));
             return (
               <li key={item.key}>
@@ -387,7 +396,7 @@ export default function ChatShell(props) {
           <button type="button" className="pj-burger" aria-label="Menu" aria-expanded={drawer} aria-controls="pj-side" onClick={() => setDrawer(true)}>
             <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
           </button>
-          <h1>{onAdvisor && BUBBLES ? <span translate="no">Pathway</span> : onAdvisor ? <><span className="pj-desk">{greeting}</span><span className="pj-phone">Advisor</span></> : title}</h1>
+          <h1>{onAdvisor && BUBBLES ? <span translate="no">Pathway</span> : onAdvisor ? <><span className="pj-desk">{greeting}</span><span className="pj-phone">Advisor</span></> : (BUBBLES && menuItems.find(isCurrent)?.label) || title}</h1>
           {BUBBLES && <SchoolBubbles items={bubbles} names={bubbleNames} open={sheet ? essaySchool : panelItem?.school} onOpen={openSchool} />}
           {!BUBBLES && onAdvisor && profile?.category && <button type="button" className="pj-btn pj-progress-open" onClick={() => setProgress(true)}>Progress</button>}
           <CandidateBell
@@ -441,7 +450,7 @@ export default function ChatShell(props) {
                 actions={{ 'Upload my CV': () => document.querySelector('.pj input[type=file]')?.click() }} firstVisit={!!profile?.firstVisit && !scores} />
             </ErrorBoundary>
           </main>
-        ) : <main className="pj-screen"><EssaySheetContext.Provider value={openEssays}><JourneyContext.Provider value={{ goal, take }}>{children}</JourneyContext.Provider></EssaySheetContext.Provider></main>}
+        ) : <main className="pj-screen"><EssaySheetContext.Provider value={openEssays}><JourneyContext.Provider value={{ goal, take, colours: Object.fromEntries(bubbles.map(item => [item.school, item.colour])), names: bubbleNames }}>{children}</JourneyContext.Provider></EssaySheetContext.Provider></main>}
         {panelItem && !sheet && (
           <SchoolPanel item={panelItem} name={bubbleNames[panelItem.school]} fileName={props.cvFile?.name} locked={locked} planner={planner} savePlanner={props.savePlanner}
             reminders={props.reminders} setReminders={props.setReminders} showToast={props.showToast} onClose={closePanel}

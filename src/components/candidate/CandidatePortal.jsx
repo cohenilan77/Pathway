@@ -14,6 +14,7 @@ import UndergradTracker from './UndergradTracker.jsx';
 import UndergradKpiPanel from './UndergradKpiPanel.jsx';
 import EssayDocuments from './EssayDocuments.jsx';
 import WorkspaceHub from './WorkspaceHub.jsx';
+import FilesScreen from '../journey/FilesScreen.jsx';
 import StoryPage, { savedStory } from '../journey/StoryPage.jsx';
 import Scholarships from './Scholarships.jsx';
 import CommunityHub from './CommunityHub.jsx';
@@ -25,7 +26,7 @@ import { LANGUAGES } from '../../constants.js';
 import { downloadAsPdf, downloadAsDocx } from '../../lib/documentExport.js';
 import CandidateBell from './CandidateBell.jsx';
 import PlatformShell from '../platform/PlatformShell.jsx';
-import { usesNewJourney, usesPlatformShell } from '../../lib/platformShell.js';
+import { usesBubbles, usesNewJourney, usesPlatformShell } from '../../lib/platformShell.js';
 import ChatShell from '../journey/ChatShell.jsx';
 import { useNow } from '../../lib/useNow.js';
 import { activeReminders } from '../../../lib/undergrad/candidate-view.js';
@@ -131,7 +132,7 @@ function navStyle(active) {
     : { position: 'relative', display: 'flex', alignItems: 'center', gap: 11, padding: '10px 12px', borderRadius: 12, fontSize: 14, fontWeight: 500, cursor: 'pointer', width: '100%', textAlign: 'left', border: 'none', fontFamily: 'inherit', color: '#5a6a8f', background: 'transparent' };
 }
 
-function buildCandidateAlerts({ documents = [], tasks = [], completedTasks = [], plan }) {
+function buildCandidateAlerts({ documents = [], tasks = [], completedTasks = [], plan, place = 'Documents' }) {
   const activeDocs = documents.filter(doc => doc.status !== 'Archived');
   const alerts = [];
   activeDocs.filter(doc => doc.status === 'Needs review').slice(0, 3).forEach(doc => alerts.push({
@@ -144,7 +145,7 @@ function buildCandidateAlerts({ documents = [], tasks = [], completedTasks = [],
   activeDocs.filter(doc => ['Generated', 'Ready'].includes(doc.status)).slice(0, 3).forEach(doc => alerts.push({
     id: `doc-saved-${doc.id}`,
     title: 'Document saved',
-    message: `${doc.name} is available in Documents.`,
+    message: `${doc.name} is available in ${place}.`,
     priority: 'low',
     createdAt: doc.updatedAt,
   }));
@@ -1339,15 +1340,35 @@ export default function CandidatePortal(props) {
   // (Analysis, Simulation, Documents) behind one Workspace sub-nav, same
   // components/props/candTab keys, nothing renamed or merged.
   const hasStory = usesNewJourney(trackConfig.key) && !!savedStory(props);
-  const GRAD_WORKSPACE_TAB_KEYS = ['analysis', ...(hasStory ? ['story'] : []), 'documents', 'documentDepository', 'scholarships'];
+  const GRAD_WORKSPACE_TAB_KEYS = ['analysis', ...(hasStory || usesBubbles(trackConfig.key) ? ['story'] : []), 'documents', 'documentDepository', 'scholarships'];
   const GRAD_WORKSPACE_DEFAULT_TAB = 'analysis';
-  const GRAD_WORKSPACE_TABS = [
+  // In the round look Files has its own place in the menu, and the story comes first.
+  const newLook = usesBubbles(trackConfig.key);
+  const older = screen => (newLook ? <div className="pp-old">{screen}</div> : screen);
+  const GRAD_WORKSPACE_TABS = newLook ? [
+    ['story', 'Your story'],
+    ['analysis', 'Analysis'],
+    ['documents', 'Practice'],
+    ['scholarships', 'Scholarships'],
+  ] : [
     ['analysis', 'Analysis'],
     ...(hasStory ? [['story', 'Your story']] : []),
     ['documents', 'Simulation'],
     ['documentDepository', 'Documents'],
     ['scholarships', 'Scholarships'],
   ];
+  const openWorkspaceTab = (key) => {
+    // Essays have their own place in the menu, so Practice opens on the interview.
+    if (newLook && key === 'documents' && props.docTab === 'editor') props.setDocTab('interview');
+    setCandTab(key);
+  };
+  // Its one way into Practice is "Strengthen My CV".
+  const openFromAnalysis = (key) => {
+    if (key === 'documents') props.setDocTab('documents');
+    setCandTab(key);
+  };
+  // The answer comes in the chat, so that is where they go.
+  const sendFromAnalysis = (...args) => { setCandTab('advisor'); return send(...args); };
   const gradWorkspaceActiveKey = GRAD_WORKSPACE_TAB_KEYS.includes(candTab) ? candTab : GRAD_WORKSPACE_DEFAULT_TAB;
 
   const coachReminders = (isUndergrad && activeReminders(props.undergrad).filter(item => item.status === 'sent').slice(0, 5)) || [];
@@ -1356,7 +1377,7 @@ export default function CandidatePortal(props) {
   const unreadReplies = candTab === 'chat' || isPlanLocked('chat') ? 0 : props.strategistUnread?.count || 0;
   const candidateAlerts = [
     ...(unreadReplies ? [{ id: `strategist-reply-${props.strategistUnread.latestAt}`, title: 'Your strategist replied', message: `${unreadReplies} unread in Live Chat.` }] : []),
-    ...buildCandidateAlerts({ documents, tasks, completedTasks, plan: currentPlan }),
+    ...buildCandidateAlerts({ documents, tasks, completedTasks, plan: currentPlan, place: newLook ? 'Files' : 'Documents' }),
   ];
 
   // Sidebar plan/upgrade card. Grad/MBA/PhD/Personal Development render this
@@ -1426,7 +1447,8 @@ export default function CandidatePortal(props) {
 
   const content = (
         <ErrorBoundary resetKey={candTab}>
-        {candTab === 'dashboard' && <Dashboard {...props} onTalkToHuman={() => handleNavClick('chat')} />}
+        {candTab === 'dashboard' && older(<Dashboard {...props} onTalkToHuman={() => handleNavClick('chat')} />)}
+        {newLook && candTab === 'documentDepository' && <FilesScreen documents={documents} setCandTab={setCandTab} send={send} archiveDocument={archiveDocument} busy={busy} />}
         {!usesNewJourney(trackConfig.key) && (candTab === 'advisor' || candTab === 'studentProfile') && <Advisor {...props} openReminderId={openReminderId} setOpenReminderId={setOpenReminderId} />}
         {candTab === 'analysis' && !isUndergrad && !useConsolidatedLayout && <Analysis {...props} />}
 
@@ -1451,13 +1473,13 @@ export default function CandidatePortal(props) {
             components/props these tracks already render standalone below,
             just presented behind one shared horizontal sub-nav, mirroring
             the Undergrad block above. */}
-        {!isUndergrad && useConsolidatedLayout && GRAD_WORKSPACE_TAB_KEYS.includes(candTab) && (
-          <WorkspaceHub tabs={GRAD_WORKSPACE_TABS} activeKey={gradWorkspaceActiveKey} onSelect={setCandTab}>
-            {candTab === 'analysis' && <Analysis {...props} />}
+        {!isUndergrad && useConsolidatedLayout && GRAD_WORKSPACE_TAB_KEYS.includes(candTab) && !(newLook && candTab === 'documentDepository') && (
+          <WorkspaceHub tabs={GRAD_WORKSPACE_TABS} activeKey={gradWorkspaceActiveKey} onSelect={openWorkspaceTab}>
+            {candTab === 'analysis' && older(<Analysis {...props} {...(newLook ? { setCandTab: openFromAnalysis, send: sendFromAnalysis } : {})} />)}
             {candTab === 'story' && <StoryPage {...props} />}
-            {candTab === 'documents' && <Documents {...props} />}
+            {candTab === 'documents' && older(<Documents {...props} />)}
             {candTab === 'documentDepository' && <DocumentDepositoryPage documents={documents} setCandTab={setCandTab} send={send} archiveDocument={archiveDocument} showToast={showToast} />}
-            {candTab === 'scholarships' && <Scholarships {...props} />}
+            {candTab === 'scholarships' && older(<Scholarships {...props} />)}
           </WorkspaceHub>
         )}
 
@@ -1466,7 +1488,7 @@ export default function CandidatePortal(props) {
         {candTab === 'calendar' && isUndergrad && <UndergradTracker {...props} />}
 
         {candTab === 'documents' && !isUndergrad && !useConsolidatedLayout && <Documents {...props} />}
-        {candTab === 'documentDepository' && !isUndergrad && !useConsolidatedLayout && <DocumentDepositoryPage documents={documents} setCandTab={setCandTab} send={send} archiveDocument={archiveDocument} showToast={showToast} />}
+        {candTab === 'documentDepository' && !isUndergrad && !useConsolidatedLayout && !newLook && <DocumentDepositoryPage documents={documents} setCandTab={setCandTab} send={send} archiveDocument={archiveDocument} showToast={showToast} />}
         {candTab === 'community' && <CommunityHub {...props} />}
         {candTab === 'settings' && <Settings {...props} />}
         {candTab === 'chat' && hasChatAccess && (isUndergrad ? <LiveChatHub {...props} /> : <Chat {...props} />)}

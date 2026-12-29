@@ -96,7 +96,7 @@ export default function Scholarships({ authToken, showToast, chosenSchools, prog
   };
 
   return (
-    <div style={{ flex: 1, minHeight: 0, padding: '24px 28px 28px', background: '#eef4ff', overflowY: 'auto' }}>
+    <div className="pw-scholarships" style={{ flex: 1, minHeight: 0, padding: '24px 28px 28px', background: '#eef4ff', overflowY: 'auto' }}>
       <div style={{ maxWidth: 820, margin: '0 auto' }}>
         <h1 style={{ fontSize: 24, fontWeight: 800, color: '#111a33', margin: '0 0 4px', letterSpacing: '-.4px' }}>Scholarships</h1>
         <div style={{ fontSize: 13, color: '#5a6a8f', marginBottom: 16 }}>

@@ -1,5 +1,5 @@
 import React, { useContext, useEffect, useState } from 'react';
-import { EssaySheetContext } from '../journey/shellContext.js';
+import { EssaySheetContext, useNewLook } from '../journey/shellContext.js';
 import { downloadAsPdf, downloadAsDocx } from '../../lib/documentExport.js';
 import GMATSimulation from './GMATSimulation.jsx';
 import StoryPage, { savedStory } from '../journey/StoryPage.jsx';
@@ -66,6 +66,7 @@ export function EssayReview({ review: stored }) {
 
 export default function Documents({ docTab, setDocTab, cvText, setCvText, cvFile, essayText, setEssayText, essaySchool, setEssaySchool, essayQuestion, setEssayQuestion, essays, interviews, selectEssaySchool, chosenSchools, insights, essayReview, rewriteEssay, analyzeEssay, saveEssayToDocuments, saveCvToDocuments, busy, setShowCvModal, setCandTab, send, showToast, narrative, narrativeText, strategy, profile, language, setInput, setNarrativeText, narrativeTextUpdatedAt, setNarrativeTextUpdatedAt, authToken, authUser, currentConfig, variant, rewriteNote, undoRewrite, applySuggestion, dismissRewriteNote }) {
   const openEssaySheet = useContext(EssaySheetContext);
+  const newLook = useNewLook();
   // Arriving at the editor opens the same sheet the chat opens.
   useEffect(() => { if (openEssaySheet && docTab === 'editor') openEssaySheet(); }, [docTab]);
   // Undergraduate "Essays & Documents" reuses this workspace but hides the
@@ -157,7 +158,10 @@ export default function Documents({ docTab, setDocTab, cvText, setCvText, cvFile
     { key: 'gmat', label: 'GMAT', icon: <svg viewBox="0 0 24 24" width="18" height="18" style={{ fill: 'none', stroke: 'currentColor', strokeWidth: '1.8', strokeLinecap: 'round', strokeLinejoin: 'round' }}><path d="M4 19V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z" /><path d="M8 8h8M8 12h3M14 12h2M8 16h2M13 16h3" /></svg> },
     { key: 'insights', label: 'AI Insights', icon: <svg viewBox="0 0 24 24" width="18" height="18" style={{ fill: 'none', stroke: 'currentColor', strokeWidth: '1.8', strokeLinecap: 'round', strokeLinejoin: 'round' }}><path d="m12 3 2 5 5 2-5 2-2 5-2-5-5-2 5-2Z" /></svg> },
     { key: 'narrative', label: 'Narrative', icon: <svg viewBox="0 0 24 24" width="18" height="18" style={{ fill: 'none', stroke: 'currentColor', strokeWidth: '1.8', strokeLinecap: 'round', strokeLinejoin: 'round' }}><path d="M17 6H7a4 4 0 0 0-4 4v4a4 4 0 0 0 4 4h1v3l4-3h5a4 4 0 0 0 4-4v-4a4 4 0 0 0-4-4Z" /><path d="M9 10c0-1 1-1.5 1-1.5M15 10c0-1 1-1.5 1-1.5" /></svg> },
-  ].filter(item => !(isUndergradVariant && item.key === 'gmat') && !(isUndergradVariant && item.key === 'narrative'));
+  ].filter(item => !(isUndergradVariant && item.key === 'gmat') && !(isUndergradVariant && item.key === 'narrative') && !(newLook && item.key === 'editor')
+    // The story has its own page; this one shows only when something opens it.
+    && !(newLook && item.key === 'narrative' && docTab !== 'narrative'))
+    .map(item => (newLook && item.key === 'insights' ? { ...item, label: 'Essay feedback' } : item));
 
   return (
     <div className="pw-simulation-page" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: '24px 28px 28px', background: '#f2f6ff' }}>
@@ -172,7 +176,7 @@ export default function Documents({ docTab, setDocTab, cvText, setCvText, cvFile
             )}
             <div className="pw-sim-nav" style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
               {subNavItems.map(item => (
-                <button key={item.key} onClick={() => { if (item.key === 'editor' && docTab === 'editor') openEssaySheet?.(); setDocTab(item.key); }} style={docNavStyle(docTab === item.key)}>
+                <button key={item.key} aria-current={docTab === item.key ? 'page' : undefined} onClick={() => { if (item.key === 'editor' && docTab === 'editor') openEssaySheet?.(); setDocTab(item.key); }} style={docNavStyle(docTab === item.key)}>
                   {item.icon}{item.label}
                 </button>
               ))}
@@ -384,7 +388,7 @@ export default function Documents({ docTab, setDocTab, cvText, setCvText, cvFile
                 <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
                   <button onClick={() => saveCvToDocuments(cvText)}
                     style={{ background: '#ffffff', border: '1.5px solid #e3ebfa', borderRadius: 12, padding: '9px 16px', fontSize: 13, fontWeight: 700, color: '#3a63ff', cursor: 'pointer', fontFamily: 'inherit' }}>
-                    Save to Documents
+                    {newLook ? 'Save to Files' : 'Save to Documents'}
                   </button>
                 </div>
                 {editingCv ? (
@@ -395,7 +399,7 @@ export default function Documents({ docTab, setDocTab, cvText, setCvText, cvFile
                   />
                 ) : (
                   <div style={{ background: '#ffffff', borderRadius: 16, border: '1px solid #e3ebfa', padding: '28px 32px', whiteSpace: 'pre-wrap', fontSize: 14, lineHeight: 1.8, color: '#38456b', fontFamily: 'inherit', minHeight: 400, boxShadow: '0 18px 40px rgba(30,45,90,.06)' }}>
-                    {cvText}
+                    {newLook ? cvText.replace(/^\s*-{3} UPLOADED FILE TEXT -{3}\s*/, '') : cvText}
                   </div>
                 )}
                 </>
@@ -430,7 +434,7 @@ export default function Documents({ docTab, setDocTab, cvText, setCvText, cvFile
                         <div style={{ fontSize: 12, color: '#8b97b8' }}>{`${essays[school].text.trim().split(/\s+/).filter(Boolean).length} words`}</div>
                       </div>
                   <div className="pw-sim-actions" style={{ display: 'flex', gap: 8 }}>
-                        <button onClick={() => selectEssaySchool(school)}
+                        <button onClick={() => (newLook ? openEssaySheet(school) : selectEssaySchool(school))}
                           style={{ background: '#ffffff', border: '1.5px solid #e3ebfa', borderRadius: 12, padding: '8px 14px', fontSize: 12.5, fontWeight: 700, color: '#3a63ff', cursor: 'pointer', fontFamily: 'inherit' }}>
                           Open
                         </button>
@@ -447,7 +451,7 @@ export default function Documents({ docTab, setDocTab, cvText, setCvText, cvFile
                   ))}
                 </div>
               ) : (
-                <div style={{ fontSize: 13.5, color: '#8b97b8' }}>No saved essays yet — write one in the Essay Editor tab.</div>
+                <div style={{ fontSize: 13.5, color: '#8b97b8' }}>{newLook ? 'No saved essays yet. Open Essays in the menu to write one.' : 'No saved essays yet — write one in the Essay Editor tab.'}</div>
               )}
             </div>
           )}
@@ -512,7 +516,7 @@ export default function Documents({ docTab, setDocTab, cvText, setCvText, cvFile
 
           {docTab === 'insights' && (
             <div style={{ width: '100%', maxWidth: 580 }}>
-              <h2 style={{ fontSize: 24, fontWeight: 800, color: '#111a33', margin: '0 0 24px', letterSpacing: '-.4px' }}>AI Insights</h2>
+              <h2 style={{ fontSize: 24, fontWeight: 800, color: '#111a33', margin: '0 0 24px', letterSpacing: '-.4px' }}>{newLook ? 'Essay feedback' : 'AI Insights'}</h2>
               {essayReview && <EssayReview review={essayReview} />}
               {comments.length > 0 || essayReview ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -536,11 +540,11 @@ export default function Documents({ docTab, setDocTab, cvText, setCvText, cvFile
               ) : (
                 <div style={{ background: '#ffffff', borderRadius: 16, border: '2px dashed #e3ebfa', padding: 48, textAlign: 'center' }}>
                   <div style={{ fontSize: 14.5, color: '#8b97b8', marginBottom: 18, lineHeight: 1.6 }}>
-                    Paste your essay in the Essay Editor, then click "Analyze" to get specific, actionable feedback.
+                    {newLook ? 'Write or paste an essay, then choose Get feedback.' : 'Paste your essay in the Essay Editor, then click "Analyze" to get specific, actionable feedback.'}
                   </div>
                   <button onClick={() => setDocTab('editor')}
                     style={{ background: 'linear-gradient(135deg,#3a63ff,#6d8cff)', color: '#f2f6ff', border: 'none', borderRadius: 13, padding: '13px 26px', fontSize: 14, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', boxShadow: '0 10px 20px rgba(58,99,255,.32)' }}>
-                    Go to Essay Editor →
+                    {newLook ? 'Open essays' : 'Go to Essay Editor →'}
                   </button>
                 </div>
               )}

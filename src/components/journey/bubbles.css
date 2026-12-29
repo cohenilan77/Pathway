@@ -168,7 +168,7 @@ html:not([lang^="en"]) .pjb .pj-side li button { gap:12px; }
 .pjb .pj-dock .pj-note-body { padding:0 18px 18px; } .pjb .pj-dock .pj-note-wording { border-radius:18px; padding:12px 15px; } .pjb .pj-dock .pj-note-body h4 { font-size:14px; }
 .pjb .pj-dock .pj-notes h3 { padding-inline-start:12px; color:var(--ink); } .pjb .pj-dock .pj-picks button { border-radius:22px; }
 .pjb .pj-dock .pj-other { margin:0 0 10px; width:100%; border:0; border-radius:26px; } .pjb .pj-dock .pj-sheet-locked { padding:0 0 22px; max-width:none; } .pjb .pj-dock .pj-sheet-locked > * { background:#fff; border-radius:26px; padding:16px 20px; } .pjb .pj-dock .pj-sheet-locked > .pp-row { background:none; padding:0; }
-.pjb .pj-screen { grid-column:1 / -1; grid-row:2; --ink:#111a33; --body:#38456b; --mid:#5a6a8f; --line:#e3e8f4; --fill:#f1f4fc; --go:#2f55e6; --go2:#2443c0; background:linear-gradient(180deg,#eef3ff,#e8eefd); border-radius:34px 34px 0 0; padding-top:12px; }
+.pjb .pj-screen { grid-column:1 / -1; grid-row:2; }
 
 @media (min-width:1000px) { .pjb[data-docked] .pj-main { grid-template-columns:minmax(0,1fr) minmax(0,1.08fr); } .pjb[data-docked] .pj-cols, .pjb[data-docked] .pj-schools ul { grid-template-columns:1fr; } }
 /* With little room, or many schools, each name stands under its circle. */

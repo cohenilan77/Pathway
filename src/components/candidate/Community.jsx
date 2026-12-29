@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState, useContext } from 'react';
-import { JourneyContext } from '../journey/shellContext.js';
+import CommunityScreen from '../journey/CommunityScreen.jsx';
+import { JourneyContext, useNewLook } from '../journey/shellContext.js';
 import { directMessageRoomId, programName, slugify } from '../../lib/communityGroups.js';
 
 function getInitials(name = '') {
@@ -415,6 +416,7 @@ export default function Community(props) {
     showToast = () => {},
     setCandTab,
   } = props;
+  const newLook = useNewLook();
   const [groups, setGroups] = useState([]);
   const [personalChats, setPersonalChats] = useState([]);
   const [selectedGroupId, setSelectedGroupId] = useState(null);
@@ -527,9 +529,11 @@ export default function Community(props) {
       if (!response.ok) throw new Error(`Send failed (${response.status})`);
       const message = await response.json();
       setMessages((current) => current.some((item) => item.id === message.id) ? current : [...current, message]);
+      return true;
     } catch (error) {
       showToast('Failed to send message', 'error');
       console.error('[Community] Could not send message:', error);
+      return false;
     } finally {
       setSending(false);
     }
@@ -603,6 +607,13 @@ export default function Community(props) {
           Community is available to high school students in 11th or 12th grade only.
         </div>
       </div>
+    );
+  }
+
+  if (newLook) {
+    return (
+      <CommunityScreen groups={groups} personalChats={personalChats} group={selectedGroup} messages={messages} members={members} connectedIds={connectedIds}
+        sending={sending} currentUser={authUser} onSelect={setSelectedGroupId} onSend={handleSendMessage} onMessage={handleOpenDM} onConnect={handleToggleConnection} setCandTab={setCandTab} />
     );
   }
 

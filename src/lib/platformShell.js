@@ -15,3 +15,7 @@ export const BUBBLES = import.meta.env?.VITE_BUBBLES !== 'false';
 
 export const usesNewJourney = trackKey => usesPlatformShell(trackKey)
   || (JOURNEY_V2 && !['undergraduate', 'admin', 'consultant'].includes(trackKey));
+
+// The round, coloured screens, where saved work is called Files.
+export const usesBubbles = trackKey => BUBBLES && usesNewJourney(trackKey) && !usesPlatformShell(trackKey);
+export const filesPlaceFor = trackKey => (usesBubbles(trackKey) ? 'Files' : 'Documents');

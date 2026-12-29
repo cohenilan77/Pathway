@@ -779,7 +779,7 @@ export default function Analysis({ setCandTab, scores, strengths, weaknesses, pr
                 const schools = displayPrograms.filter(p => p.tier === tier.key);
                 if (schools.length === 0) return null;
                 return (
-                  <div key={tier.key} style={{ background: tier.bg, border: `1px solid ${tier.border}`, borderRadius: 18, overflow: 'hidden', boxShadow: '0 12px 28px rgba(30,45,90,.05)' }}>
+                  <div key={tier.key} className="pw-tier" style={{ background: tier.bg, border: `1px solid ${tier.border}`, borderRadius: 18, overflow: 'hidden', boxShadow: '0 12px 28px rgba(30,45,90,.05)' }}>
                     {/* Tier header */}
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '15px 22px', borderBottom: `1px solid ${tier.border}` }}>
                       <span style={{ width: 9, height: 9, borderRadius: '50%', background: tier.accent, flexShrink: 0, display: 'inline-block' }} />
@@ -927,7 +927,7 @@ export default function Analysis({ setCandTab, scores, strengths, weaknesses, pr
           </div>
         )}
 
-        <div style={{ borderTop: '1px solid #f2f6ff', marginTop: 40, paddingTop: 24, fontSize: 12.5, color: '#8b97b8', textAlign: 'center', fontWeight: 500 }}>
+        <div className="pw-old-foot" style={{ borderTop: '1px solid #f2f6ff', marginTop: 40, paddingTop: 24, fontSize: 12.5, color: '#8b97b8', textAlign: 'center', fontWeight: 500 }}>
           © 2024 Pathway Admissions Strategic Advisors. All rights reserved.
         </div>
       </div>

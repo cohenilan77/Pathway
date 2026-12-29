@@ -1,10 +1,13 @@
 import React from 'react';
 import { PLAN_CATALOG } from '../../../lib/plan-catalog.js';
+import PlanPicker from '../journey/PlanPicker.jsx';
+import { useNewLook } from '../journey/shellContext.js';
 import { planCardState, requestLine, waitingRequest } from '../../../lib/next-step.js';
 
 // Plan comparison used in Settings and the Live Chat page. Plans are switched
 // on by an admin, so choosing one opens a request rather than changing it.
 export default function PlanCards({ plan, setShowContactModal, planRequest, instantPlans }) {
+  if (useNewLook()) return <PlanPicker plan={plan} choose={setShowContactModal} planRequest={planRequest} instantPlans={instantPlans} />;
   return (
     <>
       <p style={{ fontSize: 13, color: '#5a6a8f', lineHeight: 1.5, margin: '0 0 18px' }}>

@@ -6,6 +6,7 @@ import { insightNotes } from '../../../lib/saved-shapes.js';
 import { shortNames, visibleSchools } from '../../../lib/platform-view.js';
 import { EssayReview } from '../candidate/Documents.jsx';
 import ScreenHint from './ScreenHint.jsx';
+import { BUBBLES } from '../../lib/platformShell.js';
 
 const count = text => String(text || '').trim().split(/\s+/).filter(Boolean).length;
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -105,7 +106,7 @@ export default function EssaysScreen(props) {
       {/* While feedback is out, or did not come, its card carries the button. */}
       {!work && <button type="button" className={`pp-btn${sheet && openNotes ? '' : ' pp-primary'}`} disabled={busy || !draft} onClick={feedback}>{review ? (sheet ? 'Get new feedback' : 'Read it again') : 'Get feedback'}</button>}
       {!sheet && <button type="button" className="pp-btn" disabled={busy || !draft} onClick={() => rewriteEssay()}>Rewrite</button>}
-      <button type="button" className="pp-btn" disabled={!draft} onClick={saveEssayToDocuments}>Save to Documents</button>
+      <button type="button" className="pp-btn" disabled={!draft} onClick={saveEssayToDocuments}>{sheet && BUBBLES ? 'Save to Files' : 'Save to Documents'}</button>
     </div>
   );
 

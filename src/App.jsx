@@ -41,7 +41,7 @@ import { excludedFrom, exclusionChange, exclusionReply, keepReply, removalQuesti
 import { asksForPlaces } from '../lib/school-places.js';
 import { statedExclusions } from '../lib/intake-reading.js';
 import { withPlanner } from '../lib/planner.js';
-import { JOURNEY_V2, PLATFORM_SHELL, usesNewJourney, usesPlatformShell } from './lib/platformShell.js';
+import { filesPlaceFor, JOURNEY_V2, PLATFORM_SHELL, usesNewJourney, usesPlatformShell } from './lib/platformShell.js';
 import { goalContext, goalState } from '../lib/goal.js';
 import { keepChosen, savedListTab } from '../lib/platform-view.js';
 import { followChoice } from '../lib/planner.js';
@@ -361,7 +361,7 @@ function safeVisibleReply(raw, parsed, currentProfile) {
   if (parsed.essay) {
     return parsed.essayKept
       ? 'Your draft is unchanged. The suggested text is beside it in the essay editor.'
-      : 'Your essay draft is saved in Documents.';
+      : `Your essay draft is saved in ${filesPlaceFor(getTrackConfig({ ...currentProfile, ...parsed.profile }).key)}.`;
   }
   if (parsed.interviewResult) return 'Your interview results are saved.';
   if (parsed.scores || parsed.profile) {
@@ -918,6 +918,8 @@ export default function App() {
     toastTimerRef.current = setTimeout(() => setToast(''), Math.max(2600, String(msg || '').length * 70));
   }, []);
 
+  // What the menu calls the place where files are kept.
+  const filesPlace = filesPlaceFor(getTrackConfig(profile || {}).key);
   const saveDocument = useCallback((doc) => {
     let savedDoc;
     setDocuments(prev => {
@@ -947,9 +949,9 @@ export default function App() {
       }
       return [savedDoc, ...prev];
     });
-    showToast(`${savedDoc?.name || 'Document'} saved to Documents.`);
+    showToast(`${savedDoc?.name || 'Document'} saved to ${filesPlace}.`);
     return savedDoc;
-  }, [showToast]);
+  }, [showToast, filesPlace]);
 
   const archiveDocument = useCallback((id) => {
     setDocuments(prev => prev.map(doc => doc.id === id ? { ...doc, status: 'Archived', updatedAt: Date.now() } : doc));
@@ -1058,9 +1060,9 @@ export default function App() {
       saveDocument({ name, type: 'essay', source: 'Another tab', status: 'Ready', text: String(other.value), linkedWorkflow: 'essay_editor' });
       setDraftConflicts(prev => Object.fromEntries(Object.entries(prev).filter(([key]) => key !== field)));
       sessionSaver.resolve(field, other.id);
-      showToast('This also changed elsewhere. That version is in Documents.');
+      showToast(`This also changed elsewhere. That version is in ${filesPlace}.`);
     }
-  }, [draftConflicts, saveDocument, sessionSaver, showToast]);
+  }, [filesPlace, draftConflicts, saveDocument, sessionSaver, showToast]);
 
   const resetSession = useCallback(async (options) => {
     const trackKey = getTrackConfig(profile || {}).key;
@@ -2233,7 +2235,7 @@ export default function App() {
       setDocTab('insights');
       setChat(prev => [...prev,
         { role: 'user', channel: 'web', text: essaySchool ? chatT(language, 'essayReviewAskedSchool').replace('{school}', () => essaySchool) : chatT(language, 'essayReviewAsked') },
-        { role: 'ai', channel: 'web', text: usesPlatformShell(getTrackConfig(profile || {}).key) ? chatT(language, 'essayReviewReadyEssays') : chatT(language, 'essayReviewReady') }]);
+        { role: 'ai', channel: 'web', text: usesPlatformShell(getTrackConfig(profile || {}).key) || filesPlace === 'Files' ? chatT(language, 'essayReviewReadyEssays') : chatT(language, 'essayReviewReady') }]);
       return { ok: true };
     } catch (error) {
       const message = error.message || 'The feedback did not come through. Please try again.';

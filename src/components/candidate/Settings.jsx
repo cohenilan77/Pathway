@@ -3,6 +3,8 @@ import { TELEGRAM_ENABLED, WHATSAPP_ENABLED } from '../../lib/messagingFlags.js'
 import WhatsAppOptIn from './WhatsAppOptIn';
 import TelegramOptIn from './TelegramOptIn';
 import PlanCards from './PlanCards.jsx';
+import SettingsScreen from '../journey/SettingsScreen.jsx';
+import { useNewLook } from '../journey/shellContext.js';
 
 const CATEGORIES = [
   { key: 'Undergraduate', label: 'Undergraduate', desc: 'Bachelor\'s degree programs' },
@@ -12,6 +14,7 @@ const CATEGORIES = [
 ];
 
 export default function Settings({ profile, plan, instantPlans, setShowContactModal, resetSession, signOut, showToast, authUser, authToken, requiresOAuthDetails, saveUserDetails, saveProfileFields, updateAuthUser, setCandTab, setProfile, planRequest }) {
+  const newLook = useNewLook();
   const [form, setForm] = useState({
     degree: profile?.degree || '',
     gpa: profile?.gpa || '',
@@ -122,6 +125,17 @@ export default function Settings({ profile, plan, instantPlans, setShowContactMo
       setSavingPassword(false);
     }
   };
+
+  if (newLook) {
+    return (
+      <SettingsScreen categories={CATEGORIES} category={profile?.category} onCategory={handleSetCategory}
+        plan={plan} planRequest={planRequest} instantPlans={instantPlans} setShowContactModal={setShowContactModal}
+        form={form} setForm={setForm} details={details} setDetails={setDetails} email={details.email || authUser?.email || ''} saving={savingDetails} onSave={handleSave} onUnlock={handleUnlock}
+        passwords={passwordForm} setPasswords={setPasswordForm} savingPassword={savingPassword} onPassword={handleChangePassword}
+        onNew={resetSession} onSignOut={signOut} mustConfirm={requiresOAuthDetails}
+        extras={<>{WHATSAPP_ENABLED && <WhatsAppOptIn user={authUser} onSave={updateAuthUser} disabled={false} />}{TELEGRAM_ENABLED && <TelegramOptIn user={authUser} onSave={updateAuthUser} disabled={false} />}</>} />
+    );
+  }
 
   const inputStyle = { width: '100%', border: '1.5px solid #dbe4f7', borderRadius: 12, padding: '12px 14px', fontSize: 14, fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box', color: '#111a33', background: '#eef4ff' };
 

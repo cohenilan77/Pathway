@@ -1,8 +1,11 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { chatT, chatDir, formatChatDate } from '../../lib/chatI18n.js';
+import LiveChatScreen from '../journey/LiveChatScreen.jsx';
+import { useNewLook } from '../journey/shellContext.js';
 import StrategistColumn from '../platform/StrategistColumn.jsx';
 
 export default function Chat({ authUser, authToken, showToast, language, setStrategistUnread, column = false, strategist }) {
+  const newLook = useNewLook();
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
@@ -34,10 +37,10 @@ export default function Chat({ authUser, authToken, showToast, language, setStra
 
   useEffect(() => {
     // In the advisor column only the thread moves; scrollIntoView would move the page.
-    const log = column && messagesEndRef.current?.parentElement;
+    const log = (column || newLook) && messagesEndRef.current?.parentElement;
     if (log) log.scrollTop = log.scrollHeight;
     else messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, column]);
+  }, [newLook ? messages.length : messages, column, newLook]);
 
   // Seeing the thread marks the strategist's messages as read.
   const staffMessages = messages.filter(m => !['candidate', 'ai', 'system'].includes(m.senderRole) && m.channel !== 'advisor').length;
@@ -114,10 +117,11 @@ const OPTIONS_PATTERN = /→\s*(.+)$/;
     boxShadow: '0 8px 18px rgba(58,99,255,.36)',
   };
 
-  if (column) {
+  if (column || newLook) {
     const thread = messages.filter(m => m.senderRole !== 'system' && m.senderRole !== 'ai' && m.channel !== 'advisor');
+    const Thread = column ? StrategistColumn : LiveChatScreen;
     return (
-      <StrategistColumn
+      <Thread
         dir={dir} language={language} thread={thread} loading={loading} loadError={loadError}
         input={input} setInput={setInput} sending={sending} send={send} onKey={handleKey} strategist={strategist}
         endRef={messagesEndRef} parseOptions={parseOptions}

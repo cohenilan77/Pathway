@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
+import { useNewLook } from '../journey/shellContext.js';
 
 // Undergraduate "Workspace" tab shell — the home for every saved-work/output
 // page (Analysis, Schools, Roadmap, Activities, Testing, Essays, Documents,
@@ -7,14 +8,22 @@ import React from 'react';
 // active), this just renders the horizontal sub-nav and a content slot so the
 // old pages don't need to be rebuilt or lose their existing wiring.
 export default function WorkspaceHub({ tabs, activeKey, onSelect, children }) {
+  const newLook = useNewLook();
+  const row = useRef(null);
+  // On a phone the row scrolls: keep the open tab in sight.
+  useEffect(() => {
+    const el = row.current;
+    if (newLook && el && el.scrollWidth > el.clientWidth) el.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }, [activeKey, newLook]);
   return (
     <div className="pw-workspace-hub" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-      <div className="pw-workspace-tabs" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', padding: '0 28px 14px', borderBottom: '1px solid #dbe4f7', flexShrink: 0 }}>
+      <div ref={row} className="pw-workspace-tabs" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', padding: '0 28px 14px', borderBottom: '1px solid #dbe4f7', flexShrink: 0 }}>
         {tabs.map(([key, label]) => {
           const active = activeKey === key;
           return (
             <button
               key={key}
+              aria-current={active ? 'page' : undefined}
               onClick={() => onSelect(key)}
               style={{
                 border: 'none', borderRadius: 999, padding: '8px 16px', fontSize: 13.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit',
