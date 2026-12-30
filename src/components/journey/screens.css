@@ -31,6 +31,25 @@
 .pjb .pj-story-page .pj-story > details { border:0; margin-top:10px; padding:6px 26px; border-radius:30px; background:var(--fill); } .pjb .pj-story-page .pj-story summary { min-height:48px; padding:12px 0; color:var(--ink); }
 .pjb .pj-story-page .pj-act { margin:16px 0 0; padding:0; }
 
+/* Dashboard. */
+.pj-dash { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; align-items:start; } .pj-dash > * { min-width:0; } .pj-dash-next { grid-column:1 / -1; } .pj-dash-side { display:grid; gap:12px; }
+.pj-dash-next { display:flex; flex-direction:column; align-items:flex-start; gap:8px; padding:30px 32px; border-radius:38px; background:var(--c); } .pj-dash-next p { font-size:15px; font-weight:600; }
+.pjb .pj-dash-next h2 { font-size:34px; line-height:1.1; max-width:24ch; text-wrap:balance; } .pj-dash-next > span { max-width:60ch; } .pj-dash-next .pj-btn { margin-top:12px; }
+.pj-dash-card { padding:24px 26px; border-radius:36px; background:var(--fill); } .pjb .pj-dash-card > h2 { font-size:22px; line-height:28px; margin-bottom:14px; }
+.pj-dash-steps { display:grid; gap:4px; } .pj-dash-steps li { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:14px; min-height:54px; padding-inline:8px 16px; border-radius:28px; }
+.pj-dash-steps i { display:grid; place-items:center; width:38px; height:38px; border-radius:50%; background:#fff; font:700 16px/1 var(--head); } .pj-dash-steps li b { font-size:17px; line-height:21px; } .pj-dash-steps small { font-size:14px; color:var(--mid); }
+.pj-dash-steps li[data-done] i { background:var(--lime); } .pj-dash-steps li[aria-current] { background:var(--ink); color:#fff; } .pj-dash-steps li[aria-current] i { color:var(--ink); } .pj-dash-steps li[aria-current] small { color:#fff; }
+.pj-dash-score { display:flex; align-items:center; gap:18px; margin-bottom:16px; } .pj-dash-score p { font-size:15px; line-height:21px; color:var(--mid); }
+.pj-dash-ring { flex:none; position:relative; display:grid; place-items:center; width:92px; height:92px; } .pj-dash-ring svg { position:absolute; inset:0; transform:rotate(-90deg); } .pj-dash-ring b { font:700 32px/1 var(--head); }
+.pj-dash-ring circle { fill:none; stroke:#dddce4; stroke-width:6; } .pj-dash-ring circle + circle { stroke:var(--ink); stroke-linecap:round; }
+.pj-dash-parts { display:grid; gap:12px; } .pj-dash-parts li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 12px; font-size:16px; line-height:21px; } .pj-dash-parts small { font-size:15px; font-weight:700; } .pj-dash-parts [data-none] small { font-weight:500; color:var(--mid); }
+.pj-dash-parts li > i, .pj-dash-schools em { grid-column:1 / -1; display:block; height:8px; border-radius:8px; background:#dddce4; overflow:hidden; } .pj-dash-parts u, .pj-dash-schools u { display:block; height:100%; border-radius:8px; background:var(--ink); }
+.pj-dash-schools { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr)); gap:10px; }
+.pjb .pj-dash-schools button { display:flex; align-items:center; gap:14px; width:100%; min-height:88px; padding-block:12px; padding-inline:12px 20px; border-radius:44px; background:#fff; text-align:start; }
+.pj-dash-schools i { flex:none; display:grid; place-content:center; justify-items:center; width:64px; height:64px; border-radius:50%; background:var(--c); font-style:normal; } .pj-dash-schools i b { font:700 21px/22px var(--head); } .pj-dash-schools i b svg { width:22px; height:22px; } .pj-dash-schools i small { font-size:12px; line-height:14px; font-weight:600; }
+.pj-dash-schools button > span { flex:1; min-width:0; } .pj-dash-schools span > b { display:block; overflow-wrap:anywhere; font-size:17px; line-height:21px; } .pj-dash-schools span > small { font-size:14px; color:var(--mid); } .pj-dash-schools em { margin-top:6px; }
+@media (max-width:760px) { .pj-dash { grid-template-columns:minmax(0,1fr); padding-inline:14px; } .pj-dash-next { padding:26px 24px; } .pjb .pj-dash-next h2 { font-size:28px; } .pj-dash-card { padding:22px 18px; } }
+
 /* Files. */
 .pj-page-tools { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px; } .pj-page-tools > .pj-tabs { min-width:0; max-width:100%; }
 .pjb .pj-search { flex:1 1 220px; max-width:320px; min-height:46px; border:0; border-radius:24px; padding:0 20px; background:var(--fill); font-size:16px; }

@@ -32,12 +32,12 @@ const LEGACY_ITEMS = [
   ['Consistency / Momentum', ['potential', 'consistency']],
 ];
 
-function scoreFor(scores, keys) {
+export function scoreFor(scores, keys) {
   const values = keys.map(key => scores?.[key]).filter(value => value != null && value !== '').map(Number).filter(Number.isFinite);
   return values.length ? Math.round(values.reduce((sum, value) => sum + value, 0) / values.length) : null;
 }
 
-function itemsFor(profile, scores) {
+export function itemsFor(profile, scores) {
   const grade = undergradGradeNumber(profile || {});
   if (grade === 9 || grade === 10) return DEVELOPMENT_ITEMS;
   if (grade === 11 || grade === 12) return ADMISSIONS_ITEMS;

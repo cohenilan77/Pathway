@@ -7,7 +7,7 @@ import { OkIcon } from '../platform/icons.jsx';
 
 const ROUND = 2 * Math.PI * 47;
 
-function face(item) {
+export function face(item) {
   if (item.sent) return { mark: <OkIcon />, unit: 'Sent', label: replyShown(item.reply) || 'Sent' };
   if (item.days == null) return { mark: '?', unit: 'date', label: 'Add date' };
   if (item.days < 0) return { mark: '!', unit: 'past', label: 'Date passed' };

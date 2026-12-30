@@ -16,6 +16,7 @@ import { EssaySheetContext, JourneyContext } from './shellContext.js';
 import WorkCard from './WorkCard.jsx';
 import SchoolBubbles from './SchoolBubbles.jsx';
 import SchoolPanel from './SchoolPanel.jsx';
+import DashboardScreen from './DashboardScreen.jsx';
 import { BUBBLES } from '../../lib/platformShell.js';
 import { bubbleNames as shortBubbles, schoolBubbles } from '../../../lib/school-progress.js';
 import { answerNote, essayNotes, withDone, isDecline } from '../../../lib/essay-notes.js';
@@ -393,7 +394,9 @@ export default function ChatShell(props) {
   const progressItem = { key: 'progress', label: 'My progress', icon: line('M5 20v-6M12 20V5M19 20v-9'), run: () => { go('advisor'); setProgress(true); } };
   const essaysItem = { key: 'essays', label: 'Essays', icon: line('M4 20l1-4L16 5l3 3L8 19zM14 7l3 3'), lock: workLocked, run: () => { setDrawer(false); openEssays(); } };
   const capIcon = line('M3 9.5 12 5l9 4.5-9 4.5zM7 12v4.5c3 2 7 2 10 0V12');
+  const dashboardItem = { key: 'dashboard', label: 'Dashboard', icon: icon('dashboard') };
   const menuItems = !BUBBLES ? navItems : undergrad ? [
+    dashboardItem,
     { key: 'studentProfile', label: 'Chat', icon: icon('studentProfile') || icon('advisor') },
     { key: 'ugRoadmap', label: 'My plan', icon: line('M5 6h2M5 12h2M5 18h2M11 6h8M11 12h8M11 18h8'), on: ['calendar', 'activities', 'testing'] },
     { key: 'universities', label: 'My schools', icon: capIcon, ...(isPlanLocked('universities') ? { lock: false, run: () => { go('studentProfile'); setTimeout(schools, 60); } } : {}), on: ['workspace', 'analysis', 'universityList', 'applications', 'scholarships'] },
@@ -401,6 +404,7 @@ export default function ChatShell(props) {
     { key: 'documentDepository', label: 'Files', icon: line('M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'), on: ['documents'] },
     ...navItems.filter(item => ['community', 'chat'].includes(item.key)),
   ] : [
+    dashboardItem,
     { key: 'advisor', label: 'Chat', icon: icon('advisor') },
     ...(chosenSchools?.length ? [{ key: 'schools', label: 'My schools', icon: capIcon, run: () => { setDrawer(false); setSheet(null); if (!onAdvisor) setCandTab('advisor'); setPanel(bubbles[0]?.school); } }] : []),
     ...(exploring || !profile?.category ? [] : [essaysItem]),
@@ -412,7 +416,7 @@ export default function ChatShell(props) {
   const isCurrent = item => candTab === item.key || (['advisor', 'studentProfile'].includes(item.key) && onAdvisor) || (item.key === 'workspace' && ['analysis', 'story', 'documents', 'documentDepository', 'scholarships'].includes(candTab)) || !!item.on?.includes(candTab);
   // A few main rows; the student's own work sits under Workspace. Settings is
   // in the account menu.
-  const isMain = item => ['advisor', 'studentProfile', 'community', 'chat'].includes(item.key);
+  const isMain = item => ['dashboard', 'advisor', 'studentProfile', 'community', 'chat'].includes(item.key);
   const workItems = BUBBLES ? menuItems.filter(item => !isMain(item)) : [];
   const workCurrent = workItems.some(isCurrent);
   const workOpen = workRows ?? workCurrent;
@@ -421,7 +425,7 @@ export default function ChatShell(props) {
   // What was asked for reads as asked for, not as still to be bought.
   const lockName = key => (waiting && planRank(waiting.plan) >= planRank(key === 'chat' ? 'ai_strategy' : 'ai') ? 'Requested' : key === 'chat' ? 'AI + Strategy' : 'AI plan');
 
-  const onAdvisorKey = key => ['advisor', 'studentProfile'].includes(key);
+  const isFirst = key => ['dashboard', 'advisor', 'studentProfile'].includes(key);
   const menuRow = (item) => {
     const current = isCurrent(item);
     const locked = item.lock ?? (!item.run && isPlanLocked(item.key));
@@ -444,7 +448,7 @@ export default function ChatShell(props) {
         <Logo />
         <ul>
           {!BUBBLES ? menuItems.map(menuRow) : <>
-            {menuItems.filter(item => isMain(item) && onAdvisorKey(item.key)).map(menuRow)}
+            {menuItems.filter(item => isMain(item) && isFirst(item.key)).map(menuRow)}
             <li>
               <button type="button" className="pj-group" aria-expanded={workOpen} aria-controls="pj-work" data-current={(workCurrent && !workOpen) || undefined} onClick={() => setWorkRows(!workOpen)}>
                 {line('M4 5h16v14H4zM4 10h16M9 5v5')}
@@ -453,7 +457,7 @@ export default function ChatShell(props) {
               </button>
               <ul id="pj-work" hidden={!workOpen}>{workItems.map(menuRow)}</ul>
             </li>
-            {menuItems.filter(item => isMain(item) && !onAdvisorKey(item.key)).map(menuRow)}
+            {menuItems.filter(item => isMain(item) && !isFirst(item.key)).map(menuRow)}
           </>}
         </ul>
         <div className="pj-plan">
@@ -521,7 +525,9 @@ export default function ChatShell(props) {
                 actions={{ 'Upload my CV': () => document.querySelector('.pj input[type=file]')?.click() }} firstVisit={!!profile?.firstVisit && !scores} />
             </ErrorBoundary>
           </main>
-        ) : <main className="pj-screen"><EssaySheetContext.Provider value={openEssays}><JourneyContext.Provider value={{ goal, take, colours: Object.fromEntries(bubbles.map(item => [item.school, item.colour])), names: bubbleNames }}>{children}</JourneyContext.Provider></EssaySheetContext.Provider></main>}
+        ) : <main className="pj-screen"><EssaySheetContext.Provider value={openEssays}><JourneyContext.Provider value={{ goal, take, colours: Object.fromEntries(bubbles.map(item => [item.school, item.colour])), names: bubbleNames }}>{BUBBLES && candTab === 'dashboard'
+          ? <ErrorBoundary resetKey={candTab}><DashboardScreen goal={goal} take={take} onChat={() => go('advisor')} profile={profile} scores={scores} schools={bubbles} names={bubbleNames} onSchool={openSchool} /></ErrorBoundary>
+          : children}</JourneyContext.Provider></EssaySheetContext.Provider></main>}
         {panelItem && !sheet && (
           <SchoolPanel profile={profile} item={panelItem} name={bubbleNames[panelItem.school]} fileName={props.cvFile?.name} locked={locked} planner={planner} savePlanner={props.savePlanner}
             reminders={props.reminders} setReminders={props.setReminders} showToast={props.showToast} onClose={closePanel}
