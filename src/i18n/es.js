@@ -128,6 +128,7 @@ const patterns = [
   [/^(.+) is saved but still needs review\.$/, (t, name) => `${name} está guardado, pero falta revisarlo.`],
   [/^(.+) is available in Documents\.$/, (t, name) => `${name} está disponible en Documentos.`],
   [/^Welcome back, ([^.]+)\. This is where you stopped\.$/, (t, name) => `Hola de nuevo, ${name}. Te quedaste aquí.`],
+  [/^Goal: university(?:, grade (\d+))?$/, (t, grade) => `Objetivo: universidad${grade ? `, grado ${grade}` : ''}`],
   [/^Goal: ([^,]+), (\w+) round$/, (t, degree, name) => `Objetivo: ${t(degree)}, convocatoria de ${month(name)}`],
   [/^Goal: ([^,]+)(?:, (.+))?$/, (t, degree, when) => `Objetivo: ${t(degree)}${when ? `, ${low(t(when))}` : ''}`],
   [/^Now: (.+), step (\d) of (\d)$/, (t, doing, at, all) => `Ahora: ${low(t(doing))}, paso ${at} de ${all}`],

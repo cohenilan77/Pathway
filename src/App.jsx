@@ -41,7 +41,7 @@ import { excludedFrom, exclusionChange, exclusionReply, keepReply, removalQuesti
 import { asksForPlaces } from '../lib/school-places.js';
 import { statedExclusions } from '../lib/intake-reading.js';
 import { withPlanner } from '../lib/planner.js';
-import { filesPlaceFor, JOURNEY_V2, PLATFORM_SHELL, usesNewJourney, usesPlatformShell } from './lib/platformShell.js';
+import { filesPlaceFor, guidesGraduates, JOURNEY_V2, PLATFORM_SHELL, usesBubbles, usesNewJourney, usesPlatformShell } from './lib/platformShell.js';
 import { goalContext, goalState } from '../lib/goal.js';
 import { keepChosen, savedListTab } from '../lib/platform-view.js';
 import { followChoice } from '../lib/planner.js';
@@ -58,7 +58,7 @@ import { PROGRAM_GENERATION_FAILURE_REPLY, hasValidProgramList, validateProgramL
 import { buildAdvisorFallbackMessage, isCvSubmissionMessage } from '../lib/advisor-fallback-message.js';
 import { savedView } from '../lib/saved-shapes.js';
 import { buildReturningCandidateMessage, hasPendingQuestion } from '../lib/returning-candidate.js';
-import { normalizeUndergradProfile, normalizeUndergradPrograms } from '../lib/undergrad-profile.js';
+import { undergradGradeNumber, normalizeUndergradProfile, normalizeUndergradPrograms } from '../lib/undergrad-profile.js';
 import { upcomingTestDatesPromptLine } from './lib/testDates.js';
 import { DEFAULT_STEPS as STEPS, UNDERGRAD_STEPS, TRACK_CONFIG, getTrackConfig, resolveTrack } from './trackConfig.js';
 export { STEPS, UNDERGRAD_STEPS, TRACK_CONFIG };
@@ -1146,7 +1146,7 @@ export default function App() {
     if (!raw_t || busy) { setWork(prev => (prev?.status === 'reading' ? null : prev)); return; }
     // A CV is never taken as an answer to whatever was last asked, and is always
     // sent: the server answers it, for a used free account without any model.
-    const cvTurn = usesNewJourney(getTrackConfig(profile || {}).key) && isCvSubmissionMessage(raw_t);
+    const cvTurn = guidesGraduates(getTrackConfig(profile || {}).key) && isCvSubmissionMessage(raw_t);
 
     // Ruling a country out, or letting one back, is saved at once, also when the
     // reply never reaches the advisor. A list made before it is out of date.
@@ -1157,7 +1157,7 @@ export default function App() {
     if (exclusion) setProfile(currentProfile);
 
     // The first visit's own questions are fixed, so no AI is called for them.
-    const guided = usesNewJourney(getTrackConfig(profile || {}).key);
+    const guided = guidesGraduates(getTrackConfig(profile || {}).key);
     const inShell = usesPlatformShell(getTrackConfig(profile || {}).key);
     const lastSaid = [...chat].reverse().find(m => m.role === 'ai')?.text || '';
     const answerLocally = (reply, patch) => {
@@ -1320,7 +1320,9 @@ export default function App() {
       ]);
       setInput('');
       // Only undergraduates have a Schools tab; for everyone else it is blank.
-      setCandTab(savedListTab(profile?.category, inShell));
+      // In the menu and chat layout the list opens in the chat itself.
+      if (profile?.category === 'Undergraduate' && usesNewJourney('undergraduate')) setCandTab('studentProfile');
+      else setCandTab(savedListTab(profile?.category, inShell));
       return;
     }
 
@@ -1465,7 +1467,7 @@ export default function App() {
       }
 
       if (journey && !isCvSubmission) {
-        systemContext += goalContext({ essayReviews, essayText, essaySchool, profile: requestProfile, scores, programs, chosenSchools, narrative, narrativeText, strategy, cvText, essays, interviews, tasks, completedTasks, plan, chat: newChat });
+        systemContext += goalContext({ essayReviews, essayText, essaySchool, profile: requestProfile, scores, programs, chosenSchools, narrative, narrativeText, strategy, cvText, essays, interviews, tasks, completedTasks, plan, undergrad, chat: newChat });
       }
       // The CV is saved before the slow part, and the screen says so.
       if (journey && isCvSubmission) {
@@ -1514,9 +1516,11 @@ export default function App() {
             headers: {
               'Content-Type': 'application/json',
               Authorization: `Bearer ${auth.token}`,
+              ...(journey ? { 'X-Request-Id': requestId } : {}),
             },
             body: JSON.stringify({
               message: t,
+              conversationId: sessionId,
               candidateId: auth?.user?.id || sessionId,
               conversationHistory: newChat,
               extra: {
@@ -2074,7 +2078,7 @@ export default function App() {
   useEffect(() => {
     if (!auth?.token || !sessionHydrated || !scores || !cvText || profile?.notice || busy) return;
     if (profile?.computedOnly && plan === 'free') return;
-    if (!usesNewJourney(getTrackConfig(profile || {}).key) || noticeAsked.current === cvText) return;
+    if (!guidesGraduates(getTrackConfig(profile || {}).key) || noticeAsked.current === cvText) return;
     noticeAsked.current = cvText;
     (async () => {
       try {
@@ -2094,9 +2098,9 @@ export default function App() {
   // The furthest step reached is kept, so the goal line never goes back.
   useEffect(() => {
     if (!sessionHydrated || !profile?.category || !usesNewJourney(getTrackConfig(profile).key)) return;
-    const { current } = goalState({ essayReviews, essayText, essaySchool, profile, scores, programs, chosenSchools, narrative, narrativeText, strategy, cvText, essays, interviews, tasks, completedTasks, plan });
+    const { current } = goalState({ essayReviews, essayText, essaySchool, profile, scores, programs, chosenSchools, narrative, narrativeText, strategy, cvText, essays, interviews, tasks, completedTasks, plan, undergrad, chat });
     if (current > (profile.goalStep || 1)) setProfile(prev => (prev ? { ...prev, goalStep: current } : prev));
-  }, [sessionHydrated, profile, scores, programs, chosenSchools, narrative, narrativeText, strategy, cvText, essays, interviews, tasks, completedTasks, plan]);
+  }, [sessionHydrated, profile, scores, programs, chosenSchools, narrative, narrativeText, strategy, cvText, essays, interviews, tasks, completedTasks, plan, undergrad, chat]);
 
   const handleFileUpload = useCallback((e) => {
     const file = e.target.files[0];
@@ -2443,7 +2447,10 @@ export default function App() {
       .filter(name => availableNames.has(name));
     if (!confirmed.length) return;
     const userText = `I confirm these target schools: ${confirmed.join(' | ')}.`;
-    const aiText = plan === 'free'
+    const grade = undergradGradeNumber(profile || {});
+    const aiText = profile?.category === 'Undergraduate' && usesBubbles('undergraduate')
+      ? `Saved. What should we work on next? → My activities | My tests | ${grade && grade <= 10 ? 'Explore majors' : 'My essays'}`
+      : plan === 'free'
       ? `Your target schools are saved. ${PLAN_UPGRADE_MESSAGE}`
       : `Your targets are locked in. Now let's shape your Narrative & Strategy. ${storyAsk(chat, profile)}`.trim();
     setChosenSchools(confirmed);
@@ -2473,6 +2480,13 @@ export default function App() {
         ? completeTask(s, id, now)
         : { ...s, tasks: s.tasks.map(t => (t.id === id ? { ...t, status, updatedAt: now, lastUpdateAt: now } : t)) };
       return runScheduledNagger(updated, { candidateId: updated.candidateId, now }).state;
+    });
+  }, []);
+
+  const savePractice = useCallback((type, score) => {
+    setUndergrad(prev => {
+      const s = ensureUndergradState(prev);
+      return { ...s, practice: { ...(s.practice || {}), [type]: { score, at: Date.now() } } };
     });
   }, []);
 
@@ -2518,7 +2532,7 @@ export default function App() {
     override, setOverride,
     narrative, setNarrative,
     narrativeText, setNarrativeText, narrativeTextUpdatedAt, setNarrativeTextUpdatedAt, narrativeCoaching, strategy,
-    undergrad, setUndergradTaskStatus, acknowledgeReminder, regenerateRoadmap,
+    undergrad, setUndergradTaskStatus, savePractice, acknowledgeReminder, regenerateRoadmap,
     reminders, setReminders, failedTurn, retryLastTurn, resumedQuestion, startStory, buildingList,
     sessionId, chat, setChat, input, setInput, busy,
     sessionLoading: !!auth?.token && hydratedToken !== auth.token,

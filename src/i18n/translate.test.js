@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import es from './es.js';
 import { translator } from './translate.js';
-import { GOAL_STEPS, EXPLORE_STEPS, goalState } from '../../lib/goal.js';
+import { GOAL_STEPS, EXPLORE_STEPS, UNDERGRAD_STEPS, goalState } from '../../lib/goal.js';
 import { CV_OPTION, CV_QUESTION, NO_CV_OPTION, OPENING_OPTIONS } from '../../lib/first-visit.js';
 import { WORK_QUESTIONS, roundOptions } from '../../lib/candidate-facts.js';
 import { NARRATIVE_QUESTIONS } from '../../lib/selection-continuity.js';
@@ -10,6 +10,7 @@ import { getPlan, PLAN_UPGRADE_MESSAGE } from '../../lib/plan-catalog.js';
 import { ANALYSIS_READY_QUESTION, ANALYSIS_UPDATED_MESSAGE, EXPLORE_READY_MESSAGE } from '../../lib/analysis-summary.js';
 import { firstPaidMessage, requestLine, storyOpening } from '../../lib/next-step.js';
 import { asksStoryChange, changeStoryText, storyReadyMessage } from '../../lib/story-card.js';
+import { LABELS } from '../../lib/reply-ideas.js';
 import { reminderChoices } from '../../lib/reminders.js';
 import { newSessionText } from '../lib/new-session.js';
 
@@ -19,7 +20,7 @@ test('the wording the app itself writes on the Advisor screen is in the Spanish 
   const lead = text => text.split(' → ')[0];
   const now = Date.UTC(2026, 9, 5);
   const said = [
-    ...GOAL_STEPS, ...EXPLORE_STEPS, ...OPENING_OPTIONS.filter(option => option !== 'MBA'), CV_OPTION, NO_CV_OPTION, lead(CV_QUESTION),
+    ...GOAL_STEPS, ...EXPLORE_STEPS, ...UNDERGRAD_STEPS, ...Object.values(LABELS), ...OPENING_OPTIONS.filter(option => option !== 'MBA'), CV_OPTION, NO_CV_OPTION, lead(CV_QUESTION),
     ...Object.values(WORK_QUESTIONS).flatMap(item => [item.question, ...item.options]),
     ...[0, 1, 5, 10].flatMap(month => roundOptions(new Date(2026, month, 20))),
     ...NARRATIVE_QUESTIONS, ...getPlan('ai').features, lead(PLAN_UPGRADE_MESSAGE),

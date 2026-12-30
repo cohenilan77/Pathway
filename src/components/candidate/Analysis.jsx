@@ -623,7 +623,7 @@ export default function Analysis({ setCandTab, scores, strengths, weaknesses, pr
                 <path d="M3 12A9 9 0 0 1 18.4 5.6L21 8" />
                 <path d="M21 3v5h-5" />
               </svg>
-              {busy ? 'Refreshing...' : 'Refresh Analysis'}
+              {busy ? 'Checking…' : 'Check again'}
             </button>
             <button onClick={() => setCandTab('documents')}
               style={{ background: '#fff', border: '1px solid #e3ebfa', borderRadius: 10, padding: '12px 18px', fontSize: 13.5, fontWeight: 700, color: '#111a33', cursor: 'pointer', fontFamily: 'inherit' }}>
@@ -681,7 +681,7 @@ export default function Analysis({ setCandTab, scores, strengths, weaknesses, pr
               <path d="M3 12A9 9 0 0 1 18.4 5.6L21 8" />
               <path d="M21 3v5h-5" />
             </svg>
-            {busy ? 'Refreshing...' : 'Refresh Analysis'}
+            {busy ? 'Checking…' : 'Check again'}
           </button>
         </div>
 

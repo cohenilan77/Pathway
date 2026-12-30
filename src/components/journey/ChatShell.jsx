@@ -24,8 +24,10 @@ import ResultCard from './ResultCard.jsx';
 import { LockIcon } from '../platform/icons.jsx';
 import { emptySearches } from '../../../lib/exclusions.js';
 import { analysisSummary, isExploring } from '../../../lib/analysis-summary.js';
-import { GOAL_STEPS, goalState } from '../../../lib/goal.js';
-import { planRank, requestLine, storyOpening, waitingRequest } from '../../../lib/next-step.js';
+import { goalState } from '../../../lib/goal.js';
+import { UNDERGRAD_LIST_REQUEST, planRank, requestLine, storyOpening, waitingRequest } from '../../../lib/next-step.js';
+import { PLAN_UPGRADE_MESSAGE_UNDERGRAD } from '../../../lib/undergrad-free-tier.js';
+import { undergradGradeNumber } from '../../../lib/undergrad-profile.js';
 import { FIRST_TASK } from '../../../lib/story.js';
 import { schoolDates } from '../../../lib/planner.js';
 import { firstWorkQuestion } from '../../../lib/first-visit.js';
@@ -65,6 +67,9 @@ export default function ChatShell(props) {
   // The school open beside the chat.
   const [panel, setPanel] = useState(null);
   const onAdvisor = candTab === 'advisor' || candTab === 'studentProfile';
+  const undergrad = profile?.category === 'Undergraduate';
+  // Two or more years from applying: schools are ideas, without dates or essays.
+  const early = undergrad && undergradGradeNumber(profile) !== null && undergradGradeNumber(profile) <= 10;
 
   // Escape closes what is on top, one thing at a time.
   useEffect(() => {
@@ -85,7 +90,7 @@ export default function ChatShell(props) {
   const goal = sessionLoading ? null : goalState({ ...props, plan: currentPlan });
   const focusInput = () => setTimeout(() => document.getElementById('pp-input')?.focus(), 0);
   const showList = () => document.querySelector('.pj-list')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  const schools = () => (programs?.length ? showList() : send('Recommend my portfolio'));
+  const schools = () => (programs?.length ? showList() : send(undergrad ? UNDERGRAD_LIST_REQUEST : 'Recommend my portfolio'));
 
   // The one next action, done the way the rest of the product does it.
   const take = (step) => {
@@ -95,7 +100,7 @@ export default function ChatShell(props) {
     // What happens in the chat is done there.
     if (!onAdvisor && (step.request || step.story || step.message || step.cv || ['advisor', 'schools', 'plan'].includes(step.tab))) setCandTab('advisor');
     // With no schools chosen there is no plan card in the chat to open.
-    if (step.request === 'ai' && chosenSchools?.length) { openPlan(); return; }
+    if (step.request === 'ai' && (chosenSchools?.length || undergrad)) { openPlan(); return; }
     if (step.request) { setShowContactModal(step.request); return; }
     if (step.story) { startStory(); focusInput(); return; }
     if (step.message) { send(step.message); return; }
@@ -164,7 +169,7 @@ export default function ChatShell(props) {
   // The first date field still empty on the school card.
   const addDates = () => { showList(); document.querySelector('.pj-date button[data-adddate]')?.click(); };
 
-  const summary = analysisSummary({ scores, scoreDetails: insights?.scoreDetails, profile, cvText, chat, plan: currentPlan });
+  const summary = undergrad ? null : analysisSummary({ scores, scoreDetails: insights?.scoreDetails, profile, cvText, chat, plan: currentPlan });
   // While the list is being built, or has just failed, that card has the only button.
   const listBusy = (work && isSchoolListRequest(work.text || '')) || lastAi?.includes(PROGRAM_GENERATION_FAILURE_REPLY);
   const renderResult = () => (summary && !chosenSchools?.length ? (
@@ -176,15 +181,16 @@ export default function ChatShell(props) {
 
   // A free candidate who has chosen schools sees what comes next and its price,
   // and after asking, that the request is in.
-  const paywall = lastAi?.includes(PLAN_UPGRADE_MESSAGE);
-  const offer = !sessionLoading && currentPlan === 'free' && chosenSchools?.length && (paywall || planRequest || askPlan);
+  const planText = undergrad ? PLAN_UPGRADE_MESSAGE_UNDERGRAD : PLAN_UPGRADE_MESSAGE;
+  const paywall = lastAi?.includes(planText);
+  const offer = !sessionLoading && currentPlan === 'free' && (chosenSchools?.length || undergrad) && (paywall || planRequest || askPlan);
   const dates = schoolDates(planner);
   const payment = !offer ? null
     : !planRequest && profile?.paymentDismissed === chat.length
       ? <div className="pj-later"><p className="pp-note">Your work is saved.</p><button type="button" className="pj-link" onClick={openPlan}>See the AI plan</button></div>
-      : <PlanRequest key={askPlan} startOpen={askPlan > 0} schools={chosenSchools} mba={String(profile?.degree || '').toUpperCase() === 'MBA'} request={planRequest}
+      : <PlanRequest key={askPlan} startOpen={askPlan > 0} undergrad={undergrad} schools={chosenSchools || []} mba={String(profile?.degree || '').toUpperCase() === 'MBA'} request={planRequest}
           token={authToken} name={profile?.name || authUser?.name} email={authUser?.email || profile?.email} program={profile?.degree}
-          missingDates={chosenSchools.filter(school => !dates[school]).length} onChoose={props.instantPlans ? props.choosePlan : undefined} onSent={setPlanRequest} onDates={addDates} onCompare={() => onNav('settings')}
+          missingDates={early ? 0 : (chosenSchools || []).filter(school => !dates[school]).length} onChoose={props.instantPlans ? props.choosePlan : undefined} onSent={setPlanRequest} onDates={addDates} onCompare={() => onNav('settings')}
           onLater={() => setProfile(prev => ({ ...(prev || {}), paymentDismissed: chat.length }))} />;
 
   // Once the story has been asked for, a button for it would only repeat the message.
@@ -197,6 +203,7 @@ export default function ChatShell(props) {
   const askQuestions = () => {
     stopWork();
     setWork(null);
+    if (undergrad) { setChat(prev => [...prev, { role: 'ai', channel: 'web', text: 'No problem. What do you do outside class?' }]); return; }
     setProfile(prev => ({ ...(prev || {}), noCv: true, firstVisit: true, pendingWork: null }));
     setChat(prev => [...prev, { role: 'ai', channel: 'web', text: firstWorkQuestion() }]);
   };
@@ -223,7 +230,7 @@ export default function ChatShell(props) {
   }, []);
 
   // Work beside the chat.
-  const bubbles = BUBBLES && !sessionLoading ? schoolBubbles(chosenSchools, props) : [];
+  const bubbles = BUBBLES && !sessionLoading && !early ? schoolBubbles(chosenSchools, props) : [];
   const bubbleNames = shortBubbles(chosenSchools || []);
   const panelItem = panel && bubbles.find(item => item.school === panel);
   const openSchool = (school) => {
@@ -304,16 +311,24 @@ export default function ChatShell(props) {
     <p className="pj-into" role="status" data-colour={bubbles.find(item => item.school === askedSchool)?.colour}><span>{askedSchool ? `Your next message goes into your ${bubbleNames[askedSchool] || askedSchool} essay.` : 'Your next message goes into your essay.'}</span><button type="button" onClick={() => setChat(prev => [...prev, noteReply('Okay. Your essay stays as it is.')])}>Cancel</button></p>
   ) : null;
 
+  // "My tests" under a question opens that page. False where the plan has none.
+  const page = (option) => {
+    if (option === 'My schools' && isPlanLocked('universities')) { schools(); return true; }
+    const key = { 'My activities': 'activities', 'My tests': 'testing', 'My schools': 'universities', 'My essays': 'essays' }[option];
+    if (!BUBBLES || !undergrad || !key || isPlanLocked(key)) return false;
+    if (key === 'essays') openEssays(); else onNav(key);
+    return true;
+  };
   const journey = {
     composeNote, takeAnswer,
     storyCard,
-    hasResult: !!summary, saveStatus: props.saveStatus, fileName: props.cvFile?.name, loading: sessionLoading, work, goal, nextAction, take, renderResult, askQuestions, attach: attachCv, stop: stopWork, retry: retryWork, restart: restartWork,
+    hasResult: !!summary || (undergrad && !!programs?.length), planText, schoolsHere: isPlanLocked('universities'), page, open: key => onNav(key), saveStatus: props.saveStatus, fileName: props.cvFile?.name, loading: sessionLoading, work, goal, nextAction, take, renderResult, askQuestions, attach: attachCv, stop: stopWork, retry: retryWork, restart: restartWork,
     progressOpen, closeProgress: () => setProgress(false), signIn: onSignOut, contact: () => setShowContactModal(true), openEssays, essaysLocked: locked, essayCard, essayStatus,
   };
 
   const savedAnswers = text => answeredBySaved(text, { profile, programs, chosenSchools });
   // Earlier questions stay, so each answer in the chat still has its question.
-  const pastText = text => (currentPlan === 'free' ? text : String(text || '').replace(PLAN_UPGRADE_MESSAGE, '').replace(PLAN_UPGRADE_MESSAGE.split(' → ')[0], '').trim());
+  const pastText = text => (currentPlan === 'free' ? text : String(text || '').replace(planText, '').replace(PLAN_UPGRADE_MESSAGE, '').replace(PLAN_UPGRADE_MESSAGE.split(' → ')[0], '').trim());
 
   // The phone menu holds the focus while it is open and gives it back.
   useEffect(() => {
@@ -348,17 +363,29 @@ export default function ChatShell(props) {
   const icon = key => navItems.find(item => item.key === key)?.icon;
   const line = d => <svg viewBox="0 0 24 24" aria-hidden="true" style={{ fill: 'none', stroke: 'currentColor', strokeWidth: 1.9, strokeLinecap: 'round', strokeLinejoin: 'round' }}><path d={d} /></svg>;
   // The menu in the student's words. Schools and essays open beside the chat.
-  const menuItems = !BUBBLES ? navItems : [
+  const progressItem = { key: 'progress', label: 'My progress', icon: line('M5 20v-6M12 20V5M19 20v-9'), run: () => { go('advisor'); setProgress(true); } };
+  const settingsItem = { key: 'settings', label: 'Settings', icon: icon('settings') || line('M4 7h10M18 7h2M4 17h2M10 17h10M14 4.5v5M6 14.5v5') };
+  const essaysItem = { key: 'essays', label: 'Essays', icon: line('M4 20l1-4L16 5l3 3L8 19zM14 7l3 3'), lock: workLocked, run: () => { setDrawer(false); openEssays(); } };
+  const capIcon = line('M3 9.5 12 5l9 4.5-9 4.5zM7 12v4.5c3 2 7 2 10 0V12');
+  const menuItems = !BUBBLES ? navItems : undergrad ? [
+    { key: 'studentProfile', label: 'Chat', icon: icon('studentProfile') || icon('advisor') },
+    { key: 'ugRoadmap', label: 'My plan', icon: line('M5 6h2M5 12h2M5 18h2M11 6h8M11 12h8M11 18h8'), on: ['calendar', 'activities', 'testing'] },
+    { key: 'universities', label: 'My schools', icon: capIcon, ...(isPlanLocked('universities') ? { lock: false, run: () => { go('studentProfile'); setTimeout(schools, 60); } } : {}), on: ['workspace', 'analysis', 'universityList', 'applications', 'scholarships'] },
+    ...(early ? [] : [essaysItem]),
+    { key: 'documentDepository', label: 'Files', icon: line('M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'), on: ['documents'] },
+    ...navItems.filter(item => ['community', 'chat'].includes(item.key)),
+    settingsItem,
+  ] : [
     { key: 'advisor', label: 'Chat', icon: icon('advisor') },
-    ...(chosenSchools?.length ? [{ key: 'schools', label: 'My schools', icon: line('M3 9.5 12 5l9 4.5-9 4.5zM7 12v4.5c3 2 7 2 10 0V12'), run: () => { setDrawer(false); setSheet(null); if (!onAdvisor) setCandTab('advisor'); setPanel(bubbles[0]?.school); } }] : []),
-    ...(exploring || !profile?.category ? [] : [{ key: 'essays', label: 'Essays', icon: line('M4 20l1-4L16 5l3 3L8 19zM14 7l3 3'), lock: workLocked, run: () => { setDrawer(false); openEssays(); } }]),
+    ...(chosenSchools?.length ? [{ key: 'schools', label: 'My schools', icon: capIcon, run: () => { setDrawer(false); setSheet(null); if (!onAdvisor) setCandTab('advisor'); setPanel(bubbles[0]?.school); } }] : []),
+    ...(exploring || !profile?.category ? [] : [essaysItem]),
     { key: 'analysis', label: 'My story', icon: line('M6 4h9l4 4v12H6zM9 12h7M9 16h5'), lock: workLocked, on: ['analysis', 'story', 'documents', 'scholarships'], run: () => (savedStory(props) && !workLocked ? go('story') : go('workspace', 'My story')) },
     { key: 'documentDepository', label: 'Files', icon: line('M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'), lock: workLocked },
     ...navItems.filter(item => ['community', 'chat'].includes(item.key)),
-    ...(profile?.category ? [{ key: 'progress', label: 'My progress', icon: line('M5 20v-6M12 20V5M19 20v-9'), run: () => { go('advisor'); setProgress(true); } }] : []),
-    { key: 'settings', label: 'Settings', icon: icon('settings') || line('M4 7h10M18 7h2M4 17h2M10 17h10M14 4.5v5M6 14.5v5') },
+    ...(profile?.category ? [progressItem] : []),
+    settingsItem,
   ];
-  const isCurrent = item => candTab === item.key || (item.key === 'advisor' && onAdvisor) || (item.key === 'workspace' && ['analysis', 'story', 'documents', 'documentDepository', 'scholarships'].includes(candTab)) || !!item.on?.includes(candTab);
+  const isCurrent = item => candTab === item.key || (['advisor', 'studentProfile'].includes(item.key) && onAdvisor) || (item.key === 'workspace' && ['analysis', 'story', 'documents', 'documentDepository', 'scholarships'].includes(candTab)) || !!item.on?.includes(candTab);
   const requested = !!waitingRequest(planRequest, currentPlan);
   const waiting = waitingRequest(planRequest, currentPlan);
   // What was asked for reads as asked for, not as still to be bought.
@@ -403,7 +430,7 @@ export default function ChatShell(props) {
             alerts={[
               // The bell names the same next step as the goal line.
               ...(requested ? [{ id: `plan-request-${planRequest.createdAt}`, title: 'Plan request sent', message: requestLine(planRequest) }] : []),
-              ...(goal?.action && profile?.category ? [{ id: `next-step-${goal.action.id}`, title: 'Your next step', message: `${goal.action.title}. Step ${goal.current} of ${GOAL_STEPS.length}.` }] : []),
+              ...(goal?.action && profile?.category ? [{ id: `next-step-${goal.action.id}`, title: 'Your next step', message: `${goal.action.title}. Step ${goal.current} of ${goal.steps.length}.` }] : []),
               ...(props.candidateAlerts || []).filter(alert => !String(alert.id).startsWith('tasks-open-')),
             ]} storageKey={props.bellKey} reminders={props.reminders} setReminders={props.setReminders}
             coachReminders={props.coachReminders} onAcknowledge={props.acknowledgeReminder}
@@ -436,7 +463,7 @@ export default function ChatShell(props) {
               <div className="pj-goal">
                 <button type="button" aria-expanded={stepsOpen} onClick={() => setSteps(value => !value)}>
                   <b>{goal.title}</b><span>{goal.now}</span>
-                  <i aria-hidden="true">{GOAL_STEPS.map((label, index) => <u key={label} data-done={index + 1 < goal.current || undefined} data-current={index + 1 === goal.current || undefined} />)}</i>
+                  <i aria-hidden="true">{goal.steps.map(({ label }, index) => <u key={label} data-done={index + 1 < goal.current || undefined} data-current={index + 1 === goal.current || undefined} />)}</i>
                 </button>
                 {stepsOpen && (
                   <ol>
@@ -455,7 +482,7 @@ export default function ChatShell(props) {
           <SchoolPanel item={panelItem} name={bubbleNames[panelItem.school]} fileName={props.cvFile?.name} locked={locked} planner={planner} savePlanner={props.savePlanner}
             reminders={props.reminders} setReminders={props.setReminders} showToast={props.showToast} onClose={closePanel}
             onCv={() => document.querySelector('.pj input[type=file]')?.click()} onEssay={() => openEssays(panelItem.school)}
-            onPlan={() => inChat(openPlan)} onStory={() => { if (storyMessage) inChat(() => document.querySelector('.pj-story')?.scrollIntoView({ behavior: 'smooth', block: 'start' })); else { startStory(); inChat(focusInput); } }}
+            onTest={() => { setPanel(null); onNav('testing'); }} onPlan={() => inChat(openPlan)} onStory={() => { if (storyMessage) inChat(() => document.querySelector('.pj-story')?.scrollIntoView({ behavior: 'smooth', block: 'start' })); else { startStory(); inChat(focusInput); } }}
             onChange={changeSchools} />
         )}
         {sheet && <EssaySheet {...props} dock={BUBBLES} colour={colour} dockName={bubbleNames[essaySchool] || essaySchool} dockDays={essayItem && !essayItem.sent && essayItem.days >= 0 ? essayItem.days : null}

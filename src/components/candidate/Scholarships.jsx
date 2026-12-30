@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { useNewLook } from '../journey/shellContext.js';
+import { formatDue } from '../../../lib/platform-view.js';
 
 // Workspace "Scholarships" tab — item #13 of the scholarship rebuild. Both
 // tracks save scholarships from chat (UndergradAgent / ScholarshipAgent tool
@@ -9,6 +11,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 // candidate's chosen schools — a machine-found match the candidate hasn't
 // acted on yet, distinct from 'interested' (something they said they want).
 const STATUS_OPTIONS = ['suggested', 'interested', 'applying', 'applied', 'awarded', 'declined'];
+
+const STATUS_NAMES = { suggested: 'New', interested: 'I like it', applying: 'Applying', applied: 'Applied', awarded: 'I got it', declined: 'Not for me' };
 
 const statusColor = (status) => ({
   suggested: { bg: '#f2f6ff', color: '#3a63ff' },
@@ -23,6 +27,8 @@ export default function Scholarships({ authToken, showToast, chosenSchools, prog
   const [scholarships, setScholarships] = useState(null);
   const [error, setError] = useState('');
   const [searching, setSearching] = useState(false);
+  const [nothing, setNothing] = useState(false);
+  const newLook = useNewLook();
 
   const load = useCallback(async () => {
     if (!authToken) return;
@@ -31,6 +37,7 @@ export default function Scholarships({ authToken, showToast, chosenSchools, prog
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || 'Failed to load scholarships.');
       setScholarships(data.scholarships || []);
+      return data.scholarships || [];
     } catch (err) {
       setError(err.message || 'Failed to load scholarships.');
     }
@@ -49,6 +56,7 @@ export default function Scholarships({ authToken, showToast, chosenSchools, prog
   const searchForSchools = async () => {
     if (!authToken || searching) return;
     setSearching(true);
+    setNothing(false);
     setError('');
     try {
       const message = searchSchoolNames.length
@@ -69,7 +77,9 @@ export default function Scholarships({ authToken, showToast, chosenSchools, prog
         const data = await res.json().catch(() => ({}));
         throw new Error(data?.error || 'Scholarship search failed.');
       }
-      await load();
+      const before = scholarships?.length || 0;
+      const found = await load();
+      if (found && found.length <= before) setNothing(true);
     } catch (err) {
       showToast?.(err.message || 'Scholarship search failed.');
       setError(err.message || 'Scholarship search failed.');
@@ -94,6 +104,47 @@ export default function Scholarships({ authToken, showToast, chosenSchools, prog
       load();
     }
   };
+
+  if (newLook) {
+    const list = scholarships || [];
+    const name = status => STATUS_NAMES[status] || STATUS_NAMES.interested;
+    const search = label => <button type="button" className="pj-btn pj-primary" onClick={searchForSchools} disabled={searching}>{searching ? 'Searching…' : label}</button>;
+    return (
+      <div className="pj-page pj-money">
+        {error && <p className="pj-page-note" role="alert">{error}</p>}
+        {scholarships === null && !error && <p className="pj-page-note" role="status">Loading…</p>}
+        {scholarships !== null && !list.length && (
+          <section className="pj-empty" data-colour="lime">
+            <h2>Find money for your studies</h2>
+            <p>{searchSchoolNames.length ? `We’ll search ${searchSchoolNames.length === 1 ? 'your school' : `your ${searchSchoolNames.length} schools`}. Each result links to its source.` : 'We’ll search with your profile. Each result links to its source.'}</p>
+            {nothing && <p role="status"><b>Nothing found this time. Add more schools, or try again later.</b></p>}
+            {search(nothing ? 'Search again' : 'Find scholarships')}
+          </section>
+        )}
+        {list.length > 0 && (
+          <>
+            <ul>
+              {list.map((s, index) => (
+                <li key={s.id || s.name} data-colour={['lime', 'sky', 'pink', 'peach', 'lilac'][index % 5]}>
+                  <div>
+                    <h2 translate="no">{s.name}</h2>
+                    {(s.amountUSD || s.deadline) && <p>{s.amountUSD ? <b>{`$${Number(s.amountUSD).toLocaleString()}`}</b> : null}{s.deadline && <span>{formatDue(s.deadline) || s.deadline}</span>}</p>}
+                    {s.eligibility && <p dir="auto">{s.eligibility}</p>}
+                    {s.url && <a className="pj-link" href={s.url} target="_blank" rel="noreferrer">Open the source</a>}
+                  </div>
+                  <select value={STATUS_NAMES[s.status] ? s.status : 'interested'} aria-label={`Status: ${s.name}`} onChange={event => updateStatus(s.id || s.name, event.target.value)}>
+                    {STATUS_OPTIONS.map(option => <option key={option} value={option}>{name(option)}</option>)}
+                  </select>
+                </li>
+              ))}
+            </ul>
+            {nothing && <p className="pj-page-note" role="status">Nothing new this time.</p>}
+            {search('Find more')}
+          </>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="pw-scholarships" style={{ flex: 1, minHeight: 0, padding: '24px 28px 28px', background: '#eef4ff', overflowY: 'auto' }}>

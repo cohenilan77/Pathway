@@ -497,7 +497,7 @@ export default function AdvisorConversational({
   const handleInlineOption = (option) => {
     // Any goodbye/end-session option (the button OR one the model happened to
     // emit) runs the same end-session + logout flow.
-    if (isUndergrad && /\b(goodbye|end session|i'?m done|see you|gotta go)\b/i.test(String(option || ''))) {
+    if (isUndergrad && !journey && /\b(goodbye|end session|i'?m done|see you|gotta go)\b/i.test(String(option || ''))) {
       handleEndSession();
       return;
     }
@@ -505,6 +505,8 @@ export default function AdvisorConversational({
       actions[option]();
       return;
     }
+    // A page of the student's own opens; on Free the chat talks about it instead.
+    if (isUndergrad && journey?.page?.(option)) return;
     if (option === 'See plans') {
       setCandTab?.('settings');
       return;
@@ -516,7 +518,7 @@ export default function AdvisorConversational({
       'View Testing': 'testing',
     };
     if (isUndergrad && directTabs[option]) {
-      setCandTab?.(directTabs[option]);
+      (journey?.open || setCandTab)?.(directTabs[option]);
       return;
     }
     reply(option === 'Monthly Update' ? 'Start my short monthly profile update.' : option);

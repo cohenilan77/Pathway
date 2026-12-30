@@ -12,25 +12,26 @@ import ScreenHint from './ScreenHint.jsx';
 import { PLAN_UPGRADE_MESSAGE } from '../../../lib/plan-catalog.js';
 import { PROGRAM_GENERATION_FAILURE_REPLY } from '../../../lib/program-validation.js';
 import { isCvQuestion, workField } from '../../../lib/first-visit.js';
+import { LABELS, onlyFiller, replyIdeas, shortLabel, withoutEmoji } from '../../../lib/reply-ideas.js';
+import { UNDERGRAD_LIST_REQUEST } from '../../../lib/next-step.js';
 import WorkCard from '../journey/WorkCard.jsx';
 import UploadCard from '../journey/UploadCard.jsx';
 
 // Sent and matched as they are; shown in plainer words.
-const PLAIN = {
-  'Recommend my portfolio': 'Recommend schools for me',
-  'This feels true. I confirm this story.': 'Yes, this is my story',
-  'Start my Narrative Strategy review using my existing evidence.': 'Build my story',
-};
 const CONFIRMED = 'I confirm these target schools: ';
+// The layouts before the menu and chat one keep their own button words.
+const PLAIN = ['Recommend my portfolio', 'This feels true. I confirm this story.', 'Start my Narrative Strategy review using my existing evidence.'];
 const plain = text => (String(text).startsWith(CONFIRMED)
   ? `My schools: ${text.slice(CONFIRMED.length).replace(/\.$/, '').split(' | ').join(', ')}.`
-  : PLAIN[text] || text);
+  : PLAIN.includes(text) ? LABELS[text] : text);
 
 export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
   const { NumberAnswer, ToolStatusLine, programList, schoolCard, openingLine, isAction, isUnsure } = parts;
   // The improved journey adds a file button, work states and one next action.
   const journey = view.journey;
   const work = journey?.work;
+  const planText = journey?.planText || PLAN_UPGRADE_MESSAGE;
+  const listRequest = journey && view.isUndergrad ? UNDERGRAD_LIST_REQUEST : 'Recommend my portfolio';
   const fileRef = useRef(null);
   const chooseFile = () => fileRef.current?.click();
   useEffect(() => {
@@ -55,7 +56,8 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
 
   // The school card has said it, so the thread does not say it again.
   const listShown = journey && view.hasPrograms;
-  const once = text => (listShown ? shownFromAdvisor(String(text).replace(/\s*Do you want me to recommend[^?]*\?/, '')) : text);
+  const tidy = text => (journey ? withoutEmoji(text) : text);
+  const once = text => tidy(listShown ? shownFromAdvisor(String(text).replace(/\s*Do you want me to recommend[^?]*\?/, '')) : text);
 
   const question = (message, parsedMessage) => {
     // A list that did not arrive is said in the list's own words.
@@ -67,7 +69,7 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
             : (
               <>
                 <p className="pj-work-title"><b>I couldn’t build your school list. Your profile is saved.</b></p>
-                <div className="pj-row"><button type="button" className="pj-btn pj-primary" disabled={busy} onClick={() => on.send('Recommend my portfolio')}>Try again</button></div>
+                <div className="pj-row"><button type="button" className="pj-btn pj-primary" disabled={busy} onClick={() => on.send(listRequest)}>Try again</button></div>
               </>
             )}
         </section>
@@ -82,18 +84,25 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
       );
     }
     const done = view.savedAnswers?.(message.text);
-    const paywall = !!view.payment && message.text.includes(PLAN_UPGRADE_MESSAGE);
+    const paywall = !!view.payment && message.text.includes(planText);
     if (paywall) {
-      const said = once(message.text.replace(PLAN_UPGRADE_MESSAGE, '')).trim();
+      const said = once(message.text.replace(planText, '')).trim();
       return <>{said && <div dir="auto">{renderFormattedText(said)}</div>}{view.payment}</>;
     }
     const parsed = done ? null : parsedMessage;
-    const split = splitQuestion(parsedMessage ? parsedMessage.mainText : message.text);
+    // A list just built is on its card, which has the buttons.
+    const listSaid = listShown && /^Based on grade [\s\S]*starting list:/.test(message.text);
+    const split = splitQuestion(listSaid ? once(parsedMessage?.mainText || message.text) : parsedMessage ? parsedMessage.mainText : message.text);
     const { after } = split;
     const lead = once(split.lead || '');
-    const asked = done ? '' : split.question;
+    const asked = done ? '' : tidy(split.question).trim();
     const failed = view.failedTurn && view.failedTurn.message === message.text;
     const number = parsed ? null : numberQuestion(asked);
+    // Answers that fit the question, where the advisor named none of its own.
+    const filler = !!journey && onlyFiller(parsed?.options);
+    const ideas = journey && asked && !number && !failed && (!parsed || filler) && !/^(?:note|story|essay)-/.test(String(message.sourceMessageId || ''))
+      ? replyIdeas(asked, { undergrad: view.isUndergrad }) : [];
+    const options = listSaid ? [] : filler || !parsed ? ideas : parsed.options.filter(option => !journey || option !== 'Add track team priority');
     const aboutThem = !!asked && !(journey && String(message.sourceMessageId || '').startsWith('note-')) && !!view.category && !failed && !parsed?.options.some(isAction) && !/^Should I leave out schools in /.test(asked);
     const existing = asked ? findReminder(reminders, 'question', asked) : null;
     return (
@@ -103,9 +112,9 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
         {asked && <p className="pp-ask" dir="auto">{asked}</p>}
         {after && <div dir="auto">{renderFormattedText(after)}</div>}
         {failed && <div className="pp-acts"><button type="button" onClick={on.retry}>Try again</button></div>}
-        {parsed && (
+        {options.length > 0 && (
           <div className="pp-acts">
-            {parsed.options.map(option => <button type="button" key={option} onClick={() => on.option(option)} disabled={busy}><span dir="auto">{plain(option)}</span></button>)}
+            {options.map(option => <button type="button" key={option} onClick={() => on.option(option)} disabled={busy}><span dir="auto">{journey ? shortLabel(option) : plain(option)}</span></button>)}
           </div>
         )}
         {number && <NumberAnswer key={asked} spec={number} question={asked} onAnswer={on.reply} />}
@@ -117,11 +126,11 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
           </div>
         )}
         {existing && existing.dueAt > now && <p className="pp-note">{`Reminder set: ${formatReminderTime(existing.dueAt, now)}. You can turn it off in the bell.`}</p>}
-        {(aboutThem || (view.showEndForNow && parsed)) && (
+        {(aboutThem || (!journey && view.showEndForNow && parsed)) && (
           <div className="pp-quiet-row">
-            {aboutThem && !parsed?.options.some(isUnsure) && <button type="button" onClick={() => on.send('I’m not sure yet.')}>Not sure yet</button>}
+            {aboutThem && !ideas.length && !options.some(isUnsure) && <button type="button" onClick={() => on.send('I’m not sure yet.')}>Not sure yet</button>}
             {aboutThem && !existing && view.reminderStep !== 'choose' && <button type="button" onClick={() => on.setReminderStep('choose')}>Remind me later</button>}
-            {view.showEndForNow && parsed && <button type="button" onClick={on.endChat}>End for now</button>}
+            {!journey && view.showEndForNow && parsed && <button type="button" onClick={on.endChat}>End for now</button>}
           </div>
         )}
       </>
@@ -132,7 +141,7 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
   const answer = () => { if (view.input.trim() && !busy && !journey?.takeAnswer?.(view.input)) on.reply(view.input); };
 
   // Read aloud as it is shown: the card stands in for the plan message.
-  const spoken = text => view.history(view.payment ? String(text || '').replace(PLAN_UPGRADE_MESSAGE, '') : text || '');
+  const spoken = text => view.history(view.payment ? String(text || '').replace(planText, '') : text || '');
 
 
   const card = view.result && (journey ? view.result : <div className="pp-phone-only">{view.result}</div>);
@@ -146,10 +155,12 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
   const offered = journey && asksSchools >= 0 && !!view.result;
   const listOpen = journey && view.hasPrograms && !view.isConfirmed;
   const answering = last?.role === 'ai' && /[?]/.test(last.text) && (waiting || !!workField(last.text));
+  // A question with answers to tap comes before the next step.
+  const lastIdeas = journey && last?.role === 'ai' ? replyIdeas(splitQuestion(last.text).question, { undergrad: view.isUndergrad }) : [];
   // The story card has its own buttons.
   const storyLast = !!journey && last?.role === 'ai' && !!journey.storyCard(last);
   const next = journey && !storyLast && !busy && !work && !activeReminder && !view.failedTurn && last?.role === 'ai'
-    && !parseOptions(last.text) && !answering && !view.payment && !offered && !listOpen
+    && !parseOptions(last.text) && !answering && !lastIdeas.length && !view.payment && !offered && !listOpen
     && !view.showNarrativeCTA && !view.showProgramRecovery ? journey.nextAction : null;
 
   return (
@@ -204,11 +215,12 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
           <div className="pp-acts"><button type="button" onClick={on.narrative}>{journey ? 'Build your story' : 'Next: build your narrative strategy'}</button></div>
         )}
         {!activeReminder && view.showProgramRecovery && (
-          <div className="pp-acts"><button type="button" disabled={busy} onClick={() => on.send('Generate my complete school list now. I cannot see any schools in Chat or Analysis.')}>Generate my school list</button></div>
+          <div className="pp-acts"><button type="button" disabled={busy} onClick={() => on.send(journey && view.isUndergrad ? UNDERGRAD_LIST_REQUEST : 'Generate my complete school list now. I cannot see any schools in Chat or Analysis.')}>{journey ? 'Show my schools' : 'Generate my school list'}</button></div>
         )}
-        {savedAt < 0 && list}
+        {/* A student's saved schools have a page of their own. */}
+        {savedAt < 0 && !(view.isUndergrad && view.isConfirmed && !journey?.schoolsHere) && list}
         {/* The plan card stands in the plan message; without one it comes last. */}
-        {journey && view.payment && !visibleChat.some((message, index) => index === lastIndex && message.role === 'ai' && message.text.includes(PLAN_UPGRADE_MESSAGE)) && view.payment}
+        {journey && view.payment && !visibleChat.some((message, index) => index === lastIndex && message.role === 'ai' && message.text.includes(planText)) && view.payment}
         {!journey && !activeReminder && !hint && view.hasPrograms && !view.isConfirmed && !busy && (
           <div className="pp-acts"><button type="button" onClick={on.schools}>{`Choose from your school list (${view.programCount})`}</button></div>
         )}
@@ -229,7 +241,7 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
       {journey?.composeNote}
       {journey ? (
         <form className="pj-compose" {...(journey.loading ? { inert: '' } : {})} onSubmit={event => { event.preventDefault(); answer(); }}>
-          <button type="button" className="pj-clip" onClick={chooseFile} disabled={busy} title="Add your CV" aria-label="Add your CV"><ClipIcon /></button>
+          <button type="button" className="pj-clip" onClick={chooseFile} disabled={busy} title={view.isUndergrad ? 'Add a file' : 'Add your CV'} aria-label={view.isUndergrad ? 'Add a file' : 'Add your CV'}><ClipIcon /></button>
           <textarea ref={inputRef} id="pp-input" rows={1} value={view.input} onChange={event => on.setInput(event.target.value)}
             onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); answer(); } }}
             dir="auto" autoComplete="off" placeholder={journey.hasResult ? 'Ask, or tell me what changed' : 'Type your answer'} aria-label="Answer in your own words" />
@@ -247,7 +259,7 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
       {journey?.loading
         ? <p className="pp-saved" role="status">Loading your account…</p>
         : <p className="pp-saved">{!journey || journey.saveStatus === 'saved' ? 'Saved to your account.' : journey.saveStatus === 'saving' ? 'Saving…' : 'Not saved yet. Trying again.'} Your Pathway team can read this chat.</p>}
-      <p className="pp-vh" aria-live="polite">{busy ? '' : activeReminder ? `Reminder due: ${activeReminder.title}` : spoken(parseOptions(view.latestAiText)?.mainText || view.latestAiText)}</p>
+      <p className="pp-vh" aria-live="polite">{busy ? '' : activeReminder ? `Reminder due: ${activeReminder.title}` : spoken(once(parseOptions(view.latestAiText)?.mainText || view.latestAiText || ''))}</p>
     </div>
   );
 }

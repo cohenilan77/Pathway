@@ -9,6 +9,7 @@ import { isSent, dateChange, dateReminder, followChoice, reminderForDate, school
 import { removeReminder } from '../../../lib/reminders.js';
 import { Due } from '../platform/SchoolsScreen.jsx';
 import { OkIcon } from '../platform/icons.jsx';
+import { undergradGradeNumber } from '../../../lib/undergrad-profile.js';
 import { SCHOOL_COLOURS } from '../../../lib/school-progress.js';
 
 const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -20,6 +21,7 @@ function Why({ row }) {
       {row.helps.length > 0 && <p><b>Helps</b>{row.helps.join('. ')}</p>}
       {row.holds.length > 0 && <p><b>To work on</b>{row.holds.join('. ')}</p>}
       {row.explanation && <p dir="auto">{row.explanation}</p>}
+      {row.money && <p dir="auto"><b>Money</b>{row.money}</p>}
       {source && <p className="pj-source">{`Admit rate from ${typeof source === 'string' ? source : source.name || 'the school'}`}</p>}
       {row.unverified && <p className="pj-source">Official figures for this program are not verified yet.</p>}
     </div>
@@ -32,6 +34,8 @@ export default function SchoolListCard({ programs, chosenSchools, profile, essay
   const [editing, setEditing] = useState(null);
   const [showOutside, setShowOutside] = useState(false);
   const confirmed = !!chosenSchools?.length;
+  // Years before applying these are ideas: no levels, figures or due dates.
+  const early = profile?.category === 'Undergraduate' && undergradGradeNumber(profile) !== null && undergradGradeNumber(profile) <= 10;
   const visible = useMemo(() => visibleSchools({ programs, chosen: chosenSchools, profile }), [programs, chosenSchools, profile]);
   const places = statedPlaces(profile);
   const where = places.length ? placesLabel(places) : '';
@@ -77,7 +81,7 @@ export default function SchoolListCard({ programs, chosenSchools, profile, essay
       : kept === 'not-listed' ? 'Not on your current list'
         : at(item) === 'outside' ? `Outside ${where}`
           : at(item) === 'unknown' ? 'Location not confirmed' : '';
-    const meta = [item.fit != null && `Fit ${item.fit}`, item.admitRate != null && item.admitRateSource && `Admits ${item.admitRate}%`,
+    const meta = early ? [] : [item.fit != null && `Fit ${item.fit}`, item.admitRate != null && item.admitRateSource && `Admits ${item.admitRate}%`,
       !choosing && item.draftWords > 0 && `Essay ${count(item.draftWords, 'word')}`].filter(Boolean);
     return (
       <li key={item.name} data-on={(choosing && on) || undefined} data-colour={choosing && on ? SCHOOL_COLOURS[selected.indexOf(item.name) % SCHOOL_COLOURS.length] : undefined}>
@@ -91,7 +95,7 @@ export default function SchoolListCard({ programs, chosenSchools, profile, essay
           </button>
           {choosing
             ? <button type="button" className="pj-add" aria-pressed={on} disabled={busy} aria-label={`${on ? 'Added' : 'Add'} ${item.name}`} onClick={() => toggle(item.name)}>{on ? <><OkIcon />Added</> : 'Add'}</button>
-            : (
+            : !early && (
               <div className="pj-date">
                 <Due row={item} name={short[item.name]} reminder={dateReminder(reminders, item.name)} onSave={saveDate} onRemoveReminder={id => setReminders(items => removeReminder(items, id))} />
               </div>
@@ -103,10 +107,10 @@ export default function SchoolListCard({ programs, chosenSchools, profile, essay
   };
 
   // Levels in the order their best school comes, each with its rows.
-  const levels = shown => [...new Set(shown.map(item => item.tierLabel || ''))].map(label => (
+  const levels = shown => (early ? [''] : [...new Set(shown.map(item => item.tierLabel || ''))]).map(label => (
     <div key={label || 'none'} className="pj-level">
       {label && <h3>{label}</h3>}
-      <ul>{shown.filter(item => (item.tierLabel || '') === label).map(row)}</ul>
+      <ul>{shown.filter(item => early || (item.tierLabel || '') === label).map(row)}</ul>
     </div>
   ));
 
@@ -116,8 +120,8 @@ export default function SchoolListCard({ programs, chosenSchools, profile, essay
   const tooFew = visible.programs.length > 0 && visible.programs.length < MIN_GENERATED_PROGRAMS;
 
   return (
-    <section className="pj-schools pj-list" aria-label={choosing ? 'Schools to start with' : 'Your schools'}>
-      <h2>{choosing ? 'Schools to start with' : 'Your schools'}</h2>
+    <section className="pj-schools pj-list" aria-label={choosing ? (early ? 'Schools to explore' : 'Schools to start with') : 'Your schools'}>
+      <h2>{choosing ? (early ? 'Schools to explore' : 'Schools to start with') : 'Your schools'}</h2>
       {profile?.listOutdated && (
         <p className="pj-flag" role="status">This list was made before you changed your countries. <button type="button" className="pj-link" disabled={busy} onClick={() => onAsk('Regenerate my school list')}>Build a new list</button></p>
       )}
@@ -153,7 +157,7 @@ export default function SchoolListCard({ programs, chosenSchools, profile, essay
               <button type="button" className={searched && !showOutside && !selected.length ? 'pj-btn pj-primary' : 'pj-link'} aria-expanded={showOutside} onClick={() => setShowOutside(value => !value)}>{showOutside ? 'Hide the others' : 'Show the others'}</button>
             </div>
           )}
-          {(listed.length > 0 || showOutside || selected.length > 0) && <p className="pj-caveat">Pick 3 to 5. Fit compares your profile with each school; it is not your chance of admission.</p>}
+          {(listed.length > 0 || showOutside || selected.length > 0) && <p className="pj-caveat">{early ? 'Save the ones you like. You can change them any time.' : 'Pick 3 to 5. Fit is how well you match, not your chance of getting in.'}</p>}
           {(selected.length > 0 || editing) && (
             <div className="pj-row pj-act">
               <button type="button" className="pj-btn pj-primary" disabled={busy || !selected.length} onClick={save}>{selected.length ? `Save ${count(selected.length, 'school')}` : 'Add at least one school'}</button>
@@ -163,7 +167,7 @@ export default function SchoolListCard({ programs, chosenSchools, profile, essay
         </>
       ) : (
         <>
-          <p className="pj-caveat">Add the date each application is due, and you get a reminder a week before.</p>
+          {!early && <p className="pj-caveat">Add your due dates. We’ll remind you a week before.</p>}
           <div className="pj-row">
             <button type="button" className="pj-link" data-change onClick={() => setEditing([...chosenSchools])}>Change</button>
             {onEssays && <button type="button" className="pj-link" onClick={() => onEssays()}>{essaysLocked ? 'See example essay feedback' : 'Write an essay'}</button>}

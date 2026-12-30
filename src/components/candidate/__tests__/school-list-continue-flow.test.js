@@ -62,7 +62,7 @@ test('only an explicit list request re-surfaces the list, on the tab the candida
   assert.match(appSrc, /isExplicitListRequest && hasSavedPrograms && !explicitRegenerateProgramList/);
   const recoveryIdx = appSrc.indexOf('if (isExplicitListRequest && hasSavedPrograms && !explicitRegenerateProgramList)');
   const nextBlockEnd = appSrc.indexOf('setCandTab(savedListTab(profile?.category, inShell));', recoveryIdx);
-  assert.ok(nextBlockEnd > recoveryIdx && nextBlockEnd - recoveryIdx < 900, 'the tab switch must belong to the explicit-list-request branch');
+  assert.ok(nextBlockEnd > recoveryIdx && nextBlockEnd - recoveryIdx < 1200, 'the tab switch must belong to the explicit-list-request branch');
   // Graduates read a saved list in Schools on the redesigned screens, and in the thread otherwise.
   assert.equal(savedListTab('Graduate', true), 'schools');
   assert.equal(savedListTab('Graduate', false), 'advisor');

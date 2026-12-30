@@ -5,7 +5,7 @@ import PaymentCard from '../platform/PaymentCard.jsx';
 import { requestLine } from '../../../lib/next-step.js';
 import { sendPlanRequest } from '../../../lib/send-plan-request.js';
 
-export default function PlanRequest({ schools, mba, request, token, name, email, program, missingDates, onSent, onDates, onCompare, onLater, startOpen, onChoose }) {
+export default function PlanRequest({ schools, mba, undergrad, request, token, name, email, program, missingDates, onSent, onDates, onCompare, onLater, startOpen, onChoose }) {
   const [step, setStep] = useState(startOpen ? 'confirm' : 'offer');
   const sending = useRef(false);
 
@@ -25,8 +25,8 @@ export default function PlanRequest({ schools, mba, request, token, name, email,
         <p className="pj-card-title" role="status">Request sent</p>
         <p>{`${requestLine(request)} Nothing has been charged.`}</p>
         {missingDates > 0
-          ? <p>While you wait, add the date each application is due. It is free, and you get a reminder a week before.</p>
-          : <p>Your dates are in. There is nothing else you need to do until the plan is switched on; your work is saved.</p>}
+          ? <p>While you wait, add your due dates. We’ll remind you a week before.</p>
+          : <p>You’re all set. Your work is saved.</p>}
         <div className="pp-row">
           {missingDates > 0 && <button type="button" className="pp-btn pp-primary" onClick={onDates}>Add application dates</button>}
           <button type="button" className="pp-link" onClick={onCompare}>Compare plans</button>
@@ -44,7 +44,7 @@ export default function PlanRequest({ schools, mba, request, token, name, email,
       if (!chosen) setStep('failed');
     };
     return (
-      <PaymentCard schools={[]} mba={mba} footer={(
+      <PaymentCard schools={[]} mba={mba} undergrad={undergrad} footer={(
         <>
           <p className="pp-note">It opens at once. Nothing is charged on this test version.</p>
           {step === 'failed' && <p className="pj-failed" role="alert">The plan was not changed. Try again.</p>}
@@ -59,7 +59,7 @@ export default function PlanRequest({ schools, mba, request, token, name, email,
   }
   const offer = step === 'offer';
   return (
-    <PaymentCard schools={[]} mba={mba} footer={(
+    <PaymentCard schools={[]} mba={mba} undergrad={undergrad} footer={(
       <>
         {!offer && <p>{`We’ll send this with ${email}.`}</p>}
         <p className="pp-note">Sending a request does not charge you.</p>

@@ -4,7 +4,19 @@ import { canAccessCandidate } from '../../lib/admin.js';
 import { requireAiAccess } from '../../lib/ai-access.js';
 import { MainAgent } from '../../lib/agents/MainAgent.js';
 import { getAgentArchitecture } from '../../lib/agent-architecture.js';
+import { saveTurnReply } from '../../lib/turn-reply.js';
+import { normalizeUndergradAdvisorOutput } from '../../lib/undergrad/advisor-output.js';
 import { isUndergradProfile, recomputeUndergradScores } from '../../lib/undergrad/recompute-scores.js';
+
+// Only the profile facts this turn changed, so an older page never puts its own back.
+export function turnPatch(statePatch, before = {}) {
+  if (!statePatch) return null;
+  const profile = Object.fromEntries(Object.entries(statePatch.profile || {})
+    .filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(before?.[key])));
+  // The track goes with the scores: without it they would read as a graduate's result.
+  if (statePatch.profile?.category) profile.category = statePatch.profile.category;
+  return { ...statePatch, profile };
+}
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -79,6 +91,17 @@ export default async function handler(req, res) {
 
     const excluded = excludedFrom(extra?.profile);
     const settled = honourExclusions({ raw: response.result?.text || '', statePatch }, { excluded, message: message || '' });
+
+    // Kept before it is sent, so a page that was closed or reloaded finds it.
+    const requestId = req.headers?.['x-request-id'];
+    if (isCandidate && requestId && settled.raw) {
+      const reply = isUndergradProfile(mergedProfile)
+        ? normalizeUndergradAdvisorOutput(settled.raw, { message: message || '' }).chatMessage : settled.raw;
+      const sent = [...conversationHistory].reverse().find(item => item?.role === 'user');
+      const before = conversationHistory.slice(0, Math.max(0, conversationHistory.lastIndexOf(sent)));
+      await saveTurnReply({ userId, conversationId: req.body.conversationId, requestId, sent, reply, before, patch: turnPatch(settled.statePatch, extra?.profile) })
+        .catch(error => console.error('[agents/orchestrate] the reply was not kept:', error.message));
+    }
 
     return res.status(200).json({
       ok: true,

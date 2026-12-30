@@ -175,7 +175,7 @@
 .pj-why-body b { display:block; font-size:13px; color:var(--ink); }
 .pj-source { font-size:13px; color:var(--mid); }
 .pj-flag { margin-top:10px; padding:8px 12px; border-radius:12px; background:#fff7e8; color:#6d4700; }
-.pj .pj-flag .pj-link { min-height:32px; font-size:14px; color:inherit; }
+.pj .pj-flag .pj-link { min-height:44px; font-size:14px; color:inherit; }
 .pj-common { margin-top:10px; font-size:13px; line-height:20px; color:var(--mid); }
 .pj-common b { color:var(--ink); }
 .pj .pj-schools > .pj-link { margin-top:4px; }

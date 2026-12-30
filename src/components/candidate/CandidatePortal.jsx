@@ -15,6 +15,7 @@ import UndergradKpiPanel from './UndergradKpiPanel.jsx';
 import EssayDocuments from './EssayDocuments.jsx';
 import WorkspaceHub from './WorkspaceHub.jsx';
 import FilesScreen from '../journey/FilesScreen.jsx';
+import UndergradScreens, { UNDERGRAD_TABS } from '../journey/UndergradScreens.jsx';
 import StoryPage, { savedStory } from '../journey/StoryPage.jsx';
 import Scholarships from './Scholarships.jsx';
 import CommunityHub from './CommunityHub.jsx';
@@ -1344,6 +1345,8 @@ export default function CandidatePortal(props) {
   const GRAD_WORKSPACE_DEFAULT_TAB = 'analysis';
   // In the round look Files has its own place in the menu, and the story comes first.
   const newLook = usesBubbles(trackConfig.key);
+  // School students have pages of their own in it.
+  const newStudent = newLook && isUndergrad;
   const older = screen => (newLook ? <div className="pp-old">{screen}</div> : screen);
   const GRAD_WORKSPACE_TABS = newLook ? [
     ['story', 'Your story'],
@@ -1447,15 +1450,16 @@ export default function CandidatePortal(props) {
 
   const content = (
         <ErrorBoundary resetKey={candTab}>
-        {candTab === 'dashboard' && older(<Dashboard {...props} onTalkToHuman={() => handleNavClick('chat')} />)}
-        {newLook && candTab === 'documentDepository' && <FilesScreen documents={documents} setCandTab={setCandTab} send={send} archiveDocument={archiveDocument} busy={busy} />}
+        {newStudent && UNDERGRAD_TABS.includes(candTab) && <UndergradScreens {...savedView(props)} now={now} />}
+        {candTab === 'dashboard' && !newStudent && older(<Dashboard {...props} onTalkToHuman={() => handleNavClick('chat')} />)}
+        {newLook && (candTab === 'documentDepository' || (isUndergrad && candTab === 'documents')) && <FilesScreen documents={documents} setCandTab={setCandTab} send={send} archiveDocument={archiveDocument} busy={busy} />}
         {!usesNewJourney(trackConfig.key) && (candTab === 'advisor' || candTab === 'studentProfile') && <Advisor {...props} openReminderId={openReminderId} setOpenReminderId={setOpenReminderId} />}
         {candTab === 'analysis' && !isUndergrad && !useConsolidatedLayout && <Analysis {...props} />}
 
         {/* Workspace — the re-homed destination for every old Undergrad output
             page. Nothing here is new/rebuilt: same components, same props,
             just presented behind one shared horizontal sub-nav. */}
-        {isUndergrad && WORKSPACE_TAB_KEYS.includes(candTab) && (
+        {isUndergrad && !newStudent && WORKSPACE_TAB_KEYS.includes(candTab) && (
           <WorkspaceHub tabs={WORKSPACE_TABS} activeKey={workspaceActiveKey} onSelect={setCandTab}>
             {['analysis', 'universities', 'universityList'].includes(candTab) && <UndergradSchoolsPage {...props} />}
             {candTab === 'ugRoadmap' && <UndergradRoadmap {...props} />}
@@ -1479,19 +1483,19 @@ export default function CandidatePortal(props) {
             {candTab === 'story' && <StoryPage {...props} />}
             {candTab === 'documents' && older(<Documents {...props} />)}
             {candTab === 'documentDepository' && <DocumentDepositoryPage documents={documents} setCandTab={setCandTab} send={send} archiveDocument={archiveDocument} showToast={showToast} />}
-            {candTab === 'scholarships' && older(<Scholarships {...props} />)}
+            {candTab === 'scholarships' && <Scholarships {...props} />}
           </WorkspaceHub>
         )}
 
         {/* Calendar stays a Dashboard deep-link (its mini-calendar card opens
             this full tracker), not a Workspace tab, per the migration map. */}
-        {candTab === 'calendar' && isUndergrad && <UndergradTracker {...props} />}
+        {candTab === 'calendar' && isUndergrad && !newStudent && <UndergradTracker {...props} />}
 
         {candTab === 'documents' && !isUndergrad && !useConsolidatedLayout && <Documents {...props} />}
         {candTab === 'documentDepository' && !isUndergrad && !useConsolidatedLayout && !newLook && <DocumentDepositoryPage documents={documents} setCandTab={setCandTab} send={send} archiveDocument={archiveDocument} showToast={showToast} />}
         {candTab === 'community' && <CommunityHub {...props} />}
         {candTab === 'settings' && <Settings {...props} />}
-        {candTab === 'chat' && hasChatAccess && (isUndergrad ? <LiveChatHub {...props} /> : <Chat {...props} />)}
+        {candTab === 'chat' && hasChatAccess && (isUndergrad && !newLook ? <LiveChatHub {...props} /> : <Chat {...props} />)}
         </ErrorBoundary>
   );
 

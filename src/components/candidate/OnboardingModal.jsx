@@ -92,6 +92,7 @@ export function ConfirmDetailsStep({ authUser, saveUserDetails }) {
       role="dialog"
       aria-modal="true"
       aria-label="Confirm your details"
+      className="pp-dialog-back"
       style={{
         position: 'fixed', inset: 0, zIndex: 60,
         display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -99,7 +100,7 @@ export function ConfirmDetailsStep({ authUser, saveUserDetails }) {
         animation: 'pwFade .2s ease',
       }}
     >
-      <div style={{
+      <div className="pp-dialog pp-details" style={{
         width: '100%', maxWidth: 520, background: '#fff', borderRadius: 24,
         border: '1px solid #e3ebfa', boxShadow: '0 24px 60px rgba(30,45,90,.28)',
         padding: '30px 30px 26px', maxHeight: '90vh', overflowY: 'auto',
@@ -108,7 +109,7 @@ export function ConfirmDetailsStep({ authUser, saveUserDetails }) {
           Confirm your details
         </div>
         <div style={{ fontSize: 14, color: '#5a6a8f', lineHeight: 1.55, marginBottom: 20 }}>
-          Quick check so your advisor and scoring start from the right place. Fix anything that looks off.
+          Quick check. Fix anything that’s wrong.
         </div>
 
         {error && (
@@ -142,7 +143,7 @@ export function ConfirmDetailsStep({ authUser, saveUserDetails }) {
             fontSize: 14.5, fontWeight: 800, opacity: saving ? 0.6 : 1, boxShadow: '0 6px 16px rgba(58,99,255,.38)',
           }}
         >
-          {saving ? 'Saving…' : 'Looks right — continue'}
+          {saving ? 'Saving…' : 'Looks right'}
         </button>
       </div>
     </div>

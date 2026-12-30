@@ -460,7 +460,7 @@ export default function Documents({ docTab, setDocTab, cvText, setCvText, cvFile
             <div style={{ width: '100%', maxWidth: 680 }}>
               <h2 style={{ fontSize: 24, fontWeight: 800, color: '#111a33', margin: '0 0 8px', letterSpacing: '-.4px' }}>Mock Interview</h2>
               <p style={{ fontSize: 13.5, color: '#5a6a8f', margin: '0 0 24px', lineHeight: 1.55, fontWeight: 500 }}>
-                Run a realistic ~10-minute admissions interview in chat, school by school. Each one ends with a rating, feedback, and next steps.
+                A 10-minute practice interview in chat. You get a score and what to fix.
               </p>
 
               {interviewSchools.length > 0 ? (
@@ -491,7 +491,7 @@ export default function Documents({ docTab, setDocTab, cvText, setCvText, cvFile
                         ) : (
                           <button onClick={() => startInterview(school)}
                             style={{ marginTop: 6, background: 'linear-gradient(135deg,#3a63ff,#6d8cff)', color: '#f2f6ff', border: 'none', borderRadius: 12, padding: '10px 18px', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', boxShadow: '0 8px 16px rgba(58,99,255,.3)' }}>
-                            Start Mock Interview →
+                            Start interview
                           </button>
                         )}
                       </div>

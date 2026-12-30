@@ -4,12 +4,12 @@ import React from 'react';
 import { getPlan } from '../../../lib/plan-catalog.js';
 import { requestLine } from '../../../lib/next-step.js';
 
-export default function PaymentCard({ schools, mba, request, onRequest, onCompare, onLater, footer }) {
+export default function PaymentCard({ schools, mba, undergrad, request, onRequest, onCompare, onLater, footer }) {
   const plan = getPlan('ai');
   return (
     <section className="pp-card pp-plan-offer" aria-label="AI plan">
       {schools.length > 0 && <p><b>Saved: </b>{schools.join(', ')}.</p>}
-      <p>{`With the plan you start on your ${mba ? 'MBA' : 'application'} story: why each school should believe your goal.`}</p>
+      <p>{undergrad ? 'Your schools, plan, practice tests and essays, all open.' : `With the plan you start on your ${mba ? 'MBA' : 'application'} story: why each school should believe your goal.`}</p>
       <p><b>{`AI plan: ${plan.price} ${plan.priceSuffix}, ${plan.period}.`}</b></p>
       <ul>{plan.features.map(feature => <li key={feature}><span>{feature}</span></li>)}</ul>
       {footer || (

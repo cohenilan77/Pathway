@@ -9,7 +9,7 @@ import { OkIcon } from '../platform/icons.jsx';
 
 const day = value => String(formatDue(value) || '').replace(/ \d{4}$/, '');
 
-export default function SchoolPanel({ item, name, fileName, locked, planner, savePlanner, reminders, setReminders, showToast, onCv, onStory, onEssay, onPlan, onClose, onChange }) {
+export default function SchoolPanel({ item, name, fileName, locked, planner, savePlanner, reminders, setReminders, showToast, onCv, onTest, onStory, onEssay, onPlan, onClose, onChange }) {
   const closeRef = useRef(null);
   useEffect(() => { closeRef.current?.focus({ preventScroll: true }); }, [item.school]);
   const { school } = item;
@@ -30,9 +30,10 @@ export default function SchoolPanel({ item, name, fileName, locked, planner, sav
 
   const rows = {
     cv: { title: 'CV', note: part => (part.done ? <span translate="no">{fileName || 'cv'}</span> : 'Add it once, for every school'), run: onCv },
+    test: { title: 'Tests', note: part => (part.done ? 'All done' : 'SAT, ACT or English, if this school asks'), run: onTest },
     story: { title: 'Your story', note: part => (part.done ? 'Shared by all your schools' : locked ? 'Opens with the AI plan' : 'Why you, and why now'), run: locked ? onPlan : onStory, lock: locked },
     essay: { title: 'Essay', note: part => (locked ? 'Opens with the AI plan' : part.note), run: onEssay, lock: locked },
-    people: { title: 'Recommenders', note: part => (part.done ? 'Everyone said yes' : 'Tap when everyone has said yes'), run: () => tick(peopleChange(school, !item.parts[3].done)), tick: true },
+    people: { title: 'Recommenders', note: part => (part.done ? 'Everyone said yes' : 'Tap when everyone has said yes'), run: () => tick(peopleChange(school, !item.parts.find(part => part.id === 'people').done)), tick: true },
     sent: { title: 'Send it', note: part => (part.done ? (day(part.date) ? `Sent on ${day(part.date)}` : 'Sent') : 'Tap when your application is in'), run: send, tick: true },
   };
 
