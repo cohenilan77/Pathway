@@ -94,10 +94,12 @@ const fixedNow = new Date('2026-01-01T00:00:00Z');
 {
   const names = CANDIDATE_KPI_SCHEMAS.MBA.kpis.map(([, label]) => label);
   assert.deepEqual(names, [
-    'Professional Experience', 'Leadership', 'Career Progression', 'Achievements / Impact',
-    'Testing', 'Academic', 'Narrative / Why MBA', 'Post-MBA Goal Clarity',
+    'Professional Experience', 'Leadership', 'Academic', 'Testing',
+    'Career Progression', 'Achievements / Impact',
     'Recommenders', 'International Exposure', 'Community / Extracurricular',
   ]);
+  // Essays and goals come after the schools are chosen, never into the match.
+  assert.ok(!names.some(name => /narrative|why mba|goal/i.test(name)));
   assert.ok(!names.some(name => /school fit/i.test(name)));
 }
 
@@ -117,7 +119,10 @@ const fixedNow = new Date('2026-01-01T00:00:00Z');
       notes: 'A candidate-specific fit explanation.',
     });
     assert.equal(program.tierColor, tierColor);
-    assert.equal(program.fitIndex, fit);
+    // The number only orders schools inside their level; the student's own is kept.
+    assert.equal(program.fitIndex, { locked: 0, stretch: 23, possible: 70, safe: 93 }[tier]);
+    assert.equal(program.profileFit, fit);
+    assert.equal(program.tier, tier);
     assert.ok(Array.isArray(program.missingActions));
     assert.ok(program.fitExplanation);
   }
@@ -225,7 +230,7 @@ const fixedNow = new Date('2026-01-01T00:00:00Z');
   }
 }
 
-// 13. A complete MBA profile calculates and exposes all eleven required KPI scores.
+// 13. A complete MBA profile calculates and exposes all nine required KPI scores.
 {
   const profile = {
     category: 'Graduate',
@@ -261,7 +266,7 @@ const fixedNow = new Date('2026-01-01T00:00:00Z');
   assert.deepEqual(Object.keys(result.scores).filter(key => key !== 'overall').sort(), expectedKeys.slice().sort());
   assert.equal(result.overall, calculateCandidateOverall(result.scores, profile));
   const display = getCandidateKpiDisplayItems(result.scores, profile);
-  assert.equal(display.length, 11);
+  assert.equal(display.length, 9);
   assert.ok(display.every(item => item.status === 'scored'));
   assert.ok(!display.some(item => /school fit/i.test(item.label)));
 }
@@ -269,7 +274,7 @@ const fixedNow = new Date('2026-01-01T00:00:00Z');
 // 14. UI display data keeps every MBA KPI visible and marks missing evidence incomplete.
 {
   const display = getCandidateKpiDisplayItems({ professional: 75 }, { category: 'Graduate', degree: 'MBA' });
-  assert.equal(display.length, 11);
+  assert.equal(display.length, 9);
   assert.equal(display.find(item => item.key === 'professional').status, 'scored');
   assert.equal(display.find(item => item.key === 'achievementsImpact').status, 'incomplete');
   assert.equal(display.find(item => item.key === 'community').status, 'incomplete');
