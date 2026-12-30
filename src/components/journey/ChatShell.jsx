@@ -59,6 +59,7 @@ export default function ChatShell(props) {
     work, setWork, attachCv, stopWork, retryWork, restartWork, essayWork, reviewInChat, stopReview, essayReviews, essays, essayText, essaySchool, selectEssaySchool, startStory, setShowContactModal, setCandTab, planRequest, setPlanRequest, authUser, authToken, planner, language, setLanguage, resetSession } = props;
   usePageLanguage(language);
   const [drawer, setDrawer] = useState(false);
+  const [workRows, setWorkRows] = useState(null); // null: open when the page is inside it
   const [menu, setMenu] = useState(false);
   const [confirmNew, setConfirmNew] = useState(false);
   const [progressOpen, setProgress] = useState(false);
@@ -390,7 +391,6 @@ export default function ChatShell(props) {
   const line = d => <svg viewBox="0 0 24 24" aria-hidden="true" style={{ fill: 'none', stroke: 'currentColor', strokeWidth: 1.9, strokeLinecap: 'round', strokeLinejoin: 'round' }}><path d={d} /></svg>;
   // The menu in the student's words. Schools and essays open beside the chat.
   const progressItem = { key: 'progress', label: 'My progress', icon: line('M5 20v-6M12 20V5M19 20v-9'), run: () => { go('advisor'); setProgress(true); } };
-  const settingsItem = { key: 'settings', label: 'Settings', icon: icon('settings') || line('M4 7h10M18 7h2M4 17h2M10 17h10M14 4.5v5M6 14.5v5') };
   const essaysItem = { key: 'essays', label: 'Essays', icon: line('M4 20l1-4L16 5l3 3L8 19zM14 7l3 3'), lock: workLocked, run: () => { setDrawer(false); openEssays(); } };
   const capIcon = line('M3 9.5 12 5l9 4.5-9 4.5zM7 12v4.5c3 2 7 2 10 0V12');
   const menuItems = !BUBBLES ? navItems : undergrad ? [
@@ -400,22 +400,42 @@ export default function ChatShell(props) {
     ...(early ? [] : [essaysItem]),
     { key: 'documentDepository', label: 'Files', icon: line('M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'), on: ['documents'] },
     ...navItems.filter(item => ['community', 'chat'].includes(item.key)),
-    settingsItem,
   ] : [
     { key: 'advisor', label: 'Chat', icon: icon('advisor') },
     ...(chosenSchools?.length ? [{ key: 'schools', label: 'My schools', icon: capIcon, run: () => { setDrawer(false); setSheet(null); if (!onAdvisor) setCandTab('advisor'); setPanel(bubbles[0]?.school); } }] : []),
     ...(exploring || !profile?.category ? [] : [essaysItem]),
     { key: 'analysis', label: 'My story', icon: line('M6 4h9l4 4v12H6zM9 12h7M9 16h5'), lock: workLocked, on: ['analysis', 'story', 'documents', 'scholarships'], run: () => (savedStory(props) && !workLocked ? go('story') : go('workspace', 'My story')) },
     { key: 'documentDepository', label: 'Files', icon: line('M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'), lock: workLocked },
-    ...navItems.filter(item => ['community', 'chat'].includes(item.key)),
     ...(profile?.category ? [progressItem] : []),
-    settingsItem,
+    ...navItems.filter(item => ['community', 'chat'].includes(item.key)),
   ];
   const isCurrent = item => candTab === item.key || (['advisor', 'studentProfile'].includes(item.key) && onAdvisor) || (item.key === 'workspace' && ['analysis', 'story', 'documents', 'documentDepository', 'scholarships'].includes(candTab)) || !!item.on?.includes(candTab);
+  // A few main rows; the student's own work sits under Workspace. Settings is
+  // in the account menu.
+  const isMain = item => ['advisor', 'studentProfile', 'community', 'chat'].includes(item.key);
+  const workItems = BUBBLES ? menuItems.filter(item => !isMain(item)) : [];
+  const workCurrent = workItems.some(isCurrent);
+  const workOpen = workRows ?? workCurrent;
   const requested = !!waitingRequest(planRequest, currentPlan);
   const waiting = waitingRequest(planRequest, currentPlan);
   // What was asked for reads as asked for, not as still to be bought.
   const lockName = key => (waiting && planRank(waiting.plan) >= planRank(key === 'chat' ? 'ai_strategy' : 'ai') ? 'Requested' : key === 'chat' ? 'AI + Strategy' : 'AI plan');
+
+  const onAdvisorKey = key => ['advisor', 'studentProfile'].includes(key);
+  const menuRow = (item) => {
+    const current = isCurrent(item);
+    const locked = item.lock ?? (!item.run && isPlanLocked(item.key));
+    return (
+      <li key={item.key}>
+        <button type="button" aria-current={current ? 'page' : undefined} data-locked={locked || undefined} onClick={item.run || (() => go(item.key, BUBBLES ? item.label : undefined))}>
+          {item.icon}
+          <span>{item.label}</span>
+          {item.key === 'chat' && props.unreadReplies > 0 && <em aria-label={`${props.unreadReplies} unread`}>{props.unreadReplies}</em>}
+          {locked && <small><LockIcon />{lockName(item.key)}</small>}
+        </button>
+      </li>
+    );
+  };
 
   return (
     <div className={BUBBLES ? 'pj pjb' : 'pj'} data-drawer={drawer || undefined} data-colour={BUBBLES ? colour : undefined} data-docked={docked || undefined}>
@@ -423,20 +443,18 @@ export default function ChatShell(props) {
       <nav className="pj-side" aria-label="Main menu" id="pj-side">
         <Logo />
         <ul>
-          {menuItems.map(item => {
-            const current = isCurrent(item);
-            const locked = item.lock ?? (!item.run && isPlanLocked(item.key));
-            return (
-              <li key={item.key}>
-                <button type="button" aria-current={current ? 'page' : undefined} data-locked={locked || undefined} onClick={item.run || (() => go(item.key, BUBBLES ? item.label : undefined))}>
-                  {item.icon}
-                  <span>{item.label}</span>
-                  {item.key === 'chat' && props.unreadReplies > 0 && <em aria-label={`${props.unreadReplies} unread`}>{props.unreadReplies}</em>}
-                  {locked && <small><LockIcon />{lockName(item.key)}</small>}
-                </button>
-              </li>
-            );
-          })}
+          {!BUBBLES ? menuItems.map(menuRow) : <>
+            {menuItems.filter(item => isMain(item) && onAdvisorKey(item.key)).map(menuRow)}
+            <li>
+              <button type="button" className="pj-group" aria-expanded={workOpen} aria-controls="pj-work" data-current={(workCurrent && !workOpen) || undefined} onClick={() => setWorkRows(!workOpen)}>
+                {line('M4 5h16v14H4zM4 10h16M9 5v5')}
+                <span>Workspace</span>
+                <svg className="pj-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5" /></svg>
+              </button>
+              <ul id="pj-work" hidden={!workOpen}>{workItems.map(menuRow)}</ul>
+            </li>
+            {menuItems.filter(item => isMain(item) && !onAdvisorKey(item.key)).map(menuRow)}
+          </>}
         </ul>
         <div className="pj-plan">
           <b>{`${planName(currentPlan)} plan`}{requested && <span>Request sent</span>}</b>
@@ -446,7 +464,7 @@ export default function ChatShell(props) {
 
       <div className="pj-main">
         <header className="pj-top">
-          <button type="button" className="pj-burger" aria-label="Menu" aria-expanded={drawer} aria-controls="pj-side" onClick={() => setDrawer(true)}>
+          <button type="button" className="pj-burger" aria-label="Menu" aria-expanded={drawer} aria-controls="pj-side" onClick={() => { setWorkRows(null); setDrawer(true); }}>
             <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
           </button>
           <h1>{onAdvisor && BUBBLES ? <span translate="no">Pathway</span> : onAdvisor ? <><span className="pj-desk">{greeting}</span><span className="pj-phone">Advisor</span></> : (BUBBLES && menuItems.find(isCurrent)?.label) || title}</h1>

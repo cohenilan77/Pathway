@@ -50,6 +50,11 @@
 .pjb .pj-side li button:hover:not([aria-current]) { background:var(--fill); }
 .pjb .pj-side li button[aria-current] { background:var(--ink); color:#fff; box-shadow:none; }
 .pjb .pj-side li button[data-locked] { color:var(--mid); }
+.pjb .pj-side .pj-group[data-current] { background:var(--ink); color:#fff; }
+.pjb .pj-chevron { fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; transition:transform .16s; }
+.pjb .pj-group[aria-expanded="true"] .pj-chevron { transform:rotate(180deg); }
+.pjb #pj-work { margin-top:4px; padding-inline-start:18px; } .pjb #pj-work[hidden] { display:none; }
+.pjb .pj-side #pj-work button { min-height:46px; padding:0 14px; font-size:16px; }
 html:not([lang^="en"]) .pjb .pj-side li button { gap:12px; }
 .pjb .pj-plan { border-color:var(--line); }
 
