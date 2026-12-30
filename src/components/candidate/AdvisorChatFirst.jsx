@@ -245,16 +245,16 @@ function ReadinessCard({ scores, profile }) {
 function tierMeta(program) {
   const tier = String(program?.tier || '').toLowerCase();
   if (tier === 'locked') return { label: 'Locked', color: '#5a6a8f', bg: '#f2f6ff', border: '#dbe4f7' };
-  if (tier === 'safe') return { label: 'Strong Fit', color: '#0ca678', bg: '#f2f6ff', border: '#dbe4f7' };
-  if (tier === 'possible') return { label: 'Possible', color: '#b45309', bg: '#ffffff', border: '#fff4e2' };
-  return { label: 'Stretch', color: '#e8476b', bg: '#ffe9ef', border: '#ffd0dc' };
+  if (tier === 'safe') return { label: program.tierLabel || 'Likely', color: '#0ca678', bg: '#f2f6ff', border: '#dbe4f7' };
+  if (tier === 'possible') return { label: program.tierLabel || 'Target', color: '#b45309', bg: '#ffffff', border: '#fff4e2' };
+  return { label: program?.tierLabel || 'Reach', color: '#e8476b', bg: '#ffe9ef', border: '#ffd0dc' };
 }
 
 // University list as a first-class chat artifact. Selection writes through
 // setChosenSchools, the exact state the Analysis tab reads, so both views stay
 // in sync with no extra plumbing.
-function ProgramsCard({ programs, chosenSchools, setChosenSchools, confirmTargetSchools, busy }) {
-  const list = useMemo(() => normalizeProgramList(programs) || [], [programs]);
+function ProgramsCard({ programs, profile, chosenSchools, setChosenSchools, confirmTargetSchools, busy }) {
+  const list = useMemo(() => normalizeProgramList(programs, { profile }) || [], [programs, profile]);
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState(() => chosenSchools || []);
   useEffect(() => { setSelected(chosenSchools || []); }, [chosenSchools]);
@@ -307,12 +307,6 @@ function ProgramsCard({ programs, chosenSchools, setChosenSchools, confirmTarget
                     <div style={{ fontSize: 12, color: '#5a6a8f', lineHeight: 1.45, marginTop: 5 }}>{program.fitExplanation || program.notes}</div>
                   )}
                 </div>
-                {Number.isFinite(Number(program.fitIndex ?? program.fit)) && (
-                  <div style={{ textAlign: 'center', flexShrink: 0 }}>
-                    <div style={{ fontSize: 18, fontWeight: 900, color: meta.color, lineHeight: 1 }}>{Math.round(Number(program.fitIndex ?? program.fit))}%</div>
-                    <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: '.45px', color: '#8b97b8', marginTop: 3 }}>FIT INDEX</div>
-                  </div>
-                )}
               </div>
               {(drivers.length || risks.length || gaps.length || actions.length) > 0 && (
                 <div style={{ marginLeft: 31, marginTop: 9, display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: 6 }}>
@@ -570,7 +564,7 @@ export default function AdvisorChatFirst({
             {/* inline artifacts: readiness and program list */}
             {showReadiness && <ReadinessCard scores={scores} profile={profile} />}
             {showPrograms && (
-              <ProgramsCard programs={programs} chosenSchools={chosenSchools} setChosenSchools={setChosenSchools} confirmTargetSchools={confirmTargetSchools} busy={busy} />
+              <ProgramsCard programs={programs} profile={profile} chosenSchools={chosenSchools} setChosenSchools={setChosenSchools} confirmTargetSchools={confirmTargetSchools} busy={busy} />
             )}
 
             {showNarrativeCTA && (

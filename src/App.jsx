@@ -44,7 +44,7 @@ import { isIntakeQuestion, isRequestText, isSchoolListRequest, wantsNewList } fr
 import { excludedFrom, exclusionChange, exclusionReply, keepReply, removalQuestion } from '../lib/exclusions.js';
 import { asksForPlaces } from '../lib/school-places.js';
 import { statedExclusions } from '../lib/intake-reading.js';
-import { withPlanner } from '../lib/planner.js';
+import { isSent, reminderForDate, schoolDates, withPlanner } from '../lib/planner.js';
 import { filesPlaceFor, guidesGraduates, JOURNEY_V2, PLATFORM_SHELL, usesBubbles, usesNewJourney, usesPlatformShell } from './lib/platformShell.js';
 import { goalContext, goalState } from '../lib/goal.js';
 import { keepChosen, savedListTab } from '../lib/platform-view.js';
@@ -908,7 +908,7 @@ export default function App() {
 
   useEffect(() => {
     if (!auth?.token || hydratedToken !== auth.token) return;
-    snapshotRef.current = { sessionId, chat, stepIdx, profile, scores, strengths, weaknesses, tasks, completedTasks, programs: normalizeProgramList(programs, { scores, scoreDetails: insights?.scoreDetails }) || programs, chosenSchools, cvText, cvFile, essayText, essaySchool, essayQuestion, essays, documents, scholarships, interviews, insights, essayReviews, planner, narrative, narrativeText, narrativeTextUpdatedAt, narrativeCoaching, strategy, undergrad, reminders, override, staffEdits };
+    snapshotRef.current = { sessionId, chat, stepIdx, profile, scores, strengths, weaknesses, tasks, completedTasks, programs: normalizeProgramList(programs, { profile }) || programs, chosenSchools, cvText, cvFile, essayText, essaySchool, essayQuestion, essays, documents, scholarships, interviews, insights, essayReviews, planner, narrative, narrativeText, narrativeTextUpdatedAt, narrativeCoaching, strategy, undergrad, reminders, override, staffEdits };
     if (chat.length > 1 || profile) sessionSaver.schedule(auth.token, snapshotRef.current);
   }, [auth?.token, sessionId, chat, stepIdx, profile, scores, strengths, weaknesses, tasks, completedTasks, programs, chosenSchools, cvText, cvFile, essayText, essaySchool, essayQuestion, essays, documents, scholarships, interviews, insights, essayReviews, planner, narrative, narrativeText, narrativeTextUpdatedAt, narrativeCoaching, strategy, undergrad, reminders, override, staffEdits, hydratedToken, sessionSaver]);
 
@@ -1041,6 +1041,7 @@ export default function App() {
   useEffect(() => { setLoginEnded(false); }, [auth?.token]);
   const signInAgain = useCallback(() => {
     if (auth?.user?.id && typedRef.current) sessionStorage.setItem('pathway_ended', JSON.stringify({ user: auth.user.id, input: typedRef.current }));
+    if (auth?.user?.id) sessionStorage.setItem('pathway_back_to', auth.user.id);
     sessionSaver.cancel();
     sessionStorage.setItem('pathway_signed_out', '1');
     setAuth(null);
@@ -1050,6 +1051,11 @@ export default function App() {
     if (!sessionHydrated || !auth?.user?.id) return;
     let held = null;
     try { held = JSON.parse(sessionStorage.getItem('pathway_ended')); } catch { /* nothing held */ }
+    // Changes typed in Settings are waiting there.
+    if (sessionStorage.getItem('pathway_back_to') === auth.user.id) {
+      sessionStorage.removeItem('pathway_back_to');
+      if (sessionStorage.getItem(`pj_settings_${auth.user.id}`)) setCandTab('settings');
+    }
     if (held?.user !== auth.user.id) return;
     sessionStorage.removeItem('pathway_ended');
     setInput(now => now || held.input);
@@ -1084,6 +1090,8 @@ export default function App() {
       if (status !== 'saved'
         && !window.confirm(sayIn(language, 'Your latest changes have not been saved. Sign out anyway?'))) return;
       sessionSaver.forget();
+      // Signing out on purpose leaves nothing typed behind for the next person.
+      Object.keys(sessionStorage).filter(key => /^pj_(?:settings|live|draft)_/.test(key)).forEach(key => sessionStorage.removeItem(key));
       fetch('/api/logout', {
         method: 'POST',
         headers: { Authorization: `Bearer ${auth.token}` },
@@ -1234,7 +1242,22 @@ export default function App() {
     // The app's own questions are answered here, with no model call.
     if (!cvTurn && !correcting && !exclusion) {
       const fixed = fixedReply(raw_t, chat, { profile, programs, scores, cvText, chosenSchools, planner, essays, essayText, essaySchool, essayReviews, narrative, narrativeText, strategy, interviews, plan });
-      if (fixed) { answerLocally(fixed.reply, fixed.patch); return; }
+      if (fixed) {
+        answerLocally(fixed.reply, fixed.patch);
+        if (fixed.statePatch?.scores) {
+          setScores(fixed.statePatch.scores);
+          setOverride(fixed.statePatch.scores.overall ?? null);
+          setStrengths(fixed.statePatch.strengths);
+          setWeaknesses(fixed.statePatch.weaknesses);
+          setTasks(fixed.statePatch.tasks);
+        }
+        if (fixed.planner) {
+          // An application that got an answer has no due date left to remind about.
+          if (!isSent(planner, fixed.school)) setReminders(items => reminderForDate(items, fixed.school, null, schoolDates(planner)[fixed.school] || ''));
+          savePlanner(fixed.planner).catch(problem => showToast(problem.message));
+        }
+        return;
+      }
     }
     // A possible removal that is not plain gets one short question first.
     if (!correcting && profile && !exclusion && !isCvSubmissionMessage(raw_t) && !isIntakeQuestion(lastSaid)) {
@@ -1263,7 +1286,7 @@ export default function App() {
       setProfile(prev => ({ ...(prev || {}), ...workPatch }));
     } else if (!correcting && !cvTurn && guided && profile?.firstVisit && workField(lastSaid) && !raw_t.includes('?')) {
       workPatch = workAnswer(lastSaid, raw_t);
-      const next = nextWorkQuestion(lastSaid);
+      const next = cvText ? null : nextWorkQuestion(lastSaid);
       if (workPatch && next) { answerLocally(next, workPatch); return; }
       // The last one goes on to the advisor, which reads what follows.
       if (workPatch) setProfile(prev => ({ ...(prev || {}), ...workPatch }));
@@ -1563,7 +1586,7 @@ export default function App() {
           conversationId: sessionId,
           profile: requestProfile,
           scores,
-          programs: normalizeProgramList(programs) || programs,
+          programs: normalizeProgramList(programs, { profile }) || programs,
           chosenSchools,
           stage,
           systemContext,
@@ -1596,7 +1619,7 @@ export default function App() {
               extra: {
                 profile: requestProfile,
                 scores,
-                programs: normalizeProgramList(programs) || programs,
+                programs: normalizeProgramList(programs, { profile }) || programs,
                 chosenSchools,
                 stage,
                 systemContext,
@@ -1691,8 +1714,7 @@ export default function App() {
         const keepsChoices = !isUndergrad && usesNewJourney(getTrackConfig(parsed.profile || requestProfile || {}).key);
         if (parsed.programs?.length) {
           const programCalibration = {
-            scores: parsed.scores || scores,
-            scoreDetails: parsed.insights?.scoreDetails || insights?.scoreDetails,
+            profile: parsed.profile || requestProfile,
           };
           let validation = validateProgramList(parsed.programs, { calibration: programCalibration });
           console.info('[program-list]', {
@@ -1923,7 +1945,7 @@ export default function App() {
       setBusy(false);
       setBuildingList(false);
     }
-  }, [input, chat, busy, aiConfig, plan, scores, profile, programs, chosenSchools, narrative, cvText, stepIdx, completedTasks, language, sessionId, saveDocument, candTab, showToast, refreshSession, planner, essays, essayText, essaySchool, essayReviews, strategy, narrativeText, interviews]);
+  }, [input, chat, busy, aiConfig, plan, scores, profile, programs, chosenSchools, narrative, cvText, stepIdx, completedTasks, language, sessionId, saveDocument, candTab, showToast, refreshSession, planner, savePlanner, essays, essayText, essaySchool, essayReviews, strategy, narrativeText, interviews]);
 
   // Sends the failed message again from the conversation as it was before it,
   // so neither the message nor the error text is repeated.
@@ -1964,7 +1986,7 @@ export default function App() {
       const res = await fetch('/api/advisor', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...(auth?.token ? { Authorization: `Bearer ${auth.token}` } : {}) },
-        body: JSON.stringify({ action: 'candidate_message', message: '__idle_checkin__', messages: idleMessages, aiConfig, language, conversationId: sessionId, profile, scores, programs: normalizeProgramList(programs) || programs, chosenSchools, stage, systemContext, candidateState: { profile, scores, programs, chosenSchools, narrative, narrativeText, narrativeCoaching, strategy, stageName: stage?.stageName, stepIdx, documents, essays, interviews } }),
+        body: JSON.stringify({ action: 'candidate_message', message: '__idle_checkin__', messages: idleMessages, aiConfig, language, conversationId: sessionId, profile, scores, programs: normalizeProgramList(programs, { profile }) || programs, chosenSchools, stage, systemContext, candidateState: { profile, scores, programs, chosenSchools, narrative, narrativeText, narrativeCoaching, strategy, stageName: stage?.stageName, stepIdx, documents, essays, interviews } }),
       });
       const data = await res.json();
       if (!res.ok) return;

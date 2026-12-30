@@ -22,8 +22,12 @@ export default function Settings({ profile, plan, instantPlans, setShowContactMo
     gpa: profile?.gpa || '',
     gmat: testScoreText(profile || {}),
   };
-  const [form, setForm] = useState(held);
-  const [savedForm, setSavedForm] = useState(form);
+  // What was typed here and not saved yet, kept for this person in this tab, so
+  // a login that ends does not lose it. Passwords are never kept.
+  const unsaved = `pj_settings_${authUser?.id}`;
+  const [kept] = useState(() => { try { return JSON.parse(sessionStorage.getItem(unsaved)) || {}; } catch { return {}; } });
+  const [form, setForm] = useState({ ...held, ...kept.form });
+  const [savedForm, setSavedForm] = useState(held);
   // The profile can arrive, or change in the chat, while this is open. Boxes not
   // edited here follow it.
   useEffect(() => {
@@ -61,6 +65,16 @@ export default function Settings({ profile, plan, instantPlans, setShowContactMo
     };
   });
 
+  const [savedDetails, setSavedDetails] = useState(details);
+  useEffect(() => { if (kept.details) setDetails(prev => ({ ...prev, ...kept.details })); }, []);
+  useEffect(() => {
+    if (!authUser?.id) return;
+    const changed = (now, was) => Object.fromEntries(Object.entries(now).filter(([key, value]) => String(value ?? '') !== String(was[key] ?? '')));
+    const next = { form: changed(form, savedForm), details: changed(details, savedDetails) };
+    if (Object.keys(next.form).length || Object.keys(next.details).length) sessionStorage.setItem(unsaved, JSON.stringify(next));
+    else sessionStorage.removeItem(unsaved);
+  }, [form, savedForm, details, savedDetails, unsaved]);
+
   const persistDetails = async (confirmOAuth = false) => {
     const payload = {
       name: details.name,
@@ -72,6 +86,7 @@ export default function Settings({ profile, plan, instantPlans, setShowContactMo
     };
     if (saveUserDetails) await saveUserDetails(payload);
     localStorage.setItem('pathway_details', JSON.stringify({ ...details, name: payload.name }));
+    setSavedDetails(details);
   };
 
   const handleSave = async () => {

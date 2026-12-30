@@ -28,11 +28,12 @@ import { goalState } from '../lib/goal.js';
 import { correctionReply } from '../lib/story-correction.js';
 import { fixedReply } from '../lib/fixed-turns.js';
 import { correctionBody } from '../lib/story-card.js';
+import { FILE_READ, PROFILE_QUESTIONS } from '../lib/profile-questions.js';
 import { firstWorkQuestion, nextWorkQuestion, noCvStep, onNoCvPath, workField } from '../lib/first-visit.js';
 import { DEFERRED } from '../lib/deferred.js';
 import { freeAnalysisUsed, freeTrialBlock, hasPlan, journeyOn, noteFreeResult } from '../lib/plans.js';
 import { recordUsage } from '../lib/usage.js';
-import { buildCandidateFacts, buildComplementaryQuestion, isCvText, isIntakeQuestion, isIntakeDetour, goalCorrection, askAgain, isAskingSomething, timesAsked, isAdvanceRequest, isSchoolListRequest, wantsNewList, stripStructuredBlocks, workAnswer } from '../lib/candidate-facts.js';
+import { buildCandidateFacts, buildComplementaryQuestion, isCvText, isKnown, gapField, isIntakeQuestion, isIntakeDetour, goalCorrection, askAgain, isAskingSomething, timesAsked, isAdvanceRequest, isSchoolListRequest, wantsNewList, stripStructuredBlocks, workAnswer } from '../lib/candidate-facts.js';
 import { mergeCandidateState, shouldRequestProfileUpload } from '../lib/candidate-state.js';
 import { LANGUAGES } from '../src/constants.js';
 import { responseAttemptsScoring, keepChosenType, keptType } from '../lib/onboarding.js';
@@ -134,6 +135,7 @@ function finalizeUndergradKpiResponse(response, candidateState) {
   };
 }
 
+const gapQuestions = new Set([...Object.keys(PROFILE_QUESTIONS), 'workYears', 'achievementsImpact']);
 const LIST_RETRY_REPLY = `${PROGRAM_GENERATION_FAILURE_REPLY} → Build my school list now`;
 
 // When the candidate asked something, their answer comes before the next step.
@@ -239,10 +241,19 @@ async function finalizeKpiResponse(response, candidateState, candidateId, { scor
     profileCompleteness: candidateFacts.profileCompleteness,
   };
   for (const [field, value] of Object.entries(candidateFacts.deferred || {})) persistedProfile[field] ||= value;
+  // The answers about what the file left out.
+  for (const field of ['grades', 'testType', 'lsat', 'mcat', 'ielts', 'toefl', 'testAnswer', 'testNotNeeded', 'englishAnswer', 'englishNotNeeded', 'recommenders', 'research', 'publications']) {
+    if (persistedProfile[field] == null && isKnown(candidateFacts[field])) persistedProfile[field] = candidateFacts[field];
+  }
+  if (candidateFacts.testType && isKnown(candidateFacts.testScore) && !isKnown(persistedProfile.testScore)) persistedProfile.testScore = candidateFacts.testScore;
   nextStatePatch.profile = persistedProfile;
 
   const latestUserText = String(candidateState?.message || [...(candidateState?.messages || [])].reverse().find(message => message?.role === 'user')?.text || '');
-  const priorScoresExist = !!(candidateState?.scores && Object.keys(candidateState.scores).length);
+  const lastSaidText = [...(candidateState?.messages || [])].reverse().find(item => item?.role === 'ai' || item?.role === 'assistant')?.text;
+  const gapNext = gapQuestions.has(candidateFacts.nextQuestionFields?.[0]);
+  // A new file is read again from the start: what it lacks is asked, then scored.
+  const refreshing = (isCvText(latestUserText) && gapNext) || !!gapField(lastSaidText);
+  const priorScoresExist = !refreshing && !!(candidateState?.scores && Object.keys(candidateState.scores).length);
   // Someone who asks for something else has not answered yet: reply to that,
   // then ask the same again.
   const lastAiText = [...(candidateState?.messages || [])].reverse().find(item => item?.role === 'ai' || item?.role === 'assistant')?.text;
@@ -276,7 +287,7 @@ async function finalizeKpiResponse(response, candidateState, candidateId, { scor
   // gets the choices to tap.
   const repeated = correction || isAskingSomething(latestUserText) ? lastAiText?.split('\n').pop() : null;
   const nextQuestion = askedBack ? repeated || askAgain(lastAiText, latestUserText) : buildComplementaryQuestion(candidateFacts);
-  const matchingQuestion = nextQuestion && `${answerFirst(modelRaw, latestUserText, askedBack || latestUserText.includes('?'))}${nextQuestion}`;
+  const matchingQuestion = nextQuestion && `${isCvText(latestUserText) && gapNext ? `${FILE_READ} ` : ''}${answerFirst(modelRaw, latestUserText, askedBack || latestUserText.includes('?'))}${nextQuestion}`;
 
   // A source-backed profile gets at most one matching-critical follow-up. Mark
   // those exact fields as asked in the persisted profile so they cannot reopen
@@ -488,7 +499,7 @@ function settleSchoolList(response, state, message) {
   // A list already saved is checked too when the exclusion is new.
   const added = excluded?.some(place => !excludedFrom(state.profile)?.includes(place));
   const kept = honourExclusions(settled, { excluded, message, saved: added ? state.programs : programs, history: state.messages || [] });
-  const honoured = isCvText(message) ? keptSchoolsReply(kept, state) : kept;
+  const honoured = isCvText(message) || gapField(lastSaid(state.messages)) ? keptSchoolsReply(kept, state) : kept;
   // A list built from nothing is made to the countries as they are now.
   const profile = honoured?.statePatch?.profile;
   if (!state.programs?.length && honoured?.statePatch?.programs?.length && profile?.listOutdated) {
@@ -534,6 +545,7 @@ async function persistStatePatch(candidateId, response, request = {}) {
     ...current,
     ...patch,
     essays: essays ? { ...(current.essays || {}), ...essays } : current.essays,
+    planner: patch.planner ? { ...(current.planner || {}), ...patch.planner } : current.planner,
     interviews: patch.interviews ? { ...(current.interviews || {}), ...patch.interviews } : current.interviews,
     stateVersion: Number(current.stateVersion || 0) + 1,
     updatedAt: Date.now(),
@@ -585,8 +597,9 @@ async function askBeforeSchoolList(state, message, candidateId) {
 // The questions after a CV need no AI call: the answer is read directly, and the
 // next question or the finished analysis comes back at once.
 async function continueIntake(state, message, candidateId) {
-  if (isUndergradProfile(state.profile) || Object.keys(state.scores || {}).length) return null;
+  if (isUndergradProfile(state.profile)) return null;
   const lastAi = [...(state.messages || [])].reverse().find(item => item?.role === 'ai' || item?.role === 'assistant');
+  if (Object.keys(state.scores || {}).length && !gapField(lastAi?.text)) return null;
   if (message.includes('?') || message.length > 300 || isSchoolListRequest(message, lastAi?.text)) return null;
   if (!isIntakeQuestion(lastAi?.text) || isIntakeDetour(lastAi.text, message)) return null;
   const response = await finalizeKpiResponse(makeAdvisorResponse({
@@ -697,7 +710,7 @@ async function computedReply(state, message, candidateId, request, options) {
       : `I read your CV, and I need one more thing. ${firstWorkQuestion(state.profile)}`;
     response = { ...response, raw: question, message: question };
   }
-  if (isCvText(message)) response = keptSchoolsReply(response, state);
+  if (isCvText(message) || gapField(lastSaid(state.messages))) response = keptSchoolsReply(response, state);
   await persistStatePatch(candidateId, response, request);
   await Promise.allSettled([
     appendMessage(candidateId, { senderId: candidateId, senderRole: 'candidate', channel: 'advisor', text: message }),
@@ -793,7 +806,7 @@ async function handler(req, res) {
     // The three work questions are asked one at a time, as on the first visit.
     const asked = lastSaid(req.body.messages);
     const answer = workAnswer(asked, latestMessage);
-    const next = answer && nextWorkQuestion(asked);
+    const next = answer && !(req.body.messages || []).some(item => isCvText(item?.text)) && nextWorkQuestion(asked);
     if (next) {
       const response = makeAdvisorResponse({ architecture: 'hybrid', agent: 'AdvisorAgent', raw: next, statePatch: { profile: { ...state.profile, ...answer } } });
       await persistStatePatch(candidateId, response, req.body);

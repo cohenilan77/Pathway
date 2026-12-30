@@ -65,33 +65,43 @@ function ScoreBar({ score, title, last, color, incomplete = false, reason, missi
 const TIERS = [
   {
     key: 'stretch',
-    label: 'LOW FIT · <50%',
+    label: 'Reach',
     accent: '#f2789b',
     bg: '#ffe9ef',
     border: '#ffe9ef',
   },
   {
     key: 'possible',
-    label: 'WORKABLE FIT · 50-80%',
+    label: 'Target',
     accent: '#e08600',
     bg: '#ffffff',
     border: '#fff4e2',
   },
   {
     key: 'safe',
-    label: 'STRONG FIT · >80%',
+    label: 'Likely',
     accent: '#12b886',
     bg: '#e6faf3',
     border: '#b7ecd8',
   },
   {
+    key: 'unset',
+    label: 'No level yet',
+    accent: '#5a6a8f',
+    bg: '#ffffff',
+    border: '#e3ebfa',
+  },
+  {
     key: 'locked',
-    label: 'PREREQUISITES',
+    label: 'Prerequisites',
     accent: '#8b97b8',
     bg: '#f2f6ff',
     border: '#e3ebfa',
   },
 ];
+
+// A school that cannot be compared has its own group, never Target.
+const levelKey = (program) => (program.tier === 'locked' ? 'locked' : program.levelUnset ? 'unset' : program.tier);
 
 const STATUS_COLORS = {
   'Not Eligible': '#c2410c',
@@ -101,31 +111,18 @@ const STATUS_COLORS = {
   Strong: '#0ca678',
 };
 
-const FIT_LABELS = {
-  Strong: 'Strong Fit',
-  Competitive: 'Competitive Fit',
-  Plausible: 'Plausible Fit',
-  'Below Baseline': 'Below Baseline Fit',
-  'Not Eligible': 'Not Eligible',
-};
-
 function fitBucketLabel(school) {
-  const tier = String(school?.tier || '').toLowerCase();
-  const fit = Number(school?.fit);
-  if (tier === 'locked') return 'Not Eligible';
-  if (tier === 'safe' || fit > 80) return 'Strong Fit';
-  if (tier === 'possible' || fit >= 50) return 'Competitive Fit';
-  if (tier === 'stretch' || Number.isFinite(fit)) return 'Reach';
-  return FIT_LABELS[school?.admissionStatus] || school?.admissionStatus || 'Competitive Fit';
+  if (school?.tier === 'locked') return 'Not Eligible';
+  return school?.tierLabel || 'No level yet';
 }
 
 function fitBucketColor(school) {
   const tier = String(school?.tier || '').toLowerCase();
-  const fit = Number(school?.fit);
   if (tier === 'locked') return '#8b97b8';
-  if (tier === 'safe' || fit > 80) return '#0ca678';
-  if (tier === 'possible' || fit >= 50) return '#e08600';
-  if (tier === 'stretch' || Number.isFinite(fit)) return '#e8476b';
+  if (school?.levelUnset) return '#5a6a8f';
+  if (tier === 'safe') return '#0ca678';
+  if (tier === 'possible') return '#e08600';
+  if (tier === 'stretch') return '#e8476b';
   return STATUS_COLORS[school?.admissionStatus] || '#5a6a8f';
 }
 
@@ -564,10 +561,10 @@ export default function Analysis({ setCandTab, scores, strengths, weaknesses, pr
 
   const displayStrengths = strengths || [];
   const displayWeaknesses = weaknesses || [];
-  const displayPrograms = normalizeProgramList(programs, { scores, scoreDetails: insights?.scoreDetails }) || [];
+  const displayPrograms = normalizeProgramList(programs, { profile }) || [];
   const savedTargets = chosenSchools || [];
   const hasAnyUnlockedPrograms = displayPrograms.some(program => program.tier !== 'locked');
-  const tierOrder = hasAnyUnlockedPrograms ? ['stretch', 'possible', 'safe', 'locked'] : ['locked', 'stretch', 'possible', 'safe'];
+  const tierOrder = hasAnyUnlockedPrograms ? ['stretch', 'possible', 'safe', 'unset', 'locked'] : ['locked'];
 
   return (
     <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', background: '#f2f6ff' }}>
@@ -776,14 +773,14 @@ export default function Analysis({ setCandTab, scores, strengths, weaknesses, pr
             <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
               {tierOrder.map(tierKey => {
                 const tier = TIERS.find(item => item.key === tierKey);
-                const schools = displayPrograms.filter(p => p.tier === tier.key);
+                const schools = displayPrograms.filter(p => levelKey(p) === tier.key);
                 if (schools.length === 0) return null;
                 return (
                   <div key={tier.key} className="pw-tier" style={{ background: tier.bg, border: `1px solid ${tier.border}`, borderRadius: 18, overflow: 'hidden', boxShadow: '0 12px 28px rgba(30,45,90,.05)' }}>
                     {/* Tier header */}
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '15px 22px', borderBottom: `1px solid ${tier.border}` }}>
                       <span style={{ width: 9, height: 9, borderRadius: '50%', background: tier.accent, flexShrink: 0, display: 'inline-block' }} />
-                      <span style={{ fontSize: 12, fontWeight: 800, letterSpacing: '1.2px', color: tier.accent }}>{tier.label}</span>
+                      <span style={{ fontSize: 12, fontWeight: 800, letterSpacing: '1.2px', textTransform: 'uppercase', color: tier.accent }}>{tier.label}</span>
                       <span style={{ fontSize: 12, fontWeight: 600, color: '#8b97b8', marginLeft: 4 }}>{schools.length} {schools.length === 1 ? 'school' : 'schools'}</span>
                       {tier.key === 'locked' && (
                         <span style={{ fontSize: 12, fontStyle: 'italic', color: '#8b97b8', marginLeft: 6 }}>Significant metric gaps — can still be selected.</span>
@@ -883,12 +880,6 @@ export default function Analysis({ setCandTab, scores, strengths, weaknesses, pr
                                 <div style={{ textAlign: 'center' }}>
                                   <div style={{ fontSize: 13, fontWeight: 700, color: '#38456b' }}>{Number.isFinite(Number(school.avgGPA)) ? Math.round(Number(school.avgGPA) * 100) / 100 : school.avgGPA}</div>
                                   <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '.5px', color: '#8b97b8', marginTop: 1 }}>AVG GPA</div>
-                                </div>
-                              )}
-                              {school.fit != null && (
-                                <div style={{ textAlign: 'center' }}>
-                                  <div style={{ fontSize: 20, fontWeight: 800, color: tier.accent, lineHeight: 1 }}>{isLocked ? '—' : `${school.fit}%`}</div>
-                                  <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '.5px', color: '#8b97b8', marginTop: 3 }}>FIT INDEX</div>
                                 </div>
                               )}
                               <div style={{ width: 24, textAlign: 'center', fontSize: 18, fontWeight: 800, color: tier.accent, lineHeight: 1 }}>

@@ -1,7 +1,7 @@
 // The school list inside the chat: a short list by level, what each fit rests
 // on, one save button, and afterwards the chosen schools with their dates.
-import React, { useMemo, useState } from 'react';
-import { APPROXIMATE_SOURCE, schoolRows, sharedReasons, shortNames, startingRows, visibleSchools, workOnLine } from '../../../lib/platform-view.js';
+import React, { Fragment, useMemo, useState } from 'react';
+import { APPROXIMATE_SOURCE, firmerWith, schoolRows, sharedReasons, shortNames, startingRows, visibleSchools, workOnLine } from '../../../lib/platform-view.js';
 import { excludedFrom, listMissesPlaces, placeOf, statedPlaces } from '../../../lib/exclusions.js';
 import { listForPlaces, placesKey, placesLabel } from '../../../lib/school-places.js';
 import { MIN_GENERATED_PROGRAMS } from '../../../lib/program-validation.js';
@@ -11,7 +11,10 @@ import { Due } from '../platform/SchoolsScreen.jsx';
 import { OkIcon } from '../platform/icons.jsx';
 import { undergradGradeNumber } from '../../../lib/undergrad-profile.js';
 import { SCHOOL_COLOURS } from '../../../lib/school-progress.js';
-import { hasTestScore } from '../../../lib/undergrad/level.js';
+import { LEVEL_CAVEAT } from '../../../lib/level.js';
+
+// The internal match figure stays for ordering. This switch shows it again.
+const SHOW_FIT = import.meta.env?.VITE_SHOW_FIT === 'true';
 
 const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
@@ -30,6 +33,7 @@ function Why({ row }) {
 }
 
 export default function SchoolListCard({ programs, chosenSchools, profile, essays, picks, onPick, onPicks, onSave, onChange, onAsk, busy, planner, savePlanner, reminders, setReminders, onEssays, essaysLocked }) {
+  const firmer = firmerWith(profile?.listProvisional || []);
   const [all, setAll] = useState(false);
   const [open, setOpen] = useState(null);
   const [editing, setEditing] = useState(null);
@@ -37,19 +41,16 @@ export default function SchoolListCard({ programs, chosenSchools, profile, essay
   const confirmed = !!chosenSchools?.length;
   // Years before applying these are ideas: no levels, figures or due dates.
   const early = profile?.category === 'Undergraduate' && undergradGradeNumber(profile) !== null && undergradGradeNumber(profile) <= 10;
-  // Reach, target, likely and fit need an SAT or ACT score.
-  const byRate = profile?.category === 'Undergraduate' && !early && !hasTestScore(profile);
-  const student = profile?.category === 'Undergraduate' && !early && !byRate ? profile : null;
   const visible = useMemo(() => visibleSchools({ programs, chosen: chosenSchools, profile }), [programs, chosenSchools, profile]);
   const places = statedPlaces(profile);
   const where = places.length ? placesLabel(places) : '';
   const located = useMemo(() => new Map(visible.programs.map(program => [program.name, places.length ? placeOf(program, places) : 'inside'])), [visible, places.join()]);
   // What most schools still need is said once. What helps stays with each school.
   const { rows, holds } = useMemo(() => {
-    const all = schoolRows({ programs: visible.programs, chosen: visible.chosen, essays, dates: schoolDates(planner), byRate, student });
+    const all = schoolRows({ programs: visible.programs, chosen: visible.chosen, essays, dates: schoolDates(planner), profile });
     const read = sharedReasons(all);
     return { rows: read.rows.map((item, i) => ({ ...item, helps: all[i].helps })), holds: read.holds };
-  }, [visible, essays, planner, byRate, student]);
+  }, [visible, essays, planner, profile]);
   const short = shortNames(rows.map(row => row.name));
   const at = row => located.get(row.name) || 'unknown';
 
@@ -85,7 +86,9 @@ export default function SchoolListCard({ programs, chosenSchools, profile, essay
       : kept === 'not-listed' ? 'Not on your current list'
         : at(item) === 'outside' ? `Outside ${where}`
           : at(item) === 'unknown' ? 'Location not confirmed' : '';
-    const meta = early ? [] : [item.fit != null && `Fit ${item.fit}`, item.admitRate != null && item.admitRateSource && `Admits ${item.admitRate}%`,
+    const level = item.reason && (choosing || !item.tierLabel ? item.reason : `${item.tierLabel} · ${item.reason}`);
+    const rate = item.admitRate == null ? 'Admit rate not confirmed' : item.admitRate >= 15 && `Admits about ${item.admitRate}%`;
+    const meta = early ? [] : [SHOW_FIT && item.fit != null && `Fit ${item.fit}`, level, item.reason && rate,
       !choosing && item.draftWords > 0 && `Essay ${count(item.draftWords, 'word')}`].filter(Boolean);
     return (
       <li key={item.name} data-on={(choosing && on) || undefined} data-colour={choosing && on ? SCHOOL_COLOURS[selected.indexOf(item.name) % SCHOOL_COLOURS.length] : undefined}>
@@ -124,12 +127,12 @@ export default function SchoolListCard({ programs, chosenSchools, profile, essay
   const tooFew = visible.programs.length > 0 && visible.programs.length < MIN_GENERATED_PROGRAMS;
 
   return (
-    <section className="pj-schools pj-list" aria-label={choosing ? (early ? 'Schools to explore' : 'Schools to start with') : 'Your schools'}>
+    <section className="pj-schools pj-list" data-editing={!!editing || undefined} aria-label={choosing ? (early ? 'Schools to explore' : 'Schools to start with') : 'Your schools'}>
       <h2>{choosing ? (early ? 'Schools to explore' : 'Schools to start with') : 'Your schools'}</h2>
       {profile?.listOutdated && (
         <p className="pj-flag" role="status">This list was made before you changed your countries. <button type="button" className="pj-link" disabled={busy} onClick={() => onAsk('Regenerate my school list')}>Build a new list</button></p>
       )}
-      {profile?.listProvisional?.length > 0 && <p className="pj-flag">{`Provisional list. It gets firmer with: ${profile.listProvisional.join(', ')}.`}</p>}
+      {firmer.length > 0 && <p className="pj-flag"><span>A first list. Add this to make it better:</span>{firmer.map((item, index) => <Fragment key={item}>{index ? ', ' : ' '}<span>{item}</span></Fragment>)}</p>}
       {choosing && visible.hidden > 0 && <p className="pj-flag">{`${count(visible.hidden, 'school')} in a country you ruled out ${visible.hidden === 1 ? 'is' : 'are'} not shown.`}</p>}
       {choosing && missed && <p className="pj-flag" role="status">{`None of the suggested schools is in ${where}.${searched ? ' I searched again and found none.' : ''}`}</p>}
       {choosing && !missed && elsewhere.length > 0 && (
@@ -161,7 +164,7 @@ export default function SchoolListCard({ programs, chosenSchools, profile, essay
               <button type="button" className={searched && !showOutside && !selected.length ? 'pj-btn pj-primary' : 'pj-link'} aria-expanded={showOutside} onClick={() => setShowOutside(value => !value)}>{showOutside ? 'Hide the others' : 'Show the others'}</button>
             </div>
           )}
-          {(listed.length > 0 || showOutside || selected.length > 0) && <p className="pj-caveat">{early ? 'Save the ones you like. You can change them any time.' : byRate ? 'Pick 3 to 5. Add an SAT or ACT score to see how you match.' : !rows.some(item => item.fit != null) ? 'Pick 3 to 5.' : 'Pick 3 to 5. Fit is how well you match, not your chance of getting in.'}</p>}
+          {(listed.length > 0 || showOutside || selected.length > 0) && <p className="pj-caveat">{early ? 'Save the ones you like. You can change them any time.' : rows.some(item => item.tier) ? `Pick 3 to 5. ${LEVEL_CAVEAT}` : 'Pick 3 to 5.'}</p>}
           {(selected.length > 0 || editing) && (
             <div className="pj-row pj-act">
               <button type="button" className="pj-btn pj-primary" disabled={busy || !selected.length} onClick={save}>{selected.length ? `Save ${count(selected.length, 'school')}` : 'Add at least one school'}</button>

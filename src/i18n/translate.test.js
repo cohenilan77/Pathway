@@ -4,6 +4,8 @@ import es from './es.js';
 import { translator } from './translate.js';
 import { GOAL_STEPS, EXPLORE_STEPS, UNDERGRAD_STEPS, goalState } from '../../lib/goal.js';
 import { CV_OPTION, CV_QUESTION, NO_CV_OPTION, OPENING_OPTIONS } from '../../lib/first-visit.js';
+import { FILE_READ, PROFILE_QUESTIONS } from '../../lib/profile-questions.js';
+import { COMPLETE_PROFILE, PROFILE_KEPT, PROFILE_READY, STUDENT_FILE_FULL, STUDENT_FILE_READ, STUDENT_FILE_THIN, UNDERGRAD_QUESTIONS } from '../../lib/undergrad/profile-questions.js';
 import { WORK_QUESTIONS, roundOptions } from '../../lib/candidate-facts.js';
 import { NARRATIVE_QUESTIONS } from '../../lib/selection-continuity.js';
 import { getPlan, PLAN_UPGRADE_MESSAGE } from '../../lib/plan-catalog.js';
@@ -21,8 +23,10 @@ test('the wording the app itself writes on the Advisor screen is in the Spanish 
   const now = Date.UTC(2026, 9, 5);
   const said = [
     ...GOAL_STEPS, ...EXPLORE_STEPS, ...UNDERGRAD_STEPS, ...Object.values(LABELS), ...OPENING_OPTIONS.filter(option => option !== 'MBA'), CV_OPTION, NO_CV_OPTION, lead(CV_QUESTION),
-    ...Object.values(WORK_QUESTIONS).flatMap(item => [item.question, ...item.options]),
+    ...[WORK_QUESTIONS, PROFILE_QUESTIONS, UNDERGRAD_QUESTIONS].flatMap(set => Object.values(set)).flatMap(item => [item.question, ...item.options]),
     ...[0, 1, 5, 10].flatMap(month => roundOptions(new Date(2026, month, 20))),
+    ...Object.values(PROFILE_QUESTIONS).map(item => `${FILE_READ} ${item.question}`), ...Object.values(UNDERGRAD_QUESTIONS).flatMap(item => [`${STUDENT_FILE_READ} ${item.question}`, `${STUDENT_FILE_THIN} ${item.question}`]),
+    COMPLETE_PROFILE, PROFILE_KEPT, lead(PROFILE_READY), STUDENT_FILE_FULL,
     ...NARRATIVE_QUESTIONS, ...getPlan('ai').features, lead(PLAN_UPGRADE_MESSAGE),
     lead(ANALYSIS_READY_QUESTION), ANALYSIS_UPDATED_MESSAGE, EXPLORE_READY_MESSAGE,
     storyReadyMessage(1), storyReadyMessage(3), storyOpening([], { degree: 'MBA' }), firstPaidMessage('ai', { degree: 'MBA', postMbaGoal: 'Consulting' }), firstPaidMessage('ai_strategy', { degree: 'MBA' }),
@@ -101,3 +105,19 @@ for (const [code, name] of Object.entries(others)) {
     }
   });
 }
+
+test('the chat shows a turn in two parts, and both are in every language', async () => {
+  const { splitQuestion } = await import('../../lib/advisor-turn.js');
+  const { RESEARCH_QUESTIONS } = await import('../../lib/candidate-facts.js');
+  const questions = [...Object.values(PROFILE_QUESTIONS).map(item => `${FILE_READ} ${item.question}`), ...Object.values(UNDERGRAD_QUESTIONS).flatMap(item => [`${STUDENT_FILE_READ} ${item.question}`, `${STUDENT_FILE_THIN} ${item.question}`]), ...Object.values(RESEARCH_QUESTIONS).map(item => item.question)];
+  const turns = [...questions, PROFILE_READY.split(' → ')[0], PROFILE_KEPT, STUDENT_FILE_FULL, `${STUDENT_FILE_FULL} ${PROFILE_READY.split(' → ')[0]}`, ANALYSIS_READY_QUESTION.split(' → ')[0],
+    "Based on grade 11, Engineering focus, GPA 3.8, here's a starting list: 7 Reach, 5 Target. None of these is Likely yet. Want me to look for one?",
+    'We do not have this school’s typical GRE score.', 'No level yet · We do not have this school’s typical scores.', 'A first list. Add this to make it better:', 'a professor you want to work with',
+    "Based on grade 11, Engineering focus, here's a starting list: 4 Reach, 5 Target, 3 Likely. Want to see why one is a Reach?"];
+  const missing = [];
+  for (const code of ['es', 'fr', 'pt', 'he', 'ar', 'zh']) {
+    const say = translator((await import(`./${code}.js`)).default);
+    for (const turn of turns) for (const part of Object.values(splitQuestion(turn))) if (part && say(part) == null) missing.push(`${code}: ${part}`);
+  }
+  assert.deepEqual([...new Set(missing)], []);
+});

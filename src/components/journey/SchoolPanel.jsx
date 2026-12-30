@@ -7,6 +7,8 @@ import { peopleChange, sentChange } from '../../../lib/school-progress.js';
 import { formatDue } from '../../../lib/platform-view.js';
 import { Due } from '../platform/SchoolsScreen.jsx';
 import { OkIcon } from '../platform/icons.jsx';
+import SchoolReply from './SchoolReply.jsx';
+import { replyChange } from '../../../lib/school-reply.js';
 import { intoView } from '../../lib/intoView.js';
 
 const day = value => String(formatDue(value) || '').replace(/ \d{4}$/, '');
@@ -66,6 +68,7 @@ export default function SchoolPanel({ profile, item, name, fileName, locked, pla
             </button>
           );
         })}
+        {item.sent && <SchoolReply reply={item.reply} onSave={id => tick(replyChange(planner, school, id))} />}
         {asking === school && !item.sent && (
           <div className="pj-row" ref={intoView} role="alert">
             <p>{degree.doc === 'Essays' ? 'Your essay is not written yet. Mark it as sent anyway?' : 'Your main document is not written here yet. Mark it as sent anyway?'}</p>

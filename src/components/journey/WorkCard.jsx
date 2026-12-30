@@ -97,7 +97,7 @@ export default function WorkCard({ work, onRetry, onRestart, onQuestions, onChoo
       <Card title={work.problem} tone="problem">
         <div className="pj-row">
           <button type="button" className="pj-btn pj-primary" onClick={onChoose}>Choose another file</button>
-          <button type="button" className="pj-link" onClick={onQuestions}>Answer three questions instead</button>
+          <button type="button" className="pj-link" onClick={onQuestions}>Answer a few questions instead</button>
         </div>
       </Card>
     );
@@ -118,7 +118,7 @@ export default function WorkCard({ work, onRetry, onRestart, onQuestions, onChoo
       <div className="pj-row">
         <button type="button" className="pj-btn pj-primary" onClick={onRetry}>{work.status === 'failed' || cv ? 'Try again' : 'Send again'}</button>
         {cv && <button type="button" className="pj-link" onClick={onChoose}>Choose another file</button>}
-        {cv && <button type="button" className="pj-link" onClick={onQuestions}>Answer three questions instead</button>}
+        {cv && <button type="button" className="pj-link" onClick={onQuestions}>Answer a few questions instead</button>}
       </div>
     </Card>
   );

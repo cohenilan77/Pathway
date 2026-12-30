@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { normalizeProgramList } from '../lib/program-normalizer.js';
-import { computeFit } from '../lib/scoring.js';
+import { schoolLevel } from '../lib/level.js';
 
 const adamMbaPrograms = normalizeProgramList([
   {
@@ -78,70 +78,20 @@ const adamMbaPrograms = normalizeProgramList([
 
 const byName = new Map(adamMbaPrograms.map((program) => [program.name, program]));
 
-for (const name of ['Harvard Business School', 'Stanford GSB', 'Wharton']) {
-  assert.equal(byName.get(name).tier, 'safe', `${name} should be STRONG FIT when fit > 80`);
+// An AI's fit figure never sets a level: how many a school admits does.
+for (const name of ['Harvard Business School', 'Stanford GSB', 'Harvard MBA']) {
+  assert.equal(byName.get(name).tier, 'stretch', `${name} admits under 15%, so it is a Reach`);
+}
+for (const name of ['Harvard Business School', 'Stanford GSB', 'Wharton', 'Harvard MBA']) {
   assert.equal(byName.get(name).selectivityLabel, 'Ultra Competitive', `${name} should carry Ultra Competitive tag`);
-  assert.equal(byName.get(name).selectivitySource, 'weighted_selectivity', `${name} should use weighted selectivity`);
 }
 
-assert.equal(byName.get('Harvard MBA').tier, 'safe', 'Harvard MBA synonym should normalize to STRONG FIT');
-assert.equal(byName.get('Harvard MBA').selectivityLabel, 'Ultra Competitive', 'weighted formula should override wrong provided selectivity');
-assert.equal(byName.get('Harvard MBA').selectivitySource, 'weighted_reputation', 'weighted reputation should run before LLM fallback');
-
-assert.equal(byName.get('Indiana Kelley').tier, 'safe', 'Indiana should become STRONG FIT when HBS is strong and no real mismatch exists');
-assert.equal(byName.get('Indiana Kelley').fit, 81, 'Indiana should be raised to a strong-fit floor');
-assert.equal(byName.get('Indiana Kelley').admissionStatus, 'Strong', 'Indiana should not remain Plausible merely because it is less selective');
-assert.match(byName.get('Indiana Kelley').notes, /lower strategic value|weaker strategic fit/i, 'Indiana should explain strategic-fit caveat in notes');
-assert.equal(byName.get('Emory Goizueta').tier, 'safe', 'Emory should become STRONG FIT when HBS is strong and no real mismatch exists');
-assert.equal(byName.get('Regional Part-Time MBA').tier, 'possible', 'real format mismatch should preserve weaker fit');
-
-const orderedTiers = adamMbaPrograms.map((program) => program.tier);
-assert.deepEqual(
-  [...new Set(orderedTiers)],
-  ['safe', 'possible'],
-  'programs should sort green first, then yellow; red and locked would follow if present',
-);
-
-const strongAdamFit = computeFit({
-  gpa: 4.0,
-  testScore: 760,
-  exceptionType: 'true',
-  softScores: {
-    professional: 95,
-    leadership: 100,
-    volunteering: 95,
-    uniqueness: 100,
-    diversity: 80,
-    goalClarity: 95,
-  },
-}, {
-  medianGPA: 3.7,
-  medianTest: 730,
-  acceptanceRate: 12,
-});
-
-assert.equal(strongAdamFit.tier, 'safe', 'high-fit Adam MBA profile should compute as STRONG FIT');
-assert.ok(strongAdamFit.fit > 80, 'high-fit Adam MBA profile should remain >80 despite HBS selectivity');
-
-const partialExceptionGap = computeFit({
-  gpa: 3.0,
-  testScore: 650,
-  exceptionType: 'partial',
-  softScores: {
-    professional: 100,
-    leadership: 100,
-    volunteering: 100,
-    uniqueness: 100,
-    diversity: 100,
-    goalClarity: 100,
-  },
-}, {
-  medianGPA: 3.7,
-  medianTest: 730,
-});
-
-assert.equal(partialExceptionGap.tier, 'stretch', 'partial exceptions with severe gates should stay LOW FIT');
-assert.ok(partialExceptionGap.fit < 50, 'partial exceptions with severe gates should not normalize to WORKABLE/STRONG FIT');
+const strongMba = { category: 'MBA', gpa: 4.0, gmat: 760, workYears: 6 };
+const weakMba = { category: 'MBA', gpa: 3.0, gmat: 650, workYears: 6 };
+const typical = { medianGPA: 3.7, medianGMAT: 730 };
+assert.equal(schoolLevel({ name: 'Harvard Business School', ...typical }, strongMba).level, 'stretch', 'a school that admits under 15% is a Reach for everyone');
+assert.equal(schoolLevel({ name: 'Chicago Booth', ...typical }, strongMba).level, 'possible', 'a school that admits 15-39% is never Likely');
+assert.equal(schoolLevel({ name: 'Chicago Booth', ...typical }, weakMba).level, 'stretch', 'a score below the typical one is a Reach');
 
 const lowEvidenceLawPrograms = normalizeProgramList([
   {

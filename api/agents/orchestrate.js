@@ -1,3 +1,5 @@
+import { isCvText } from '../../lib/candidate-facts.js';
+import { afterStudentFile, withOpenQuestion } from '../../lib/undergrad/profile-questions.js';
 import { excludedFrom, honourExclusions } from '../../lib/exclusions.js';
 import { getUserById, ROLES } from '../../lib/db.js';
 import { canAccessCandidate } from '../../lib/admin.js';
@@ -18,6 +20,20 @@ export function turnPatch(statePatch, before = {}) {
   // The track goes with the scores: without it they would read as a graduate's result.
   if (statePatch.profile?.category) profile.category = statePatch.profile.category;
   return { ...statePatch, profile };
+}
+
+const FILE_READ_MS = 40_000;
+async function readWithin(work, ms) {
+  let timer;
+  const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('reading the file took too long')), ms); });
+  try {
+    return await Promise.race([work(), late]);
+  } catch (error) {
+    console.warn('[agents/orchestrate] the file was read without the model:', error.message);
+    return { agent: 'advisor', intent: 'undergrad_file', result: {}, latencyMs: ms };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export default async function handler(req, res) {
@@ -69,10 +85,19 @@ export default async function handler(req, res) {
 
   try {
     const agent = new MainAgent();
-    const response = await agent.handle(candidateId, message || '', {
-      conversationHistory,
-      extra,
-    });
+    const work = () => agent.handle(candidateId, message || '', { conversationHistory, extra });
+    const student = extra?.profile?.category === 'Undergraduate';
+    const file = student && isCvText(message);
+    // A slow or failed read of a file still ends in the questions it leaves open.
+    const response = file ? await readWithin(work, FILE_READ_MS) : await work();
+    if (file) {
+      const saved = response.result?.statePatch || {};
+      const turn = afterStudentFile(message, { ...extra.profile, ...saved.profile }, { programs: extra.programs, chosenSchools: extra.chosenSchools });
+      response.result = { ...response.result, text: turn.reply, statePatch: { ...saved, ...turn.statePatch } };
+    } else if (student && response.result?.text) {
+      const before = conversationHistory.at(-1)?.role === 'user' ? conversationHistory.slice(0, -1) : conversationHistory;
+      response.result.text = withOpenQuestion(response.result.text, message, before, extra.profile);
+    }
 
     // PRODUCTION HOTFIX (see commit message): this is the actual primary
     // path authenticated Undergraduate candidates use (src/App.jsx routes

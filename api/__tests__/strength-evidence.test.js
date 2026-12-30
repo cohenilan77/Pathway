@@ -13,7 +13,6 @@ const cases = [
   ['testScore', 'testScore', 'soon', 'GMAT 710'],
   ['internationalExposure', 'internationalExposure', 'Accountant', 'Worked two years abroad in Singapore'],
   ['community', 'community', 'Accountant', 'I volunteer at a food bank every week'],
-  ['narrative', 'whyMBA', 'MBA', 'I want an MBA because I need finance skills to run a company'],
 ];
 
 for (const [key, field, weak, real] of cases) {

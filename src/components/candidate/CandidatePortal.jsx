@@ -332,19 +332,20 @@ function undergradGradeNumber(profile) {
 
 function splitUniversities(programs = []) {
   return {
-    Reach: programs.filter(p => p.tier === 'stretch' || (p.fit ?? 0) < 50),
-    Target: programs.filter(p => p.tier === 'possible' || ((p.fit ?? 0) >= 50 && (p.fit ?? 0) <= 80)),
-    Likely: programs.filter(p => p.tier === 'safe' || (p.fit ?? 0) > 80),
+    Reach: programs.filter(p => p.tier === 'stretch' && !p.levelUnset),
+    Target: programs.filter(p => p.tier === 'possible' && !p.levelUnset),
+    Likely: programs.filter(p => p.tier === 'safe' && !p.levelUnset),
+    'No level yet': programs.filter(p => p.levelUnset && p.tier !== 'locked'),
     Locked: programs.filter(p => p.tier === 'locked'),
   };
 }
 
 function orderedUniversityBuckets(programs = []) {
   const buckets = splitUniversities(programs);
-  const hasNonLocked = buckets.Reach.length || buckets.Target.length || buckets.Likely.length;
+  const hasNonLocked = buckets.Reach.length || buckets.Target.length || buckets.Likely.length || buckets['No level yet'].length;
   const order = buckets.Locked.length && !hasNonLocked
-    ? ['Locked', 'Reach', 'Target', 'Likely']
-    : ['Reach', 'Target', 'Likely', 'Locked'];
+    ? ['Locked']
+    : ['Reach', 'Target', 'Likely', 'No level yet', 'Locked'];
 
   return order
     .map(label => [label, buckets[label] || []])
@@ -361,9 +362,9 @@ function undergradListBuckets(programs = [], grade) {
   }
   if (grade === 10) {
     const buckets = {
-      'Strong Interest Fit': programs.filter(p => p.tier === 'safe' || (p.fit ?? 0) > 80),
-      'Possible Future Fit': programs.filter(p => p.tier === 'possible' || ((p.fit ?? 0) >= 50 && (p.fit ?? 0) <= 80)),
-      'Worth Exploring': programs.filter(p => p.tier === 'stretch' || p.tier === 'locked' || (p.fit ?? 0) < 50),
+      'Strong Interest Fit': programs.filter(p => p.tier === 'safe' && !p.levelUnset),
+      'Possible Future Fit': programs.filter(p => p.tier === 'possible' && !p.levelUnset),
+      'Worth Exploring': programs.filter(p => p.tier === 'stretch' || p.tier === 'locked' || p.levelUnset),
     };
     return ['Strong Interest Fit', 'Possible Future Fit', 'Worth Exploring']
       .map(label => [label, buckets[label]])
@@ -371,8 +372,8 @@ function undergradListBuckets(programs = [], grade) {
   }
   if (grade === 11) {
     const base = splitUniversities(programs);
-    const buckets = { Reach: base.Reach, Target: base.Target, Likely: base.Likely, Explore: base.Locked };
-    return ['Reach', 'Target', 'Likely', 'Explore']
+    const buckets = { Reach: base.Reach, Target: base.Target, Likely: base.Likely, 'No level yet': base['No level yet'], Explore: base.Locked };
+    return ['Reach', 'Target', 'Likely', 'No level yet', 'Explore']
       .map(label => [label, buckets[label] || []])
       .filter(([, schools]) => schools.length);
   }
@@ -931,12 +932,6 @@ function UndergradJourneyPage({ type, profile, scores, strengths, weaknesses, ta
                                   <div style={{ textAlign: 'center' }}>
                                     <div style={{ fontSize: 13, fontWeight: 700, color: '#38456b' }}>{Number.isFinite(Number(school.avgGPA)) ? Math.round(Number(school.avgGPA) * 100) / 100 : school.avgGPA}</div>
                                     <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '.5px', color: '#8b97b8', marginTop: 1 }}>AVG GPA</div>
-                                  </div>
-                                )}
-                                {school.fit != null && (
-                                  <div style={{ textAlign: 'center' }}>
-                                    <div style={{ fontSize: 20, fontWeight: 800, color: tierConfig.accent, lineHeight: 1 }}>{school.fit}%</div>
-                                    <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '.5px', color: '#8b97b8', marginTop: 3 }}>{early ? 'EXPLORATION FIT' : 'FIT'}</div>
                                   </div>
                                 )}
                                 <div style={{ width: 24, textAlign: 'center', fontSize: 18, fontWeight: 800, color: tierConfig.accent, lineHeight: 1 }}>

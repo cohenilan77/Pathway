@@ -55,7 +55,9 @@ const scoreColor = (s) => (s >= 75 ? '#3fdca9' : s >= 50 ? '#eaa129' : '#e384a5'
 const tierColor = (tier) => (tier === 'stretch' ? '#e384a5' : tier === 'safe' ? '#3fdca9' : tier === 'possible' ? '#eaa129' : '#9098b5');
 const tierBg = (tier) => (tier === 'stretch' ? '#fff1f6' : tier === 'safe' ? '#eafff6' : tier === 'possible' ? '#fff8ea' : '#f1eadd');
 const tierBorder = (tier) => (tier === 'stretch' ? '#fbd3e2' : tier === 'safe' ? '#aaeed1' : tier === 'possible' ? '#f5dfa6' : '#f1eadd');
-const tierLabel = (tier) => (tier === 'stretch' ? 'LOW FIT' : tier === 'possible' ? 'WORKABLE FIT' : tier === 'safe' ? 'STRONG FIT' : 'PREREQUISITES');
+const tierLabel = (tier) => ({ stretch: 'Reach', possible: 'Target', safe: 'Likely', unset: 'No level yet' }[tier] || 'Prerequisites');
+// A school that cannot be compared has no level, never Target.
+const levelKey = (program) => (program.tier === 'locked' ? 'locked' : program.levelUnset ? 'unset' : program.tier);
 
 const NavIcon = ({ children }) => (
   <svg viewBox="0 0 24 24" width="19" height="19" style={{ fill: 'none', stroke: 'currentColor', strokeWidth: '1.8', strokeLinecap: 'round', strokeLinejoin: 'round' }}>{children}</svg>
@@ -740,7 +742,7 @@ export default function AdminPortal({ adminTab, setAdminTab, signOut, showToast,
   const chat = sd.chat || [];
   const scores = sd.scores || null;
   const profile = sd.profile || null;
-  const programs = normalizeProgramList(sd.programs) || null;
+  const programs = normalizeProgramList(sd.programs, { profile }) || null;
   const chosenSchools = sd.chosenSchools || null;
   const strengths = sd.strengths || null;
   const weaknesses = sd.weaknesses || null;
@@ -880,9 +882,9 @@ export default function AdminPortal({ adminTab, setAdminTab, signOut, showToast,
   };
 
   const tierCounts = programs ? {
-    stretch: programs.filter(p => p.tier === 'stretch').length,
-    possible: programs.filter(p => p.tier === 'possible').length,
-    safe: programs.filter(p => p.tier === 'safe').length,
+    stretch: programs.filter(p => levelKey(p) === 'stretch').length,
+    possible: programs.filter(p => levelKey(p) === 'possible').length,
+    safe: programs.filter(p => levelKey(p) === 'safe').length,
   } : null;
 
   // Primary source: the AI-emitted CHOSEN_SCHOOLS block (structured, reliable).
@@ -1498,10 +1500,8 @@ export default function AdminPortal({ adminTab, setAdminTab, signOut, showToast,
 
                     {/* Tier counts */}
                     <div style={{ display: 'flex', gap: 10, marginBottom: 16 }}>
-                      {[{ key: 'safe', label: 'STRONG FIT' },
-                        { key: 'possible', label: 'WORKABLE FIT' },
-                        { key: 'stretch', label: 'LOW FIT' }].map(t => {
-                        const n = programs.filter(p => p.tier === t.key).length;
+                      {['stretch', 'possible', 'safe', 'unset'].map(key => ({ key, label: tierLabel(key).toUpperCase() })).map(t => {
+                        const n = programs.filter(p => levelKey(p) === t.key).length;
                         if (!n) return null;
                         return (
                           <div key={t.key} style={{ flex: 1, background: tierBg(t.key), borderRadius: 14, padding: '12px 14px', textAlign: 'center' }}>
@@ -1518,14 +1518,14 @@ export default function AdminPortal({ adminTab, setAdminTab, signOut, showToast,
                         <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.5px', color: '#c77f0a', marginBottom: 8 }}>★ CANDIDATE'S CHOSEN SCHOOLS</div>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                           {chosenPrograms.map(p => (
-                            <div key={p.name} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: tierBg(p.tier), border: `1.5px solid ${tierBorder(p.tier)}`, borderRadius: 12, padding: '9px 12px' }}>
+                            <div key={p.name} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: tierBg(levelKey(p)), border: `1.5px solid ${tierBorder(levelKey(p))}`, borderRadius: 12, padding: '9px 12px' }}>
                               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                                 <span style={{ color: '#c77f0a', fontSize: 13 }}>★</span>
                                 <span style={{ fontSize: 13.5, fontWeight: 700, color: '#141b34' }}>{p.name}</span>
                               </div>
                               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                                {p.tier && <span style={{ fontSize: 10, fontWeight: 700, color: tierColor(p.tier), letterSpacing: '.5px', textTransform: 'uppercase' }}>{tierLabel(p.tier)}</span>}
-                                <span style={{ fontSize: 13, fontWeight: 700, color: tierColor(p.tier) }}>{p.fit != null ? `${p.fit}%` : '—'}</span>
+                                {p.tier && <span style={{ fontSize: 10, fontWeight: 700, color: tierColor(levelKey(p)), letterSpacing: '.5px', textTransform: 'uppercase' }}>{tierLabel(levelKey(p))}</span>}
+                                <span style={{ fontSize: 13, fontWeight: 700, color: tierColor(levelKey(p)) }}>{p.fit != null && !p.levelUnset ? p.fit : '—'}</span>
                               </div>
                             </div>
                           ))}
@@ -1542,11 +1542,11 @@ export default function AdminPortal({ adminTab, setAdminTab, signOut, showToast,
                         return (
                           <div key={p.name} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid #f6f1e8' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                              <span style={{ width: 8, height: 8, borderRadius: '50%', flexShrink: 0, background: tierColor(p.tier) }} />
+                              <span style={{ width: 8, height: 8, borderRadius: '50%', flexShrink: 0, background: tierColor(levelKey(p)) }} />
                               <span style={{ fontSize: 13.5, fontWeight: isChosen ? 700 : 600, color: '#141b34' }}>{p.name}</span>
                               {isChosen && <span style={{ fontSize: 10, background: '#fff8ea', color: '#c77f0a', fontWeight: 700, padding: '2px 6px', borderRadius: 5, letterSpacing: '.3px' }}>CHOSEN</span>}
                             </div>
-                            <span style={{ fontSize: 13, fontWeight: 700, color: '#c77f0a' }}>{p.fit != null ? `${p.fit}%` : '—'}</span>
+                            <span style={{ fontSize: 13, fontWeight: 700, color: '#c77f0a' }}>{p.fit != null && !p.levelUnset ? p.fit : '—'}</span>
                           </div>
                         );
                       })}

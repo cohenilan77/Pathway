@@ -114,7 +114,7 @@ html:not([lang^="en"]) .pjb .pj-side li button { gap:12px; }
 .pjb .pj-schools { background:none; padding:0; } .pjb .pj-schools > :is(h2, p, .pj-common, .pj-row, .pj-link) { margin-inline:8px; }
 .pjb .pj-schools h3 { border:0; margin:16px 8px 0; padding-bottom:8px; font-size:15px; color:var(--mid); }
 .pjb .pj-schools ul { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; align-items:start; }
-.pjb .pj-schools > ul { grid-template-columns:1fr; margin-top:12px; }
+.pjb .pj-schools > ul { grid-template-columns:minmax(0,1fr); margin-top:12px; }
 .pjb .pj-schools li, .pjb .pj-schools li + li { border:0; border-radius:28px; background:var(--fill); padding-block:8px 8px; padding-inline:14px 10px; transition:background .2s; }
 .pjb .pj-schools li[data-on] { background:var(--c); }
 .pjb .pj-schools li[data-on] small, .pjb .pj-schools li[data-on] .pj-source { color:var(--ink); }
@@ -171,7 +171,7 @@ html:not([lang^="en"]) .pjb .pj-side li button { gap:12px; }
 .pjb .pj-dock .pj-other { margin:0 0 10px; width:100%; border:0; border-radius:26px; } .pjb .pj-dock .pj-sheet-locked { padding:0 0 22px; max-width:none; } .pjb .pj-dock .pj-sheet-locked > * { background:#fff; border-radius:26px; padding:16px 20px; } .pjb .pj-dock .pj-sheet-locked > .pp-row { background:none; padding:0; }
 .pjb .pj-screen { grid-column:1 / -1; grid-row:2; }
 
-@media (min-width:1000px) { .pjb[data-docked] .pj-main { grid-template-columns:minmax(0,1fr) minmax(0,1.08fr); } .pjb[data-docked] .pj-cols, .pjb[data-docked] .pj-schools ul { grid-template-columns:1fr; } }
+@media (min-width:1000px) { .pjb[data-docked] .pj-main { grid-template-columns:minmax(0,1fr) minmax(0,1.08fr); } .pjb[data-docked] .pj-cols, .pjb[data-docked] .pj-schools ul { grid-template-columns:minmax(0,1fr); } }
 /* With little room, or many schools, each name stands under its circle. */
 @media (min-width:861px) and (max-width:1240px) {
   .pj .pj-bubbles > button { flex-direction:column; gap:1px; width:80px; padding:0 2px 3px; border-radius:22px; }
@@ -207,7 +207,7 @@ html:not([lang^="en"]) .pjb .pj-side li button { gap:12px; }
   .pj-bubble-name b { font-size:13px; max-width:96px; } .pj-bubble-name small { font-size:12px; }
   .pjb .pj-chat { padding:0 14px 4px; } .pjb .pp-log { padding:10px 0 14px; } .pjb .pp-say > :is(div[dir=auto], p) { max-width:92%; padding:12px 17px; }
   .pjb .pp-say > p.pp-ask { font-size:21px; padding:15px 19px; } .pjb .pp-acts > button { padding:10px 17px; }
-  .pjb .pj-schools ul { grid-template-columns:1fr; }
+  .pjb .pj-schools ul { grid-template-columns:minmax(0,1fr); }
   .pjb .pj-act { position:static; margin:12px 0 0; padding:0 8px; border:0; background:none; } .pjb .pj-story .pj-act { padding:0; flex-wrap:wrap; }
   .pjb .pj-compose { margin:0; } .pjb .pj-side { top:10px; bottom:10px; inset-inline-start:10px; }
 }
@@ -233,3 +233,9 @@ body:has(.pjb) .pp-toast { top:84px !important; bottom:auto !important; border-r
 [dir="rtl"] .pj .pj-bubble-name b, [dir="rtl"] .pj [dir="auto"]:is(b, h2) { text-align:right; }
 [dir="rtl"] .pj .pj-bubble-name b { direction:ltr; }
 @media (max-width:1100px) { [dir="rtl"] .pj .pj-bubbles .pj-bubble-name b { text-align:inherit; } }
+.pj-reply-picks { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+.pjb .pj-reply-picks button { min-height:44px; padding:0 16px; border-radius:22px; background:#f0eff3; font-weight:600; font-size:15px; }
+.pjb .pj-reply-picks button[aria-pressed=true] { background:var(--ink); color:#fff; }
+
+/* While schools are being picked, saving them is the one thing to do. */
+.pjb .pp-log:has(.pj-list[data-editing]) .pj-next { display:none; }

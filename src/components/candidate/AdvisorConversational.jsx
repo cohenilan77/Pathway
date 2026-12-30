@@ -139,7 +139,6 @@ function ProgramCard({ program, pickIndex, showRank, pending, onChoose, chosen }
   const c = TIER_COLORS[program.tierColor] || TIER_COLORS.red;
   const locked = program.tier === 'locked';
   const isChosen = chosen;
-  const fit = Number.isFinite(Number(program.fitIndex ?? program.fit)) ? Math.round(Number(program.fitIndex ?? program.fit)) : null;
   const hasAdmitRate = Number.isFinite(Number(program.admitRate));
   const drivers = Array.isArray(program.fitDrivers) ? program.fitDrivers : [];
   const risks = Array.isArray(program.riskFlags) ? program.riskFlags : [];
@@ -183,7 +182,6 @@ function ProgramCard({ program, pickIndex, showRank, pending, onChoose, chosen }
         >
           <span style={{ fontSize: 14.5, fontWeight: 700, color: INK }}>{program.name}</span>
           <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: '.04em', borderRadius: 999, padding: '3px 9px', color: c.fg, background: c.bg }}>{program.tierLabel}</span>
-          {fit != null && <span style={{ fontSize: 13, color: MUTED }}>Fit index {fit}%</span>}
           <span style={{ flex: 1 }} />
           {chosen && (
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, fontWeight: 700, color: VIOLET, animation: pending ? 'adv2Pop .45s ease' : 'none' }}>
@@ -341,7 +339,7 @@ export default function AdvisorConversational({
   const isUndergrad = profile?.category === 'Undergraduate';
   const firstName = String(profile?.name || authUser?.name || '').trim().split(/\s+/)[0] || '';
 
-  const normalizedPrograms = useMemo(() => normalizeProgramList(programs) || [], [programs]);
+  const normalizedPrograms = useMemo(() => normalizeProgramList(programs, { profile }) || [], [programs, profile]);
   const hasPrograms = normalizedPrograms.length > 0;
   const lastIndex = visibleChat.length - 1;
   const lastMessage = visibleChat[lastIndex];

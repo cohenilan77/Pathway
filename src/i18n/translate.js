@@ -59,8 +59,20 @@ export function translator({ code, words, patterns = [], stop = '.', gap = ' ' }
     if (whole != null) return whole;
     const sentences = said.split(/(?<=[.!?])\s+/);
     if (sentences.length < 2) return null;
-    const parts = sentences.map(one);
-    return parts.every(part => part != null) ? parts.join(gap) : null;
+    // Two sentences may be known together, so the longest known run comes first.
+    const parts = [];
+    for (let at = 0; at < sentences.length;) {
+      let end = sentences.length - (at ? 0 : 1);
+      let part = null;
+      for (; end > at; end -= 1) {
+        part = one(sentences.slice(at, end).join(' '));
+        if (part != null) break;
+      }
+      if (part == null) return null;
+      parts.push(part);
+      at = end;
+    }
+    return parts.join(gap);
   }
   // The spaces around a piece of text belong to the layout and are kept.
   return (text) => {

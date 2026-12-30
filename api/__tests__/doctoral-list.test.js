@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { createManagedUser, createSessionToken, deleteUser, getUserData, setUserData } from '../../lib/db.js';
+import { PROFILE_QUESTIONS } from '../../lib/profile-questions.js';
 import { analysisSummary } from '../../lib/analysis-summary.js';
 
 // Stand-in AI: a school list for a request for one, a question otherwise.
@@ -68,7 +69,8 @@ test('the last research question ends in a result card', async (t) => {
   t.after(() => deleteUser(user.id));
   const profile = { category: 'Postgraduate / Doctoral', degree: 'PhD', firstVisit: true };
   const chat = [{ role: 'user', text: cv }];
-  for (const [question, answer] of doctoral) chat.push({ role: 'ai', text: question }, { role: 'user', text: answer });
+  const file = [PROFILE_QUESTIONS.gapResearch, PROFILE_QUESTIONS.gapGrades, PROFILE_QUESTIONS.gapProfessors, PROFILE_QUESTIONS.gapPublications].map(item => [item.question, 'Skip']);
+  for (const [question, answer] of [...file, ...doctoral]) chat.push({ role: 'ai', text: question }, { role: 'user', text: answer });
   await setUserData(user.id, { profile, chat: chat.slice(0, -1), cvText: cv });
   let body;
   const res = { setHeader() {}, status() { return this; }, json(value) { body = value; return this; } };
@@ -88,5 +90,5 @@ test('a PhD candidate with nothing but skipped questions still gets the list ask
 test('a list asked for before the research questions gets the first of them, not "try again"', async (t) => {
   const { body } = await ask(t, 'PhD', 'Postgraduate / Doctoral', []);
   assert.doesNotMatch(body.message, /Build my school list now|did not finish/);
-  assert.match(body.message, /research field/i);
+  assert.match(body.message, /What field/i);
 });

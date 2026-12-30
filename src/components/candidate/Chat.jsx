@@ -11,6 +11,7 @@ export default function Chat({ authUser, authToken, showToast, language, setStra
   const unsent = `pj_live_${authUser?.id}`;
   const [input, setInput] = useState(() => sessionStorage.getItem(unsent) || '');
   useEffect(() => {
+    if (!authUser?.id) return;
     if (input) sessionStorage.setItem(unsent, input); else sessionStorage.removeItem(unsent);
   }, [input, unsent]);
   const [sending, setSending] = useState(false);

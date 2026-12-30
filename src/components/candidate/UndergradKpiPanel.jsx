@@ -13,14 +13,13 @@ const DEVELOPMENT_ITEMS = [
 ];
 
 const ADMISSIONS_ITEMS = [
-  ['Academic Strength', ['academicStrength']],
-  ['Testing', ['testing']],
-  ['Activities Impact', ['activitiesImpact']],
+  ['Grades', ['academicStrength']],
+  ['Course difficulty', ['courseDifficulty']],
+  ['Activities', ['activitiesImpact']],
+  ['Tests', ['testing']],
   ['Leadership', ['leadership']],
-  ['Major Fit', ['majorFit']],
-  ['University Portfolio', ['universityPortfolio']],
-  ['Essays / Narrative', ['essaysNarrative']],
-  ['Execution Readiness', ['executionReadiness']],
+  ['Recommenders', ['recommenders']],
+  ['Service and awards', ['serviceAwards']],
 ];
 
 const LEGACY_ITEMS = [

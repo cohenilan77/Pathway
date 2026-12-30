@@ -16,6 +16,8 @@ import { EssaySheetContext, JourneyContext } from './shellContext.js';
 import PracticeTest, { keptRound } from './PracticeTest.jsx';
 import SchoolListCard from './SchoolListCard.jsx';
 import Scholarships from '../candidate/Scholarships.jsx';
+import SchoolReply from './SchoolReply.jsx';
+import { replyChange, replyShown } from '../../../lib/school-reply.js';
 import { intoView } from '../../lib/intoView.js';
 
 const DAY = 864e5;
@@ -210,7 +212,7 @@ function Tests({ undergrad, savePractice, authToken, sessionId, now, toggle, ask
 function Schools({ programs, chosenSchools, setChosenSchools, profile, essays, busy, planner, savePlanner, reminders, setReminders, showToast, ask, early }) {
   const openEssays = useContext(EssaySheetContext);
   const [picks, setPicks] = useState([]);
-  const list = normalizeProgramList(programs) || [];
+  const list = normalizeProgramList(programs, { profile }) || [];
   if (!list.length) {
     return (
       <section className="pj-empty" data-colour="lime">
@@ -282,7 +284,7 @@ function Applications(props) {
     };
     return (
       <section key={school} className="pj-ug-group" data-colour={['pink', 'sky', 'lime', 'peach', 'lilac'][index % 5]}>
-        <h2><span translate="no">{school}</span><small className="pj-pill">{row.sent ? 'Sent' : row.share > 0 ? 'In progress' : 'Not started'}</small></h2>
+        <h2><span translate="no">{school}</span><small className="pj-pill">{row.sent ? replyShown(row.reply) || 'Sent' : row.share > 0 ? 'In progress' : 'Not started'}</small></h2>
         {row.date && <div className="pj-row-card"><span><b>Due date</b><small>{dueText(row.date)}</small></span></div>}
         {row.parts.map(part => (
           <button type="button" key={part.id} className="pj-row-card" data-done={part.done || undefined} aria-pressed={lines[part.id].tick ? part.done : undefined} onClick={() => lines[part.id].run(part)}>
@@ -290,6 +292,7 @@ function Applications(props) {
             <span><b>{lines[part.id].title}</b><small>{lines[part.id].note(part)}</small></span>
           </button>
         ))}
+        {row.sent && <SchoolReply reply={row.reply} onSave={id => tick(replyChange(planner, school, id))} />}
         {asking === school && !row.sent && (
           <div className="pj-row" ref={intoView} role="alert">
             <p>Your essay is not written yet. Mark it as sent anyway?</p>

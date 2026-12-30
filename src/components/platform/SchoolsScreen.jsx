@@ -48,9 +48,9 @@ export function Due({ row, name, reminder, onSave, onRemoveReminder }) {
 }
 
 export default function SchoolsScreen({ programs, chosenSchools, setChosenSchools, confirmTargetSchools, essays, profile, planner, savePlanner, reminders, setReminders, scores, insights, busy, failedTurn, retryLastTurn, sessionLoading, buildingList, onAskAdvisor, onOpenEssay, onRebuild }) {
-  const normalized = useMemo(() => normalizeProgramList(programs, { scores, scoreDetails: insights?.scoreDetails }) || [], [programs, scores, insights]);
+  const normalized = useMemo(() => normalizeProgramList(programs, { profile }) || [], [programs, profile]);
   const visible = useMemo(() => visibleSchools({ programs: normalized, chosen: chosenSchools, profile }), [normalized, chosenSchools, profile]);
-  const rows = useMemo(() => schoolRows({ programs: visible.programs, chosen: visible.chosen, essays, dates: schoolDates(planner) }), [visible, essays, planner]);
+  const rows = useMemo(() => schoolRows({ programs: visible.programs, chosen: visible.chosen, essays, dates: schoolDates(planner), profile }), [visible, essays, planner, profile]);
   const short = useMemo(() => shortNames(rows.map(row => row.name)), [rows]);
   const [picks, setPicks] = useState([]);
   const [open, setOpen] = useState(null);
@@ -154,7 +154,7 @@ export default function SchoolsScreen({ programs, chosenSchools, setChosenSchool
       )}
       <div className="pp-table-wrap">
         <table className="pp-table pp-schools">
-          <thead><tr><th>School</th><th>Fit</th><th>Helps you</th><th>Holds you back</th><th>Due</th><th>Essays</th><th><span className="pp-vh">Plan</span></th></tr></thead>
+          <thead><tr><th>School</th><th>Level</th><th>Helps you</th><th>Holds you back</th><th>Due</th><th>Essays</th><th><span className="pp-vh">Plan</span></th></tr></thead>
           <tbody>
             {rows.map((row, at) => {
               const picked = confirmed ? row.chosen : picks.includes(row.name);
@@ -166,8 +166,8 @@ export default function SchoolsScreen({ programs, chosenSchools, setChosenSchool
                     <td data-label="School">
                       <button type="button" className="pp-name" aria-expanded={expanded} onClick={() => setOpen(expanded ? null : row.name)}>{name}<span>{expanded ? 'Hide details' : 'Details'}</span></button>
                     </td>
-                    <td data-label="Fit">
-                      {row.fit == null ? <small>Not estimated</small> : <div className="pp-fit"><span>{row.fit}</span><i style={{ '--v': `${Math.min(100, Math.max(0, row.fit))}%` }} /></div>}
+                    <td data-label="Level">
+                      {row.tierLabel ? <b>{row.tierLabel}</b> : <small>Not estimated</small>}
                     </td>
                     <td data-label="Helps you"><Reasons items={common.rows[at].helps} common={row.helps.length > 0} /></td>
                     <td data-label="Holds you back"><Reasons items={common.rows[at].holds} common={row.holds.length > 0} /></td>
@@ -188,7 +188,7 @@ export default function SchoolsScreen({ programs, chosenSchools, setChosenSchool
                   {expanded && (
                     <tr className="pp-detail">
                       <td colSpan={7}>
-                        {row.tierLabel && (row.fit != null || row.locked) && <p><b>{row.tierLabel}</b></p>}
+                        {row.reason && <p>{row.reason}</p>}
                         {row.unverified && <p>Official figures for this school are not checked.</p>}
                         {row.explanation && <p>{row.explanation}</p>}
                         {row.admitRate != null && <p>{`Admit rate about ${row.admitRate}%${row.admitRateSource ? `, source: ${row.admitRateSource}` : ''}${row.selectivity ? `. ${row.selectivity}` : ''}`}</p>}

@@ -2,12 +2,13 @@
 // application gets closer to being sent.
 import React from 'react';
 import { formatDue } from '../../../lib/platform-view.js';
+import { replyShown } from '../../../lib/school-reply.js';
 import { OkIcon } from '../platform/icons.jsx';
 
 const ROUND = 2 * Math.PI * 47;
 
 function face(item) {
-  if (item.sent) return { mark: <OkIcon />, unit: 'Sent', label: 'Sent' };
+  if (item.sent) return { mark: <OkIcon />, unit: 'Sent', label: replyShown(item.reply) || 'Sent' };
   if (item.days == null) return { mark: '?', unit: 'date', label: 'Add date' };
   if (item.days < 0) return { mark: '!', unit: 'past', label: 'Date passed' };
   return { mark: item.days, unit: item.days === 1 ? 'day' : 'days', label: item.days > 300 ? formatDue(item.date) : formatDue(item.date).replace(/ \d{4}$/, '') };

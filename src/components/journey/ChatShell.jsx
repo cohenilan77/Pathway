@@ -40,6 +40,7 @@ import { PROGRAM_GENERATION_FAILURE_REPLY } from '../../../lib/program-validatio
 import { getTrackConfig } from '../../trackConfig.js';
 import { newSessionKeeps, newSessionText } from '../../lib/new-session.js';
 import { hasPack } from '../../i18n/translate.js';
+import { startStudentQuestions } from '../../../lib/undergrad/profile-questions.js';
 import { usePageLanguage } from '../../i18n/usePageLanguage.js';
 import './journey.css';
 import './bubbles.css';
@@ -104,6 +105,7 @@ export default function ChatShell(props) {
   const take = (step) => {
     setSteps(false);
     if (step.id === 'notes') { openEssays(step.school); return; }
+    if (step.change) { changeSchools(); return; }
     if (step.id === 'storyCheck') { if (!onAdvisor) setCandTab('advisor'); setTimeout(() => document.querySelector('.pj-story')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80); return; }
     // What happens in the chat is done there.
     const interview = step.doc === 'interview';
@@ -222,7 +224,12 @@ export default function ChatShell(props) {
   const askQuestions = () => {
     stopWork();
     setWork(null);
-    if (undergrad) { setChat(prev => [...prev, { role: 'ai', channel: 'web', text: 'No problem. What do you do outside class?' }]); return; }
+    if (undergrad) {
+      const { reply, patch } = startStudentQuestions(profile || {}, { programs, chosenSchools });
+      setProfile(prev => ({ ...(prev || {}), ...patch, pendingWork: null }));
+      setChat(prev => [...prev, { role: 'ai', channel: 'web', text: reply }]);
+      return;
+    }
     setProfile(prev => ({ ...(prev || {}), noCv: true, firstVisit: true, pendingWork: null }));
     setChat(prev => [...prev, { role: 'ai', channel: 'web', text: firstWorkQuestion(profile) }]);
   };
@@ -263,7 +270,7 @@ export default function ChatShell(props) {
     if (window.matchMedia('(max-width:999px)').matches) setPanel(null);
     setTimeout(then, 140);
   };
-  const changeSchools = () => { setPanel(null); setTimeout(() => { document.querySelector('.pj-list [data-change]')?.click(); setTimeout(showList, 40); }, 140); };
+  const changeSchools = () => { setPanel(null); onNav(undergrad ? 'universities' : 'advisor'); setTimeout(() => { document.querySelector('.pj-list [data-change]')?.click(); setTimeout(showList, 40); }, 240); };
   const docked = !!(BUBBLES && (sheet || panelItem));
   const essayItem = bubbles.find(item => item.school === (essaySchool || ''));
   const colour = (sheet ? essayItem : panelItem)?.colour || bubbles[0]?.colour || 'pink';

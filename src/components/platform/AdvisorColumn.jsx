@@ -154,13 +154,15 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
   // After every advisor turn there is one thing to do next towards the goal.
   const offered = journey && asksSchools >= 0 && !!view.result;
   const listOpen = journey && view.hasPrograms && !view.isConfirmed;
-  const answering = last?.role === 'ai' && /[?]/.test(last.text) && (waiting || !!workField(last.text));
+  // Only what is on screen counts: a list message is shown shortened.
+  const lastShown = last?.role === 'ai' ? (listShown ? shownFromAdvisor(last.text) : last.text) : '';
+  const answering = /[?]/.test(lastShown) && (waiting || !!workField(lastShown));
   // A question with answers to tap comes before the next step.
-  const lastIdeas = journey && last?.role === 'ai' ? replyIdeas(splitQuestion(last.text).question, { undergrad: view.isUndergrad }) : [];
+  const lastIdeas = journey && last?.role === 'ai' ? replyIdeas(splitQuestion(lastShown).question, { undergrad: view.isUndergrad }) : [];
   // The story card has its own buttons.
   const storyLast = !!journey && last?.role === 'ai' && !!journey.storyCard(last);
   const next = journey && !storyLast && !busy && !work && !activeReminder && !view.failedTurn && last?.role === 'ai'
-    && !parseOptions(last.text) && !answering && !lastIdeas.length && !view.payment && !offered && !listOpen
+    && !parseOptions(lastShown) && !answering && !lastIdeas.length && !view.payment && !offered && !listOpen
     && !view.showNarrativeCTA && !view.showProgramRecovery ? journey.nextAction : null;
 
   return (

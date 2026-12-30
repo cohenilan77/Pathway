@@ -2,7 +2,7 @@ import { appendSentence, withSchoolQuestion } from '../lib/analysis-summary.js';
 import { honourExclusions } from '../lib/exclusions.js';
 import { requireAiAccess } from '../lib/ai-access.js';
 import { getKpiPromptSummary } from '../lib/admissions-kpi.js';
-import { computeFit } from '../lib/scoring.js';
+import { schoolLevel, studentFigures } from '../lib/level.js';
 import { normalizeProgramList } from '../lib/program-normalizer.js';
 import { enforceProgramFormatInRaw, requestedProgramFormat } from '../lib/program-format.js';
 import { ensureSelectionContinuity, selectionFromMessage, N1_QUESTION, R1_QUESTION, ensureNarrativeProgress } from '../lib/selection-continuity.js';
@@ -110,18 +110,13 @@ Weight calibration by degree type (which dimensions should anchor the overall im
   programSearch: `PORTFOLIO OBJECTIVE:
 - Build the optimal admissions portfolio, not a ranking of the highest-fit schools.
 - Always recommend at least 10 schools in a Branch B/AI-generated portfolio.
-- Use the existing fit calculation and overall candidate score only. Do not invent a new score, candidate tier, or admission-probability model.
-- The mix must be dynamic and progressive. Default behavior for an average candidate is roughly 20-30% Strong Fit, 40-50% Competitive/Workable, and 20-30% Reach, but those are guidelines, not fixed quotas.
-- Adapt continuously to candidate strength: weaker candidates get more Strong Fit schools and only a few realistic reaches; average candidates get a balanced portfolio; strong candidates shift toward mostly Strong Fit and Competitive schools; exceptional candidates may have almost entirely Strong Fit schools, including ultra-competitive schools if their profile genuinely supports it.
-- A one-color or nearly one-color portfolio is usually a failure. It is allowed only when the candidate profile genuinely justifies it; otherwise rebuild the list before responding so the portfolio includes a realistic spread of Strong Fit, Competitive, and Reach options.
-- Do not add Harvard, Stanford GSB, Wharton, M7, Ivy, or other ultra-selective programs just to populate a Reach bucket. Reach must be realistic under the existing scoring/eligibility rules.
-- If the scoring engine naturally produces little or no Reach for an exceptional candidate, that is acceptable. If it naturally produces little Reach for a weaker candidate because elite schools are unrealistic, use only realistic reach options near the candidate's actual band.
+- Do not invent a score, a level or an admission-probability model.
+- Aim for a mix the student can act on: some hard schools, most near their own grades and scores, some easier to get into. Never move or add a school only to fill a group.
 
-FIT BUCKETS VS SELECTIVITY:
-- "stretch" means LOW FIT / Reach: programs where candidate-program alignment is below 50 or evidence gaps materially weaken readiness.
-- "possible" means WORKABLE / Competitive Fit: programs where candidate-program alignment is 50-80.
-- "safe" means STRONG FIT: programs where candidate-program alignment is above 80.
-- These tier keys control row/group color only. They are candidate fit/readiness buckets, NOT school prestige/selectivity buckets. A famous school can be tier:"safe" if the candidate fit is above 80.
+LEVELS ARE NOT YOURS TO SET:
+- Reach, Target and Likely are worked out in code after your answer, from the student's grades and scores, each school's typical figures and its admit rate. A school that admits under 15% is a Reach for everyone.
+- The tier field is a placeholder: always write "possible", except "locked" for a school whose hard requirement is confirmed missing.
+- What helps the level is accurate typical figures: include avgGPA and the average of the test this degree uses, only where you are sure of them, and null otherwise.
 
 PROFILE-FIRST ELIGIBILITY BAND — apply this before picking which schools to recommend, for every program type (MBA, LLM, MSc, PhD, undergraduate, all of them), in a Branch B recommended list:
 Compute the candidate's eligible band from hard metrics only (their GPA and test score vs. each candidate school's median) before any soft-score weighting:
@@ -134,21 +129,9 @@ Always include name, tier, fit, location, notes, programGroup, admissionStatus, 
 programInfo definition: one rich senior-admissions-consultant paragraph, normally 3-4 sentences and about 75-120 words. Start immediately with what the program is genuinely known for in THIS track and intended major, not a generic university brand statement. Include real strategic texture: recruiting strengths, employer outcomes, alumni network, labs/faculty, research culture, entrepreneurship ecosystem, studio/portfolio model, clinical/legal exposure, advising, student culture, or industry specialization. Then connect those strengths to the candidate's goals/background and include one real trade-off an admissions consultant would flag. Never reuse the same university description across Undergraduate, Graduate, MBA, PhD, law, or medicine. Never repeat the school, university, or program name. Do not mention the candidate's name. Do not repeat location, selectivity label, acceptance rate, GMAT, GPA, fit, or any row KPI. No bullets, no generic AI language, no marketing fluff. Never end with "..." or a truncated thought; if space is tight, cut cleanly at a sentence boundary. Forbidden examples include "MBA relevance: New York, NY.", "Good school for business", "Strong university", "A finance-heavy MBA platform with strong capital-markets employer access...", or any location-only description.
 If scores.recommenders is below 60 or recommender facts are missing, add "Recommendation strategy missing" or "Direct evaluator recommender not confirmed" to evidenceGaps for selective programs. If the named recommender is famous/high-status but distant, unverified, family/friend, or unable to cite concrete work, add "Letters may be generic" or "Recommender relationship appears weak" to riskFlags. Strong direct evaluators can improve confidence, especially for MBA, research/PhD, creative portfolio programs, and scholarships, but they never override hard academic/test/prerequisite gates.
 
-FIT CONSISTENCY RULE:
-- If the candidate is Strong Fit for a more selective program, less selective programs in the same category should normally also be Strong Fit.
-- Only downgrade a lower-selectivity same-category program when there is a real program-specific mismatch: poor career-goal alignment, weak recruiting pipeline for the candidate's target field, regional-only placement when the candidate wants global outcomes, missing prerequisite, format mismatch, PhD supervisor/research mismatch, creative portfolio/audition mismatch, or materially different evaluation criteria.
-- If a lower-ranked/easier program is less useful for the candidate's goal, do not lower candidate fit. Keep Strong Fit and explain the strategic caveat in notes, for example: "Strong Fit, but weaker strategic fit for top PE/deep-tech recruiting."
-
 PORTFOLIO CONSTRUCTION GUIDANCE:
-- Start from the candidate's real eligible universe, then diversify by fit bucket, school selectivity, strategic value, geography, specialization, employer pipeline, and practical admissions outcome.
-- Do not simply sort by fit and take the top schools; that creates a same-color list and is not a consultant-quality portfolio.
-- Keep fit bucket and selectivity separate: Strong Fit + Ultra Competitive is valid when the candidate truly matches the program.
-- Prefer a strategic spread of 10-20 schools that maximizes outcomes: likely admits, credible competitive options, and realistic upside.
-- For a weak profile, a good portfolio may be mostly Strong Fit/Accessible or Competitive schools plus a small number of realistic reaches.
-- For an average profile, a good portfolio usually has a visible mix across Strong Fit, Competitive/Workable, and Reach.
-- For a strong profile, a good portfolio should naturally move upward in brand/selectivity while still including enough strong-fit choices to protect outcomes.
-- For an exceptional profile, do not force a Reach bucket; ultra-selective schools may still be Strong Fit if fit is above 80.
-- Do not make Darden/Ross appear greener than HBS/Stanford/Wharton solely because they are less selective. Selectivity belongs in selectivityLabel, not tier.
+- Start from schools the student can really apply to, then vary them by how hard they are to get into, strategic value, place, specialization, employers and outcomes.
+- Prefer 10-20 schools: some likely to admit, most realistic, a few ambitious.
 - Never use one static university score across tracks. Rank the same institution differently depending on track, degree, and intended major. Example: MIT can be Elite for undergraduate CS, Medium for MBA, Low for law, Strong for medicine/pre-med, and Elite for engineering PhD.
 - selectivityScore and selectivityLabel must reflect institutional/program difficulty for the exact track, not generic fame.
 
@@ -175,11 +158,7 @@ PROGRAM-FAMILY READINESS LOGIC:
 6. Recommendation risk modifier: if recommender evidence is weak or missing, include a recommendation evidence gap/TASK but do not block profile scoring or portfolio generation. If scores.recommenders is 80+ with at least one verified direct evaluator, it can modestly strengthen fit confidence but cannot compensate for confirmed hard gates.
 
 SELECTIVITY IS SEPARATE FROM FIT:
-- Fit/tier = candidate-program alignment and row/group color.
-- selectivityLabel = school/program difficulty and badge color.
-- A program may be tier:"safe" (displayed as STRONG FIT) and selectivityLabel:"Ultra Competitive" at the same time.
-- Never downgrade fit or tier purely because the school is famous. Reflect fame/selectivity in selectivityLabel, selectivitySource, selectivityScore, and riskFlags if useful.
-- Visible fit labels are Strong Fit, Competitive Fit, and Plausible Fit. They describe candidate fit, not admission probability.
+- selectivityLabel = how hard the school is to get into. fit = how well the student matches it. The level shown to the student is worked out in code.
 
 UNIVERSAL SELECTIVITY LABELS:
 - Ultra Competitive
@@ -655,10 +634,10 @@ ${config.ranking}
 ==DATA BLOCKS==
 Emit these structured blocks when you have enough data. The system parses and hides them. Your visible reply must contain ONLY conversational text.
 CRITICAL FORMAT RULE: every block must contain ONLY raw, strictly valid JSON between its opening and closing tag — never wrap it in markdown code fences (no triple-backtick fences of any kind), never add commentary inside the tag, never use trailing commas, and always escape any literal double-quote characters inside string values (e.g. write \" not "). A block that fails to parse as JSON will silently fail to update the UI, so correctness here is mandatory.
-ADMIT RATE RULE: every school object in a PROGRAMS block must include admitRate (the real published acceptance rate as a number, e.g. 4 for 4%) and admitRateSource (e.g. "Official 2024" or "Not available"). ONLY include a number for admitRate if you are certain it is the actual published rate — never guess from prestige or ranking. If you are not certain, set admitRate to null and admitRateSource to "Not available". Known accurate rates (as of 2024) — use these verbatim:
+ADMIT RATE RULE: every school object in a PROGRAMS block must include admitRate (the real published acceptance rate as a number, e.g. 4 for 4%) and admitRateSource ("Approximate" or "Not available"). ONLY include a number for admitRate if you are certain it is the actual published rate — never guess from prestige or ranking. If you are not certain, set admitRate to null and admitRateSource to "Not available". Approximate rates to use as written, each only for that school AND that degree (an undergraduate rate never applies to a master's, an LL.M. or a PhD):
 UNDERGRAD: Harvard 3.6, MIT 4.0, Stanford 3.7, Yale 4.6, Princeton 4.6, Columbia 3.9, Brown 5.1, Dartmouth 5.8, Cornell 8.7, Penn 7.7, Duke 6.9, Vanderbilt 6.6, Northwestern 6.8, Caltech 3.9, Rice 8.5, Notre Dame 12.2, Georgetown 12.5, UCLA 8.6, UC Berkeley 11.3, USC 11.5, NYU 12.2, Boston University 18, Northeastern 7, Emory 11.6, Tulane 11.5, Carnegie Mellon 11, Tufts 9.6, Michigan 17.7, UVA 19, Georgia Tech 17, UT Austin 26.5, Boston College 19, Wake Forest 23; UK: Oxford 17.5, Cambridge 21, Imperial College 14.3, LSE 8, UCL 23.
 MBA: Harvard Business School (HBS) 12, Stanford GSB 7, Wharton 20, Booth 24, Kellogg 25, Columbia Business School 16, MIT Sloan 16, Haas (Berkeley) 14, Yale SOM 17, Tuck (Dartmouth) 22, Ross (Michigan) 20, Fuqua (Duke) 22, Darden (Virginia) 26, Stern (NYU) 18, Anderson (UCLA) 24, Marshall (USC) 21, Tepper (CMU) 23, LBS 22, INSEAD 25.
-LAW: Yale Law 6.9, Harvard Law 7.7, Stanford Law 4.1, Columbia Law 10.7, NYU Law 13.6, Chicago Law 14.5, Penn Law 11.1, Duke Law 17.4, Northwestern Law 16.9, Georgetown Law 16.8, UVA Law 17.9, Cornell Law 18.3, Vanderbilt Law 26.1, UCLA Law 18.8, Michigan Law 22.3.
+JD: Yale Law 6.9, Harvard Law 7.7, Stanford Law 4.1, Columbia Law 10.7, NYU Law 13.6, Chicago Law 14.5, Penn Law 11.1, Duke Law 17.4, Northwestern Law 16.9, Georgetown Law 16.8, UVA Law 17.9, Cornell Law 18.3, Vanderbilt Law 26.1, UCLA Law 18.8, Michigan Law 22.3.
 MEDICINE: Harvard Medical 3.3, Johns Hopkins Medicine 3.3, Stanford Medicine 2.2, Yale Medicine 3.5, Columbia Medicine 3.4, Penn Medicine 3.6, UCSF Medicine 2.7, Duke Medicine 3.0, Northwestern Feinberg 4.0.
 For all other schools, set admitRate to null and admitRateSource to "Not available".
 FORBIDDEN SYNTAX: never emit XML/HTML-style function-call or tool-use markup such as <function_calls>, <invoke>, <invoke>, "tool_use", "tool_code", or any other pseudo-code/tool-call wrapper anywhere in your visible text — the only real tool available to you (web_search, per the DATA SOURCING ORDER above) is invoked automatically by the platform itself, never by you writing XML/JSON syntax for it. The ONLY tags you ever write yourself are the exact ones listed below (PROFILE, SCORES, STRENGTHS, WEAKNESSES, TASKS, PROGRAMS, CHOSEN_SCHOOLS, INSIGHTS, ESSAY, INTERVIEW_RESULT). Any other bracketed/angle-bracket markup in a reply is a failure.
@@ -706,81 +685,17 @@ Chosen schools block (emit once, right when the candidate names their target sch
 IMPORTANT: Never display block tag content in the visible chat.`;
 }
 
-const TEST_SCORE_FIELDS = ['gmat', 'gre', 'lsat', 'mcat', 'sat', 'act'];
-
-function buildCandidateFromProfile(profile, scores) {
-  if (!profile) return null;
-  const gpa = parseFloat(profile.gpa);
-  let testScore = null;
-  for (const field of TEST_SCORE_FIELDS) {
-    if (profile[field] != null && profile[field] !== '') {
-      testScore = parseFloat(profile[field]);
-      break;
-    }
-  }
-  if (Number.isNaN(gpa) || testScore == null || Number.isNaN(testScore)) return null;
-  const degree = `${profile.degree || profile.program || ''}`.toLowerCase();
-  const track = profile.category === 'Undergraduate'
-    ? 'undergraduate'
-    : profile.category === 'Postgraduate / Doctoral' || /\bphd|doctoral|doctorate\b/.test(degree)
-      ? 'phd'
-      : /\bmba\b/.test(degree)
-        ? 'mba'
-        : 'graduate';
-  return {
-    track,
-    gpa,
-    testScore,
-    softScores: scores ? {
-      activities: scores.activities,
-      awards: scores.awards,
-      research: scores.research,
-      publications: scores.publications,
-      facultyFit: scores.facultyFit,
-      careerProgression: scores.careerProgression,
-      internationalExposure: scores.internationalExposure,
-      professional: scores.professional,
-      leadership: scores.leadership,
-      volunteering: scores.volunteering,
-      uniqueness: scores.uniqueness,
-      diversity: scores.diversity,
-      goalClarity: scores.goalClarity,
-      potential: scores.potential,
-      recommenders: scores.recommenders,
-    } : {},
-    exceptionType: profile.exceptionType || 'none',
-  };
-}
-
-function programMedianTest(program = {}) {
-  const fields = ['avgGMAT', 'avgGRE', 'avgLSAT', 'avgMCAT', 'avgSAT', 'avgACT'];
-  for (const field of fields) {
-    if (program[field] != null && program[field] !== '') return program[field];
-  }
-  return undefined;
-}
-
-// Deterministically re-scores any school the client already has on record (from a prior
-// PROGRAMS/CHOSEN_SCHOOLS block) using lib/scoring.js, so Claude is handed ground-truth
-// fit/tier/unlockConditions/exceptionFlag values instead of recomputing them itself.
-function buildVerifiedScoringSection(profile, scores, programs) {
-  if (!Array.isArray(programs) || !programs.length) return '';
-  const candidate = buildCandidateFromProfile(profile, scores);
-  if (!candidate) return '';
-
-  const lines = [];
-  for (const program of programs) {
-    if (!program?.name) continue;
-    const result = computeFit(candidate, { medianGPA: program.avgGPA, medianTest: programMedianTest(program) });
-    if (!result) continue;
-    const fields = [`tier=${result.tier}`, `fit=${result.tier === 'locked' ? '—' : `${result.fit}%`}`];
-    if (result.unlockConditions?.length) fields.push(`unlockConditions=${JSON.stringify(result.unlockConditions)}`);
-    if (result.exceptionFlag) fields.push('exceptionFlag=true');
-    lines.push(`"${program.name}": ${fields.join(', ')}`);
-  }
+// The level of each school already on the list, from the one rule in lib/level.js,
+// so the reply never works one out itself.
+function buildVerifiedScoringSection(profile, programs) {
+  if (!profile?.category || !Array.isArray(programs) || !programs.length) return '';
+  const figures = studentFigures(profile);
+  const lines = programs.filter(program => program?.name && program.tier !== 'locked').map((program) => {
+    const { label, reason } = schoolLevel(program, profile, figures);
+    return `"${program.name}": ${label}. ${reason}`;
+  });
   if (!lines.length) return '';
-
-  return `\n\n==SERVER-VERIFIED SCORING (AUTHORITATIVE — DO NOT RECOMPUTE)==\nThese values were computed deterministically from the candidate's actual GPA/test score vs. each school's stated median — not by you. For any of these exact school names appearing in a PROGRAMS or CHOSEN_SCHOOLS block this turn, use this exact tier, fit, unlockConditions, and exceptionFlag verbatim. Do not adjust, inflate, or recompute them.\n${lines.join('\n')}`;
+  return `\n\n==SCHOOL LEVELS (AUTHORITATIVE, DO NOT RECOMPUTE)==\nWorked out in code from the student's grades and scores and each school's typical figures. Use exactly these words for these schools, whatever an earlier message said. Never state a level, a fit number or a chance of your own.\n${lines.join('\n')}`;
 }
 
 export function parsedProgramsCount(raw) {
@@ -1037,7 +952,7 @@ export default async function handler(req, res) {
       candidateType: profile?.category || profile?.degree,
       targetSchools: [...(Array.isArray(profile?.targetSchools) ? profile.targetSchools : []), ...(Array.isArray(chosenSchools) ? chosenSchools : [])],
     });
-    const verifiedScoringSection = buildVerifiedScoringSection(candidateFacts, scores, normalizeProgramList(programs));
+    const verifiedScoringSection = buildVerifiedScoringSection(candidateFacts, normalizeProgramList(programs));
 
     // Detect idle check-in: frontend sends __idle_checkin__ as a silent system trigger.
     // Strip it from chat history and instead inject a contextual re-engagement instruction.
