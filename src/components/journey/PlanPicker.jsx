@@ -9,7 +9,7 @@ const COLOURS = { ai: 'pink', ai_strategy: 'lilac' };
 export default function PlanPicker({ plan, choose, planRequest, instantPlans }) {
   return (
     <>
-      <p className="pj-page-note">{instantPlans ? 'Choose a plan and everything in it opens at once. Nothing is charged on this test version.' : 'Requesting a plan does not charge you. We contact you first, then switch it on.'}</p>
+      <p className="pj-page-note">{instantPlans ? 'Choose a plan and everything in it opens at once. Nothing is charged now. Our team contacts you about payment.' : 'Requesting a plan does not charge you. We contact you first, then switch it on.'}</p>
       {waitingRequest(planRequest, plan) && <p className="pj-page-note" role="status"><b>{requestLine(planRequest)}</b></p>}
       <div className="pj-plan-cards">
         {PLAN_CATALOG.map((item) => {

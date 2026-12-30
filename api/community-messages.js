@@ -1,7 +1,7 @@
 import { getStore } from '../lib/store.js';
 import { randomBytes } from 'crypto';
 import { getSessionUser } from '../lib/session-auth.js';
-import { canAccessCommunityRoom, initials } from '../lib/community-access.js';
+import { canAccessCommunityRoom, dmSeenKey, initials } from '../lib/community-access.js';
 
 const MAX_MESSAGE_CHARS = 4000;
 const MAX_MESSAGES_RETURNED = 500;
@@ -79,6 +79,9 @@ export default async function handler(req, res) {
       const messages = String(groupId).startsWith('dm-')
         ? stored.map((message) => ({ ...message, userName: initials(message.userName) }))
         : stored;
+      if (String(groupId).startsWith('dm-') && messages.length) {
+        await store.set(dmSeenKey(user.id, groupId), Date.now());
+      }
       return res.json({ messages });
     }
 

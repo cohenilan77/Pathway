@@ -14,7 +14,7 @@ const colourOf = id => SCHOOL_COLOURS[[...String(id)].reduce((sum, char) => sum 
 const Face = ({ id, text }) => <i className="pj-face" data-colour={colourOf(id)} aria-hidden="true" translate="no">{text}</i>;
 const people = n => (n ? `${n} ${n === 1 ? 'person' : 'people'} in the community` : 'You are the first one here');
 
-export default function CommunityScreen({ groups, personalChats, group, messages, members, connections, sending, currentUser, onSelect, onSend, onMessage, onConnect, setCandTab }) {
+export default function CommunityScreen({ groups, personalChats, group, messages, members, connections, sending, currentUser, onSelect, onSend, onMessage, onConnect, setCandTab, career }) {
   const { colours = {}, names = {} } = useContext(JourneyContext) || {};
   const [text, setText] = useState('');
   const [showPeople, setShowPeople] = useState(false);
@@ -28,8 +28,14 @@ export default function CommunityScreen({ groups, personalChats, group, messages
 
   // Only a new message or another room moves the thread, never a refresh.
   useEffect(() => { if (log.current) log.current.scrollTop = log.current.scrollHeight; }, [messages.length, room]);
+  // Words not yet sent are kept for each room, also through a new sign-in.
+  const draftKey = id => `pj_draft_${currentUser?.id}_${id}`;
+  const write = (value) => {
+    setText(value);
+    if (value) sessionStorage.setItem(draftKey(room), value); else sessionStorage.removeItem(draftKey(room));
+  };
   useEffect(() => {
-    setText('');
+    setText((room && sessionStorage.getItem(draftKey(room))) || '');
     setShowPeople(false);
     // On a phone the rooms are a row that scrolls: keep the open one in sight.
     rooms.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
@@ -39,14 +45,21 @@ export default function CommunityScreen({ groups, personalChats, group, messages
     event.preventDefault();
     const words = text.trim();
     if (!words || sending || !room) return;
-    setText('');
+    write('');
     // Give the words back if they did not go, unless another room is open now.
-    if (!(await onSend(room, words)) && roomNow.current === room) setText(now => now || words);
+    if (!(await onSend(room, words)) && roomNow.current === room) write(words);
   };
   const colourFor = (item, index) => colours[item.name] || SCHOOL_COLOURS[index % SCHOOL_COLOURS.length];
 
   const noRooms = !groups.length && !personalChats.length;
-  const chooseSchools = (
+  // A career direction has no schools, so none are asked for.
+  const chooseSchools = career ? (
+    <section className="pj-empty" data-colour="lime">
+      <h2>No conversations yet</h2>
+      <p>Private chats with people you connect with show here.</p>
+      <button type="button" className="pj-btn pj-primary" onClick={() => setCandTab('advisor')}>Go to the chat</button>
+    </section>
+  ) : (
     <section className="pj-empty" data-colour="lime">
       <h2>Choose your schools first</h2>
       <p>Each school you choose has a room here, with others applying to it.</p>
@@ -64,8 +77,8 @@ export default function CommunityScreen({ groups, personalChats, group, messages
           </button>
         ))}
         {personalChats.map(chat => (
-          <button type="button" key={chat.id} data-colour={colourOf(chat.memberId)} aria-current={chat.id === room ? 'true' : undefined} onClick={() => { onSelect(chat.id); setShowPeople(false); }}>
-            <i className="pj-face" aria-hidden="true" translate="no">{chat.initials}</i><span><b translate="no">{chat.name}</b><small>Private</small></span>
+          <button type="button" key={chat.id} data-colour={colourOf(chat.memberId)} aria-current={chat.id === room ? 'true' : undefined} data-unread={chat.unread || undefined} onClick={() => { onSelect(chat.id); setShowPeople(false); }}>
+            <i className="pj-face" aria-hidden="true" translate="no">{chat.initials}</i><span><b translate="no">{chat.name}</b><small>{chat.unread ? 'New message' : 'Private'}</small></span>
           </button>
         ))}
       </nav>}
@@ -82,7 +95,7 @@ export default function CommunityScreen({ groups, personalChats, group, messages
                 <div className="pj-empty">
                   <h2>{direct ? 'Say hello' : 'Start the conversation'}</h2>
                   <p>{direct ? 'Only the two of you can read this chat.' : 'Ask something you would like to know from others applying here.'}</p>
-                  {!direct && <div className="pj-starters">{STARTERS.map(line => <button type="button" key={line} onClick={(event) => { setText(event.currentTarget.textContent); input.current?.focus(); }}>{line}</button>)}</div>}
+                  {!direct && <div className="pj-starters">{STARTERS.map(line => <button type="button" key={line} onClick={(event) => { write(event.currentTarget.textContent); input.current?.focus(); }}>{line}</button>)}</div>}
                 </div>
               )}
               {messages.map((message) => {
@@ -99,7 +112,7 @@ export default function CommunityScreen({ groups, personalChats, group, messages
               })}
             </div>
             <form className="pj-compose pj-line" onSubmit={send}>
-              <input ref={input} value={text} onChange={event => setText(event.target.value)} placeholder="Write a message" aria-label="Write a message" />
+              <input ref={input} value={text} onChange={event => write(event.target.value)} placeholder="Write a message" aria-label="Write a message" />
               <button type="submit" className="pj-send" disabled={sending || !text.trim()} aria-label="Send message"><SendIcon /></button>
             </form>
           </>

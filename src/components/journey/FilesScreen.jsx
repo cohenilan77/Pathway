@@ -15,6 +15,7 @@ const MANY = 6;
 export default function FilesScreen({ documents = [], setCandTab, send, archiveDocument, busy }) {
   const [kind, setKind] = useState('all');
   const [query, setQuery] = useState('');
+  const [leaving, setLeaving] = useState(null);
   const [chosen, setChosen] = useState(() => new Set());
   const files = documents.filter(doc => doc.status !== 'Archived').sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
   const kinds = Object.keys(KINDS).filter(key => files.some(doc => doc.type === key));
@@ -83,8 +84,17 @@ export default function FilesScreen({ documents = [], setCandTab, send, archiveD
               <div className="pj-file-acts">
                 {doc.text && <button type="button" aria-label={`Download as PDF: ${doc.name}`} onClick={() => downloadAsPdf(doc.text, doc.name)}>PDF</button>}
                 {doc.text && <button type="button" aria-label={`Download as Word: ${doc.name}`} onClick={() => downloadAsDocx(doc.text, doc.name)}>Word</button>}
-                <button type="button" aria-label={`Archive: ${doc.name}`} onClick={() => { if (on) pick(doc.id); archiveDocument(doc.id); }}>Archive</button>
+                <button type="button" aria-label={`Archive: ${doc.name}`} aria-expanded={leaving === doc.id} onClick={() => setLeaving(doc.id)}>Archive</button>
               </div>
+              {leaving === doc.id && (
+                <div className="pj-file-sure" role="alertdialog" aria-label="Archive this file?">
+                  <p>Archive this file? You can't bring it back here.</p>
+                  <div className="pj-row">
+                    <button type="button" className="pj-btn pj-primary" onClick={() => { setLeaving(null); if (on) pick(doc.id); archiveDocument(doc.id); }}>Archive</button>
+                    <button type="button" className="pj-link" autoFocus onClick={() => setLeaving(null)}>Cancel</button>
+                  </div>
+                </div>
+              )}
             </li>
           );
         })}

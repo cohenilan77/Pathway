@@ -696,7 +696,7 @@ export default function Analysis({ setCandTab, scores, strengths, weaknesses, pr
               <div style={{ fontFamily: "'Bricolage Grotesque',serif", fontSize: 42, fontWeight: 700, color: '#fff', letterSpacing: '-1px' }}>{scores.overall}<span style={{ fontSize: 18, color: '#dbe4f7', fontWeight: 600 }}>/100</span></div>
               {isPartialScore && (
                 <div style={{ marginTop: 10, fontSize: 13, color: '#dbe4f7', fontWeight: 600, lineHeight: 1.5 }}>
-                  Based on {scoredCoverage.scored} of {scoredCoverage.total} dimensions — complete your profile for a full score.
+                  {`Based on ${scoredCoverage.scored} of ${scoredCoverage.total} areas. Add the rest for a full score.`}
                 </div>
               )}
             </div>

@@ -6,6 +6,8 @@ import StoryPage, { savedStory } from '../journey/StoryPage.jsx';
 import { usesNewJourney } from '../../lib/platformShell.js';
 import { getTrackConfig } from '../../trackConfig.js';
 import { insightItems, savedReview } from '../../../lib/saved-shapes.js';
+import { degreeInfo } from '../../../lib/degrees.js';
+import { withoutSourceMarkers } from '../../../lib/profile-source-bundle.js';
 
 const docNavStyle = (active) => ({
   display: 'flex', alignItems: 'center', gap: 12, padding: '11px 14px', borderRadius: 13,
@@ -69,9 +71,16 @@ export default function Documents({ docTab, setDocTab, cvText, setCvText, cvFile
   const newLook = useNewLook();
   // Arriving at the editor opens the same sheet the chat opens.
   useEffect(() => { if (openEssaySheet && docTab === 'editor') openEssaySheet(); }, [docTab]);
-  // Undergraduate "Essays & Documents" reuses this workspace but hides the
-  // graduate-only GMAT simulator. Default (graduate) behaviour is unchanged.
+  // Undergraduate "Essays & Documents" reuses this workspace.
   const isUndergradVariant = variant === 'undergrad';
+  // The GMAT simulator is only for degrees that take it, and a career
+  // direction has no one to interview with.
+  const degree = degreeInfo(profile);
+  const hidden = [
+    ...(isUndergradVariant || !degree.test.startsWith('GMAT') ? ['gmat'] : []),
+    ...(profile?.category === 'Personal Development' ? ['interview'] : []),
+  ];
+  useEffect(() => { if (hidden.includes(docTab)) setDocTab?.('documents'); }, [docTab, hidden.join()]);
   // What AI Insights actually holds: comments on a draft and any suggestions.
   const comments = insightItems(insights);
   const insightCount = comments.length
@@ -88,7 +97,7 @@ export default function Documents({ docTab, setDocTab, cvText, setCvText, cvFile
 
   const startCoachingFromChat = () => {
     setCandTab('advisor');
-    send("In a paragraph, what do you actually want after the MBA?");
+    send(`In a paragraph, what do you actually want after the ${degree.name || 'degree'}?`);
   };
 
   const refineNarrative = () => {
@@ -158,7 +167,7 @@ export default function Documents({ docTab, setDocTab, cvText, setCvText, cvFile
     { key: 'gmat', label: 'GMAT', icon: <svg viewBox="0 0 24 24" width="18" height="18" style={{ fill: 'none', stroke: 'currentColor', strokeWidth: '1.8', strokeLinecap: 'round', strokeLinejoin: 'round' }}><path d="M4 19V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z" /><path d="M8 8h8M8 12h3M14 12h2M8 16h2M13 16h3" /></svg> },
     { key: 'insights', label: 'AI Insights', icon: <svg viewBox="0 0 24 24" width="18" height="18" style={{ fill: 'none', stroke: 'currentColor', strokeWidth: '1.8', strokeLinecap: 'round', strokeLinejoin: 'round' }}><path d="m12 3 2 5 5 2-5 2-2 5-2-5-5-2 5-2Z" /></svg> },
     { key: 'narrative', label: 'Narrative', icon: <svg viewBox="0 0 24 24" width="18" height="18" style={{ fill: 'none', stroke: 'currentColor', strokeWidth: '1.8', strokeLinecap: 'round', strokeLinejoin: 'round' }}><path d="M17 6H7a4 4 0 0 0-4 4v4a4 4 0 0 0 4 4h1v3l4-3h5a4 4 0 0 0 4-4v-4a4 4 0 0 0-4-4Z" /><path d="M9 10c0-1 1-1.5 1-1.5M15 10c0-1 1-1.5 1-1.5" /></svg> },
-  ].filter(item => !(isUndergradVariant && item.key === 'gmat') && !(isUndergradVariant && item.key === 'narrative') && !(newLook && item.key === 'editor')
+  ].filter(item => !hidden.includes(item.key) && !(isUndergradVariant && item.key === 'narrative') && !(newLook && item.key === 'editor')
     // The story has its own page; this one shows only when something opens it.
     && !(newLook && item.key === 'narrative' && docTab !== 'narrative'))
     .map(item => (newLook && item.key === 'insights' ? { ...item, label: 'Essay feedback' } : item));
@@ -359,7 +368,7 @@ export default function Documents({ docTab, setDocTab, cvText, setCvText, cvFile
                       Word
                     </button>
                     {!editingCv ? (
-                      <button onClick={() => { setEditingCv(true); setCvEdit(cvText); }}
+                      <button onClick={() => { setEditingCv(true); setCvEdit(withoutSourceMarkers(cvText)); }}
                         style={{ background: '#f2f6ff', border: '1.5px solid #dbe4f7', borderRadius: 12, padding: '9px 18px', fontSize: 13, fontWeight: 600, color: '#111a33', cursor: 'pointer', fontFamily: 'inherit' }}>
                         Edit
                       </button>
@@ -399,7 +408,7 @@ export default function Documents({ docTab, setDocTab, cvText, setCvText, cvFile
                   />
                 ) : (
                   <div style={{ background: '#ffffff', borderRadius: 16, border: '1px solid #e3ebfa', padding: '28px 32px', whiteSpace: 'pre-wrap', fontSize: 14, lineHeight: 1.8, color: '#38456b', fontFamily: 'inherit', minHeight: 400, boxShadow: '0 18px 40px rgba(30,45,90,.06)' }}>
-                    {newLook ? cvText.replace(/^\s*-{3} UPLOADED FILE TEXT -{3}\s*/, '') : cvText}
+                    {withoutSourceMarkers(cvText)}
                   </div>
                 )}
                 </>
@@ -456,7 +465,7 @@ export default function Documents({ docTab, setDocTab, cvText, setCvText, cvFile
             </div>
           )}
 
-          {docTab === 'interview' && (
+          {docTab === 'interview' && !hidden.includes('interview') && (
             <div style={{ width: '100%', maxWidth: 680 }}>
               <h2 style={{ fontSize: 24, fontWeight: 800, color: '#111a33', margin: '0 0 8px', letterSpacing: '-.4px' }}>Mock Interview</h2>
               <p style={{ fontSize: 13.5, color: '#5a6a8f', margin: '0 0 24px', lineHeight: 1.55, fontWeight: 500 }}>
@@ -512,7 +521,7 @@ export default function Documents({ docTab, setDocTab, cvText, setCvText, cvFile
             </div>
           )}
 
-          {docTab === 'gmat' && !isUndergradVariant && <GMATSimulation />}
+          {docTab === 'gmat' && !hidden.includes('gmat') && <GMATSimulation />}
 
           {docTab === 'insights' && (
             <div style={{ width: '100%', maxWidth: 580 }}>

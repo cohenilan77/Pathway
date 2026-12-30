@@ -228,7 +228,7 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
         {journey
           ? <WorkCard work={work} onRetry={file => (file instanceof Blob ? journey.attach(file) : journey.retry())} onPaste={on.cv} onRestart={journey.restart} onQuestions={journey.askQuestions} onChoose={chooseFile} onRest={() => on.send('Please finish your last answer.')} onSignIn={journey.signIn} onContact={journey.contact} />
           : <ToolStatusLine busy={busy} message={visibleChat.filter(m => m.role === 'user').slice(-1)[0]?.text} />}
-        {next && <div className="pj-next"><button type="button" className="pj-btn pj-primary" onClick={() => (next.cv ? chooseFile() : journey.take(next))}>{next.title}</button></div>}
+        {next && <div className="pj-next"><button type="button" className="pj-btn pj-primary" onClick={() => (next.cv ? chooseFile() : journey.take(next))}>{next.id === 'waiting' ? next.actionLabel : next.title}</button></div>}
         {!journey && !activeReminder && !hint && view.showChips && (
           <div className="pp-acts">
             {view.chips.map(chip => <button type="button" key={chip.label} onClick={() => (chip.upload ? on.cv() : on.send(chip.msg))}>{chip.label}</button>)}

@@ -24,7 +24,7 @@
 
 /* Schools. */
 .pj-bubbles { grid-column:1 / -1; grid-row:1; justify-self:center; display:flex; align-items:center; gap:16px; min-width:0; max-width:calc(100% - 420px); overflow-x:auto; scrollbar-width:none; padding:4px; }
-.pj .pj-bubbles > button { flex:none; display:flex; align-items:center; gap:9px; border-radius:60px; padding:0 14px 0 0; text-align:start; transition:background .16s,transform .16s; }
+.pj .pj-bubbles > button { flex:none; display:flex; align-items:center; gap:9px; border-radius:60px; padding-block:0 0; padding-inline:0 14px; text-align:start; transition:background .16s,transform .16s; }
 .pj-bubbles > button[aria-expanded=true], .pj-bubbles > button:hover { background:var(--fill); }
 .pj-bubbles > button:active { transform:scale(.96); }
 .pj-bubble { --s:78px; position:relative; flex:none; display:grid; place-items:center; width:var(--s); height:var(--s); animation:pjb-pop .42s cubic-bezier(.2,1.3,.4,1); }
@@ -41,7 +41,7 @@
 .pj-bubble-name small { display:block; font-size:13px; line-height:16px; font-weight:600; color:var(--mid); }
 
 /* The menu opens from the hamburger at every size. */
-.pjb .pj-side { position:fixed; top:14px; bottom:14px; left:14px; z-index:41; width:330px; max-width:calc(100vw - 28px); gap:16px; padding:18px; border:0; border-radius:38px; background:#fff; transform:translateX(calc(-100% - 30px)); visibility:hidden; transition:transform .24s cubic-bezier(.2,1,.3,1),visibility .24s; }
+.pjb .pj-side { position:fixed; top:14px; bottom:14px; inset-inline-start:14px; z-index:41; width:330px; max-width:calc(100vw - 28px); gap:16px; padding:18px; border:0; border-radius:38px; background:#fff; transform:translateX(var(--off-side, calc(-100% - 30px))); visibility:hidden; transition:transform .24s cubic-bezier(.2,1,.3,1),visibility .24s; }
 .pjb[data-drawer] .pj-side { transform:none; visibility:visible; }
 .pjb[data-drawer] .pj-menu-scrim { display:block; z-index:40; }
 .pjb .pj-scrim, .pjb ~ .pj-scrim { background:#17161f66; }
@@ -89,7 +89,7 @@ html:not([lang^="en"]) .pjb .pj-side li button { gap:12px; }
 .pjb .pj-clip, .pjb .pj-send { width:50px; height:50px; border-radius:50%; } .pjb .pj-clip { background:#fff; color:var(--ink); }
 .pjb .pj-send:disabled { opacity:1; background:#d9d8df; color:#fff; }
 .pjb .pj-stop { height:50px; border-radius:26px; padding:0 20px; }
-.pj-into { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:8px; padding:4px 8px 4px 18px; border-radius:24px; background:var(--c); color:var(--ink); font-size:15px; font-weight:600; }
+.pj-into { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:8px; padding-block:4px 4px; padding-inline:18px 8px; border-radius:24px; background:var(--c); color:var(--ink); font-size:15px; font-weight:600; }
 .pj .pj-into button { min-height:44px; padding:0 12px; text-decoration:underline; text-underline-offset:3px; }
 
 /* Cards in the chat. */
@@ -115,7 +115,7 @@ html:not([lang^="en"]) .pjb .pj-side li button { gap:12px; }
 .pjb .pj-schools h3 { border:0; margin:16px 8px 0; padding-bottom:8px; font-size:15px; color:var(--mid); }
 .pjb .pj-schools ul { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; align-items:start; }
 .pjb .pj-schools > ul { grid-template-columns:1fr; margin-top:12px; }
-.pjb .pj-schools li, .pjb .pj-schools li + li { border:0; border-radius:28px; background:var(--fill); padding:8px 10px 8px 14px; transition:background .2s; }
+.pjb .pj-schools li, .pjb .pj-schools li + li { border:0; border-radius:28px; background:var(--fill); padding-block:8px 8px; padding-inline:14px 10px; transition:background .2s; }
 .pjb .pj-schools li[data-on] { background:var(--c); }
 .pjb .pj-schools li[data-on] small, .pjb .pj-schools li[data-on] .pj-source { color:var(--ink); }
 .pjb .pj-school-name b { font:700 17px/21px var(--head); } .pjb .pj-school-name > svg { color:inherit; }
@@ -134,11 +134,12 @@ html:not([lang^="en"]) .pjb .pj-side li button { gap:12px; }
 
 /* Work beside the chat. */
 .pj-dock { background:var(--c); color:var(--ink); }
-.pjb .pj-dock, .pjb .pj-sheet.pj-dock.pp { position:static; grid-column:2; grid-row:2; z-index:1; display:flex; flex-direction:column; min-height:0; margin:0 24px 24px 0; padding:22px 22px 0; border-radius:40px; overflow:hidden; background:var(--c); font:500 16px/1.45 Figtree,'Avenir Next',system-ui,sans-serif; --ink:#17161f; --mid:#5f5d6c; --line:#e6e5eb; --go:#17161f; --go2:#35333f; --gobg:var(--fill); --fill:#f2f2f5; animation:pjb-side .36s cubic-bezier(.2,1,.3,1); }
+.pjb .pj-dock, .pjb .pj-sheet.pj-dock.pp { position:static; grid-column:2; grid-row:2; z-index:1; display:flex; flex-direction:column; min-height:0; margin-block:0 24px; margin-inline:0 24px; padding:22px 22px 0; border-radius:40px; overflow:hidden; background:var(--c); font:500 16px/1.45 Figtree,'Avenir Next',system-ui,sans-serif; --ink:#17161f; --mid:#5f5d6c; --line:#e6e5eb; --go:#17161f; --go2:#35333f; --gobg:var(--fill); --fill:#f2f2f5; animation:pjb-side .36s cubic-bezier(.2,1,.3,1); }
 .pj-dock-head { flex:none; display:flex; align-items:center; gap:12px; padding:0 6px 18px; }
 .pjb .pj-dock-head h2 { min-width:0; font:700 28px/1.08 var(--head); letter-spacing:-.025em; overflow-wrap:anywhere; }
 .pj-pill { flex:none; border-radius:20px; padding:6px 13px; background:#ffffff8c; font-weight:600; font-size:15px; }
 .pj-dock-status { flex:1; min-width:0; font-size:14px; line-height:18px; text-align:end; }
+.pj-dock-status[data-calm] { min-width:max-content; }
 .pj .pj-x { flex:none; width:46px; height:46px; margin-inline-start:auto; display:grid; place-items:center; border-radius:50%; background:#ffffff8c; } .pj .pj-x:first-child, .pj .pj-dock-status + .pj-x { margin-inline-start:0; }
 .pj .pj-x:hover { background:#fff; } .pj-x svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2.5; stroke-linecap:round; stroke-linejoin:round; }
 .pj-dock-body { flex:1; min-height:0; overflow-y:auto; display:flex; flex-direction:column; gap:9px; padding-bottom:22px; scrollbar-width:none; }
@@ -201,14 +202,14 @@ html:not([lang^="en"]) .pjb .pj-side li button { gap:12px; }
   .pjb .pj-top, .pjb .pj-top:has(+ .pj-chat) { min-height:0; padding:10px 14px 6px; gap:6px 10px; }
   .pjb .pj-top h1 { font-size:22px; }
   .pjb .pj-burger, .pjb button.pj-burger, .pjb .pa-bellbox .pa-bell, .pjb button.pj-avatar { width:44px; height:44px; }
-  .pj-bubbles { grid-row:2; justify-self:stretch; max-width:none; gap:4px; padding:2px 0; } .pj .pj-bubbles > button { gap:5px; padding-right:7px; }
+  .pj-bubbles { grid-row:2; justify-self:stretch; max-width:none; gap:4px; padding:2px 0; } .pj .pj-bubbles > button { gap:5px; padding-inline-end:7px; }
   .pj-bubble, .pj-bubbles [data-size] .pj-bubble { --s:48px; } .pj-bubble::before { inset:5px; } .pj-bubble small { font-size:9px; line-height:10px; } .pj-bubble b svg { width:16px; height:16px; }
   .pj-bubble-name b { font-size:13px; max-width:96px; } .pj-bubble-name small { font-size:12px; }
   .pjb .pj-chat { padding:0 14px 4px; } .pjb .pp-log { padding:10px 0 14px; } .pjb .pp-say > :is(div[dir=auto], p) { max-width:92%; padding:12px 17px; }
   .pjb .pp-say > p.pp-ask { font-size:21px; padding:15px 19px; } .pjb .pp-acts > button { padding:10px 17px; }
   .pjb .pj-schools ul { grid-template-columns:1fr; }
   .pjb .pj-act { position:static; margin:12px 0 0; padding:0 8px; border:0; background:none; } .pjb .pj-story .pj-act { padding:0; flex-wrap:wrap; }
-  .pjb .pj-compose { margin:0; } .pjb .pj-side { top:10px; bottom:10px; left:10px; }
+  .pjb .pj-compose { margin:0; } .pjb .pj-side { top:10px; bottom:10px; inset-inline-start:10px; }
 }
 @media (max-width:640px) { .pjb .pj-goal > button { padding:8px 18px; } }
 @media (max-height:520px) { .pjb .pj-top, .pjb .pj-top:has(+ .pj-chat) { min-height:0; height:auto; padding-block:4px; } }
@@ -220,3 +221,15 @@ html:not([lang^="en"]) .pjb .pj-side li button { gap:12px; }
 /* A short confirmation sits under the header, never over the message box. */
 body:has(.pjb) .pp-toast { top:84px !important; bottom:auto !important; border-radius:26px !important; background:#17161f !important; box-shadow:none !important; }
 @media (max-width:999px) { body:has(.pjb) .pp-toast { top:132px !important; } }
+
+/* Right-to-left languages. Sides are written as start and end above; these are
+   the few things that have a direction of their own. */
+[dir="rtl"] .pj-side { --off-side:calc(100% + 30px); }
+[dir="rtl"] .pj :is(svg:has(path[d="M9 6l6 6-6 6"]), svg:has(path[d="M15 5l-7 7 7 7"])) { scale:-1 1; }
+[dir="rtl"] .pj :is(.pp-say, .pp-you, .pp-me, textarea, input) { unicode-bidi:plaintext; text-align:start; }
+[dir="rtl"] .pjb .pj-dock { animation-name:pjb-side-rtl; }
+@keyframes pjb-side-rtl { from { opacity:0; transform:translateX(-32px); } }
+/* School names are in English: read from the left, but placed on the right. */
+[dir="rtl"] .pj .pj-bubble-name b, [dir="rtl"] .pj [dir="auto"]:is(b, h2) { text-align:right; }
+[dir="rtl"] .pj .pj-bubble-name b { direction:ltr; }
+@media (max-width:1100px) { [dir="rtl"] .pj .pj-bubbles .pj-bubble-name b { text-align:inherit; } }

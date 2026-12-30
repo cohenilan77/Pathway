@@ -525,8 +525,8 @@ export default function AdvisorConversational({
   };
 
   // Tracker
-  const tracker = useMemo(() => buildTracker({ profile, scores, programs: normalizedPrograms, chosenSchools, narrative, cvText, essays, tasks, completedTasks, undergrad, now }),
-    [profile, scores, normalizedPrograms, chosenSchools, narrative, cvText, essays, tasks, completedTasks, undergrad, now]);
+  const tracker = useMemo(() => buildTracker({ profile, scores, programs: normalizedPrograms, chosenSchools, narrative, strategy, narrativeText, cvText, essays, tasks, completedTasks, undergrad, now }),
+    [profile, scores, normalizedPrograms, chosenSchools, narrative, strategy, narrativeText, cvText, essays, tasks, completedTasks, undergrad, now]);
   // Starts the sentence in the text field; the candidate finishes and sends it.
   const startAnswer = (prompt) => {
     setInput(prompt);

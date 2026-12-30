@@ -1,5 +1,6 @@
 import jsPDF from 'jspdf';
 import { Document, Packer, Paragraph } from 'docx';
+import { withoutSourceMarkers } from '../../lib/profile-source-bundle.js';
 
 export function saveBlob(blob, filename) {
   const u = URL.createObjectURL(blob);
@@ -16,7 +17,7 @@ export function downloadAsPdf(text, baseName) {
   doc.setFont('helvetica');
   doc.setFontSize(11);
   let y = margin;
-  text.split('\n').forEach((paragraph) => {
+  withoutSourceMarkers(text).split('\n').forEach((paragraph) => {
     const lines = doc.splitTextToSize(paragraph || ' ', maxWidth);
     lines.forEach((line) => {
       if (y > pageHeight - margin) { doc.addPage(); y = margin; }
@@ -29,7 +30,7 @@ export function downloadAsPdf(text, baseName) {
 
 export async function downloadAsDocx(text, baseName) {
   const doc = new Document({
-    sections: [{ children: text.split('\n').map((line) => new Paragraph(line)) }],
+    sections: [{ children: withoutSourceMarkers(text).split('\n').map((line) => new Paragraph(line)) }],
   });
   saveBlob(await Packer.toBlob(doc), `${baseName}.docx`);
 }

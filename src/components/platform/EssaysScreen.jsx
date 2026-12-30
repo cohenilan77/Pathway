@@ -51,6 +51,7 @@ export default function EssaysScreen(props) {
   const promptRef = useRef(null);
   const [reading, setReading] = useState(false);
   const [schoolName, setSchoolName] = useState('');
+  const statement = !!props.docName && props.docName !== 'essay';
   useGrow(textRef, essayText);
   useGrow(promptRef, essayQuestion);
 
@@ -149,8 +150,8 @@ export default function EssaysScreen(props) {
             <button type="submit" className="pp-btn" disabled={!schoolName.trim()}>Set school</button>
           </form>
         )}
-        {sheet && <label className="pj-label" htmlFor="pj-question">Essay question</label>}
-        <textarea ref={promptRef} id={sheet ? 'pj-question' : undefined} className="pp-prompt" rows={1} dir="auto" value={essayQuestion} onChange={event => setEssayQuestion(event.target.value)} placeholder="Paste the essay question from the school" aria-label="Essay question" />
+        {sheet && <label className="pj-label" htmlFor="pj-question">{statement ? 'Question' : 'Essay question'}</label>}
+        <textarea ref={promptRef} id={sheet ? 'pj-question' : undefined} className="pp-prompt" rows={1} dir="auto" value={essayQuestion} onChange={event => setEssayQuestion(event.target.value)} placeholder={statement ? `Paste the school\u2019s question for your ${props.docName}` : 'Paste the essay question from the school'} aria-label={statement ? 'Question' : 'Essay question'} />
         {!sheet && tools}
         {!sheet && reading && <p className="pp-note" role="status">Reading your draft… Your text is not changed.</p>}
         {!reading && busy && <p className="pp-note" role="status">The advisor is working…</p>}

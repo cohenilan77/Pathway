@@ -46,7 +46,7 @@ export default function PlanRequest({ schools, mba, undergrad, request, token, n
     return (
       <PaymentCard schools={[]} mba={mba} undergrad={undergrad} footer={(
         <>
-          <p className="pp-note">It opens at once. Nothing is charged on this test version.</p>
+          <p className="pp-note">It opens at once. Nothing is charged now. Our team contacts you about payment.</p>
           {step === 'failed' && <p className="pj-failed" role="alert">The plan was not changed. Try again.</p>}
           <div className="pp-row">
             <button type="button" className="pp-btn pp-primary" disabled={step === 'sending'} onClick={choose}>{step === 'sending' ? 'Opening…' : step === 'failed' ? 'Try again' : 'Choose AI plan'}</button>

@@ -24,7 +24,7 @@ test('degree capture only fires right after the degree prompt was asked', () => 
   // unrelated messages (e.g. a narrative reply). Capture is gated on the last
   // advisor message being the degree prompt.
   assert.match(appSrc, /const lastAiText = \[\.\.\.chat\]\.reverse\(\)\.find\(m => m\.role === 'ai'\)\?\.text/);
-  assert.match(appSrc, /awaitingGraduateDegree = needsGraduateDegree\(profile\)\s*\n\s*&& \(lastAiText === GRADUATE_DEGREE_PROMPT \|\| lastAiText === GRADUATE_DEGREE_OTHER_PROMPT\)/);
+  assert.match(appSrc, /awaitingGraduateDegree = needsGraduateDegree\(profile\)\s*\n\s*&& isGraduateDegreeQuestion\(lastAiText\)/);
 });
 
 test('App shows the graduate degree bubbles after the Graduate opening choice', () => {
@@ -34,7 +34,7 @@ test('App shows the graduate degree bubbles after the Graduate opening choice', 
 
 test('App keeps the input open and asks for the exact degree on Other', () => {
   assert.match(appSrc, /choice\?\.other/);
-  assert.match(appSrc, /text: GRADUATE_DEGREE_OTHER_PROMPT/);
+  assert.match(appSrc, /text: choice\.prompt \|\| GRADUATE_DEGREE_OTHER_PROMPT/);
 });
 
 test('App saves the typed/clicked degree as category Graduate + degree', () => {

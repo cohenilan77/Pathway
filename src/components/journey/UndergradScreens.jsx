@@ -4,6 +4,9 @@ import React, { useContext, useEffect, useRef, useState } from 'react';
 import { journeyStages } from '../../../lib/undergrad/candidate-view.js';
 import { plainPoint } from '../../../lib/undergrad/plain-points.js';
 import { undergradGradeNumber } from '../../../lib/undergrad-profile.js';
+import { levelSummary } from '../../../lib/undergrad/level.js';
+import { peopleChange, schoolProgress, sentChange } from '../../../lib/school-progress.js';
+import { reminderForDate } from '../../../lib/planner.js';
 import { formatDue } from '../../../lib/platform-view.js';
 import { UNDERGRAD_LIST_REQUEST, openUndergradTasks } from '../../../lib/next-step.js';
 import { normalizeProgramList } from '../../../lib/program-normalizer.js';
@@ -13,6 +16,7 @@ import { EssaySheetContext, JourneyContext } from './shellContext.js';
 import PracticeTest, { keptRound } from './PracticeTest.jsx';
 import SchoolListCard from './SchoolListCard.jsx';
 import Scholarships from '../candidate/Scholarships.jsx';
+import { intoView } from '../../lib/intoView.js';
 
 const DAY = 864e5;
 const dueText = value => formatDue(String(value || '').slice(0, 10)) || '';
@@ -39,12 +43,34 @@ function TaskRow({ task, now, onToggle }) {
   return (
     <button type="button" className="pj-row-card" aria-pressed={done} data-done={done || undefined} onClick={() => onToggle(task)}>
       <i aria-hidden="true">{done && <OkIcon />}</i>
-      <span><b dir="auto">{task.header || task.title}</b>{(note || late) && <small>{late && <em className="pj-late">Late</em>}{note && <span>{note}</span>}</small>}</span>
+      <span><b dir="auto">{(task.header?.endsWith('…') && task.title) || task.header || task.title}</b>{(note || late) && <small>{late && <em className="pj-late">Late</em>}{note && <span>{note}</span>}</small>}</span>
     </button>
   );
 }
 
-function Plan({ undergrad, scores, profile, programs, chosenSchools, documents, regenerateRoadmap, busy, now = Date.now(), toggle, ask }) {
+function Level({ profile, chosenSchools }) {
+  const level = levelSummary({ profile, chosenSchools });
+  return (
+    <section className="pj-ug-next" data-colour="sky">
+      <h2>Where you stand</h2>
+      <p>{level.now}</p>
+      {level.schools.map(item => <p key={item.school}>{item.text}</p>)}
+      {level.gaps.length > 0 && <><h3>Biggest gaps</h3><ul>{level.gaps.map(gap => <li key={gap}>{gap}</li>)}</ul></>}
+      <p>{level.when}</p>
+      <p>{level.caveat}</p>
+    </section>
+  );
+}
+
+// Schools with an essay saved or reviewed.
+const writtenSchools = ({ essays, essayReviews, essayText, essaySchool }) => new Set([
+  ...Object.entries(essays || {}).filter(([, essay]) => String(essay?.text || '').trim()).map(([school]) => school),
+  ...Object.keys(essayReviews || {}),
+  ...(String(essayText || '').trim() ? [essaySchool || ''] : []),
+]).size;
+
+function Plan(props) {
+  const { undergrad, scores, profile, programs, chosenSchools, documents, regenerateRoadmap, busy, now = Date.now(), toggle, ask, early } = props;
   const { goal, take } = useContext(JourneyContext);
   const open = openUndergradTasks(undergrad);
   const done = (undergrad?.tasks || []).filter(task => task?.status === 'done');
@@ -57,11 +83,16 @@ function Plan({ undergrad, scores, profile, programs, chosenSchools, documents, 
   const dates = (undergrad?.calendar || [])
     .filter(item => item.visibility !== 'consultant' && ['test_date', 'application_deadline'].includes(item.type) && item.status !== 'done' && Date.parse(item.date) >= now - DAY)
     .sort((a, b) => Date.parse(a.date) - Date.parse(b.date)).slice(0, 6);
-  const stages = journeyStages({ undergrad, scores, profile, documents, programs: (programs || []).map(item => ({ ...item, chosen: (chosenSchools || []).includes(item.name) })) });
+  const rows = (chosenSchools || []).map(school => schoolProgress(school, props, now));
+  const applied = rows.length ? rows.reduce((sum, row) => sum + row.share, 0) / rows.length : null;
+  const stages = journeyStages({ undergrad, scores, profile, documents, applied, written: writtenSchools(props), programs: (programs || []).map(item => ({ ...item, chosen: (chosenSchools || []).includes(item.name) })) })
+    .filter(stage => !early || !['essays', 'applications'].includes(stage.key));
+  const grade = undergradGradeNumber(profile);
   const next = goal?.action;
 
   return (
     <>
+      {grade >= 10 && <Level profile={profile} chosenSchools={chosenSchools} />}
       {next && next.id !== 'task' && (
         <section className="pj-ug-next" data-colour="lilac">
           <span>Next</span>
@@ -198,7 +229,6 @@ function Schools({ programs, chosenSchools, setChosenSchools, profile, essays, b
   );
 }
 
-const SENT = { not_started: 'Not started', in_progress: 'In progress', submitted: 'Sent' };
 function Interviews({ chosenSchools, interviews, ask, busy }) {
   if (!chosenSchools?.length) return null;
   return (
@@ -217,9 +247,14 @@ function Interviews({ chosenSchools, interviews, ask, busy }) {
   );
 }
 
-function Applications({ undergrad, onSchools }) {
-  const applications = undergrad?.applications || [];
-  if (!applications.length) {
+const day = value => String(formatDue(value) || '').replace(/ \d{4}$/, '');
+
+// One card per chosen school, from the same record as the school's own panel.
+function Applications(props) {
+  const { chosenSchools, planner, savePlanner, setReminders, showToast, onSchools, onTests, now = Date.now() } = props;
+  const openEssays = useContext(EssaySheetContext);
+  const [asking, setAsking] = useState(null);
+  if (!chosenSchools?.length) {
     return (
       <section className="pj-empty" data-colour="peach">
         <h2>Nothing to send yet</h2>
@@ -228,14 +263,43 @@ function Applications({ undergrad, onSchools }) {
       </section>
     );
   }
-  return applications.map((app, index) => (
-    <section key={app.id || app.schoolName} className="pj-ug-group" data-colour={['pink', 'sky', 'lime', 'peach', 'lilac'][index % 5]}>
-      <h2><span translate="no">{app.schoolName}</span><small className="pj-pill">{SENT[app.submissionStatus] || SENT.not_started}</small></h2>
-      {(app.deadlines || []).map(item => <div className="pj-row-card" key={`${item.label}${item.date}`}><span><b>{item.label}</b><small>{dueText(item.date) || item.date}</small></span></div>)}
-      {(app.checklist || []).map(item => <div className="pj-row-card" key={item.label} data-done={item.status === 'done' || undefined}><i aria-hidden="true">{item.status === 'done' && <OkIcon />}</i><span><b>{item.label}</b></span></div>)}
-      {(app.recommendations || []).map(item => <div className="pj-row-card" key={item.name} data-done={/received|done|submitted/.test(item.status) || undefined}><i aria-hidden="true">{/received|done|submitted/.test(item.status) && <OkIcon />}</i><span><b translate="no">{item.name}</b><small>Recommender</small></span></div>)}
-    </section>
-  ));
+  const tick = async (change) => {
+    try { await savePlanner(change); } catch (problem) { showToast(problem.message || 'Not saved. Try again.'); }
+  };
+  // Once it is in, there is nothing left to remind about.
+  const send = (row) => {
+    if (row.date) setReminders?.(items => (row.sent ? reminderForDate(items, row.school, row.date, null) : reminderForDate(items, row.school, null, row.date)));
+    return tick(sentChange(row.school, !row.sent));
+  };
+  return chosenSchools.map((school, index) => {
+    const row = schoolProgress(school, props, now);
+    const unwritten = row.parts.find(part => part.id === 'essay').note === 'Not started';
+    const lines = {
+      test: { title: 'Tests', note: part => (part.done ? part.note : 'SAT, ACT or English, if this school asks'), run: onTests },
+      essay: { title: 'Essay', note: part => part.note, run: () => openEssays(school) },
+      people: { title: 'Recommenders', note: part => (part.done ? 'Everyone said yes' : 'Tap when everyone has said yes'), run: part => tick(peopleChange(school, !part.done)), tick: true },
+      sent: { title: 'Send it', note: part => (part.done ? (day(part.date) ? `Sent on ${day(part.date)}` : 'Sent') : 'Tap when your application is in'), run: () => (!row.sent && unwritten ? setAsking(school) : send(row)), tick: true },
+    };
+    return (
+      <section key={school} className="pj-ug-group" data-colour={['pink', 'sky', 'lime', 'peach', 'lilac'][index % 5]}>
+        <h2><span translate="no">{school}</span><small className="pj-pill">{row.sent ? 'Sent' : row.share > 0 ? 'In progress' : 'Not started'}</small></h2>
+        {row.date && <div className="pj-row-card"><span><b>Due date</b><small>{dueText(row.date)}</small></span></div>}
+        {row.parts.map(part => (
+          <button type="button" key={part.id} className="pj-row-card" data-done={part.done || undefined} aria-pressed={lines[part.id].tick ? part.done : undefined} onClick={() => lines[part.id].run(part)}>
+            <i aria-hidden="true">{part.done && <OkIcon />}</i>
+            <span><b>{lines[part.id].title}</b><small>{lines[part.id].note(part)}</small></span>
+          </button>
+        ))}
+        {asking === school && !row.sent && (
+          <div className="pj-row" ref={intoView} role="alert">
+            <p>Your essay is not written yet. Mark it as sent anyway?</p>
+            <button type="button" className="pj-btn" onClick={() => { setAsking(null); send(row); }}>Mark as sent</button>
+            <button type="button" className="pj-link" onClick={() => setAsking(null)}>Cancel</button>
+          </div>
+        )}
+      </section>
+    );
+  });
 }
 
 function Essays() {
@@ -274,9 +338,10 @@ export default function UndergradScreens(props) {
   useEffect(() => {
     for (let box = top.current; box; box = box.parentElement) if (box.scrollTop) box.scrollTop = 0;
   }, [candTab]);
-  if (candTab === 'essays') return <div className="pj-page"><Essays /></div>;
+  // Grades 9 and 10 have no essays or applications.
+  if (candTab === 'essays' && !early) return <div className="pj-page"><Essays /></div>;
   const planning = PLAN.includes(candTab);
-  const tab = ['calendar', 'dashboard'].includes(candTab) ? 'ugRoadmap' : planning || ['applications', 'scholarships'].includes(candTab) ? candTab : 'universities';
+  const tab = ['calendar', 'dashboard'].includes(candTab) ? 'ugRoadmap' : planning || candTab === 'scholarships' || (candTab === 'applications' && !early) ? candTab : 'universities';
   return (
     <div className="pj-page pj-ug" ref={top} tabIndex={-1}>
       <Tabs active={tab} onOpen={setCandTab} items={planning
@@ -286,7 +351,7 @@ export default function UndergradScreens(props) {
       {tab === 'activities' && <Activities {...shared} />}
       {tab === 'testing' && <Tests {...shared} />}
       {tab === 'universities' && <Schools {...shared} />}
-      {tab === 'applications' && <><Applications {...shared} onSchools={() => setCandTab('universities')} /><Interviews {...shared} /></>}
+      {tab === 'applications' && !early && <><Applications {...shared} onSchools={() => setCandTab('universities')} onTests={() => setCandTab('testing')} /><Interviews {...shared} /></>}
       {tab === 'scholarships' && <Scholarships {...props} />}
     </div>
   );

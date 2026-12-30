@@ -11,7 +11,7 @@ export default function PlanCards({ plan, setShowContactModal, planRequest, inst
   return (
     <>
       <p style={{ fontSize: 13, color: '#5a6a8f', lineHeight: 1.5, margin: '0 0 18px' }}>
-        {instantPlans ? 'Choose a plan and everything in it opens at once. Nothing is charged on this test version.' : 'Requesting a plan does not charge you. We contact you first, then switch it on.'}
+        {instantPlans ? 'Choose a plan and everything in it opens at once. Nothing is charged now. Our team contacts you about payment.' : 'Requesting a plan does not charge you. We contact you first, then switch it on.'}
       </p>
       {waitingRequest(planRequest, plan) && (
         <p role="status" style={{ fontSize: 13.5, fontWeight: 700, color: '#111a33', margin: '0 0 14px' }}>{requestLine(planRequest)}</p>

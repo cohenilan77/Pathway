@@ -4,8 +4,15 @@
 // list (what students type, what the AI writes, names) is left as it is.
 //
 // A language is one file: { code, words: { English: translation }, patterns: [[/regex/, (t, ...groups) => text]] }.
+// `dir: 'rtl'` mirrors the layout. `stop` and `gap` are the full stop and the
+// space between sentences, where they are not '.' and ' '.
 const PACKS = {
   Spanish: () => import('./es.js'),
+  Hebrew: () => import('./he.js'),
+  Arabic: () => import('./ar.js'),
+  Chinese: () => import('./zh.js'),
+  French: () => import('./fr.js'),
+  Portuguese: () => import('./pt.js'),
 };
 export const hasPack = language => !!PACKS[language];
 
@@ -16,9 +23,17 @@ const flat = text => text.replace(/\s+/g, ' ').replace(/[‘’]/g, "'").trim();
 const lower = text => text.charAt(0).toLowerCase() + text.slice(1);
 const upper = text => text.charAt(0).toUpperCase() + text.slice(1);
 
+// Country names come from the browser. Names that are also people's are left out.
+const COUNTRIES = 'AE AR AT AU BE BG BR CA CH CL CN CO CY CZ DE DK EE EG ES FI FR GB GR HK HU ID IE IL IN IS IT JP KE KR LU LV MA MX MY NG NL NO NZ PE PH PK PL PT QA RO SA SE SG TH TR TW UA US VN ZA'.split(' ');
+function countryWords(code) {
+  if (!code || typeof Intl.DisplayNames !== 'function') return [];
+  const [from, to] = ['en', code].map(language => new Intl.DisplayNames([language], { type: 'region' }));
+  return COUNTRIES.map(country => [from.of(country), to.of(country)]);
+}
+
 // A translator for one language. Returns null for text it does not know.
-export function translator({ words, patterns = [] }) {
-  const known = new Map(Object.entries(words).map(([from, to]) => [flat(from), to]));
+export function translator({ code, words, patterns = [], stop = '.', gap = ' ' }) {
+  const known = new Map([...countryWords(code), ...Object.entries(words).map(([from, to]) => [flat(from), to])]);
   const one = (text) => {
     if (known.has(text)) return known.get(text);
     if (known.has(upper(text))) return lower(known.get(upper(text)));
@@ -28,8 +43,13 @@ export function translator({ words, patterns = [] }) {
       const said = match && write(part => find(part) ?? part, ...match.slice(1));
       if (said != null) return said;
     }
+    // The same step is written in lower case inside a sentence.
+    if (upper(text) !== text) {
+      const said = one(upper(text));
+      if (said != null) return lower(said);
+    }
     const ended = /^(.+)\.$/.exec(text);
-    return ended && known.has(ended[1]) ? `${known.get(ended[1])}.` : null;
+    return ended && known.has(ended[1]) ? `${known.get(ended[1])}${stop}` : null;
   };
   // Several sentences are shown in the language only when all of them are known.
   function find(text) {
@@ -40,7 +60,7 @@ export function translator({ words, patterns = [] }) {
     const sentences = said.split(/(?<=[.!?])\s+/);
     if (sentences.length < 2) return null;
     const parts = sentences.map(one);
-    return parts.every(part => part != null) ? parts.join(' ') : null;
+    return parts.every(part => part != null) ? parts.join(gap) : null;
   }
   // The spaces around a piece of text belong to the layout and are kept.
   return (text) => {
@@ -102,12 +122,14 @@ export function translatePage(pack, root = document.body) {
   const html = document.documentElement;
   const before = html.lang;
   html.lang = pack.code;
+  html.dir = pack.dir || 'ltr';
   doTree(root);
   observer.observe(root, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRIBUTES });
 
   return () => {
     observer.disconnect();
     html.lang = before;
+    html.dir = 'ltr';
     for (const [node, { from, to }] of texts) if (node.nodeValue === to) node.nodeValue = from;
     for (const [element, saved] of attributes) {
       for (const [name, { from, to }] of Object.entries(saved)) if (element.getAttribute(name) === to) element.setAttribute(name, from);

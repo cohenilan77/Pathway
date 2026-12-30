@@ -1,6 +1,6 @@
 import { hasPlan, planRequiredMessage } from '../lib/plans.js';
 import { getUserIdByToken, getAllUserIds, getUserById, ROLES } from '../lib/db.js';
-import { communityPeerFilter, hasMessages, initials } from '../lib/community-access.js';
+import { communityPeerFilter, hasMessages, hasUnread, initials } from '../lib/community-access.js';
 import { getStore } from '../lib/store.js';
 import { directMessageRoomId } from '../src/lib/communityGroups.js';
 
@@ -39,11 +39,15 @@ export default async function handler(req, res) {
     const partners = await inSet(`friendship:friends:${requestingUserId}`);
     const sent = await inSet(`friendship:requests:outgoing:${requestingUserId}`);
     const received = await inSet(`friendship:requests:incoming:${requestingUserId}`);
-    const chats = await Promise.all([...listed].map(async (id) => (
-      (await hasMessages(store, directMessageRoomId(requestingUserId, id))) ? id : null)));
-    const canMessage = [...new Set([...partners, ...chats.filter(Boolean)])];
+    // This person's own direct chats: the room ids come from their login.
+    const chats = (await Promise.all([...listed].map(async (id) => {
+      const roomId = directMessageRoomId(requestingUserId, id);
+      if (!(await hasMessages(store, roomId))) return null;
+      return { id, unread: await hasUnread(store, requestingUserId, roomId) };
+    }))).filter(Boolean);
+    const canMessage = [...new Set([...partners, ...chats.map((chat) => chat.id)])];
 
-    res.json({ members, partners, sent, received, canMessage });
+    res.json({ members, partners, sent, received, canMessage, chats });
   } catch (error) {
     res.status(500).json({ error: 'Internal server error' });
   }

@@ -7,7 +7,12 @@ import StrategistColumn from '../platform/StrategistColumn.jsx';
 export default function Chat({ authUser, authToken, showToast, language, setStrategistUnread, column = false, strategist }) {
   const newLook = useNewLook();
   const [messages, setMessages] = useState([]);
-  const [input, setInput] = useState('');
+  // What was typed is kept for this person until it is sent.
+  const unsent = `pj_live_${authUser?.id}`;
+  const [input, setInput] = useState(() => sessionStorage.getItem(unsent) || '');
+  useEffect(() => {
+    if (input) sessionStorage.setItem(unsent, input); else sessionStorage.removeItem(unsent);
+  }, [input, unsent]);
   const [sending, setSending] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);

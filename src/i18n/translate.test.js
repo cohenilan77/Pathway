@@ -58,7 +58,7 @@ test('what students and the AI write is left alone', () => {
 });
 
 test('the words put in the box for a change are recognised in every language', () => {
-  for (const language of ['English', 'Spanish', 'Hebrew']) assert.ok(asksStoryChange(`${changeStoryText(language)}el título`));
+  for (const language of ['English', 'Spanish', 'Hebrew', 'Arabic', 'Chinese', 'French', 'Portuguese']) assert.ok(asksStoryChange(`${changeStoryText(language)}el título`));
 });
 
 test('every reason the scoring can give is in the Spanish list', async () => {
@@ -83,3 +83,21 @@ test('the names of what is scored, and of the plans, are in the Spanish list', a
 test('a message a student might type is not changed by a pattern', () => {
   for (const text of ['Tech — I like it — because it is fun', 'Choose me', 'Hello everyone', 'Is Oxford good?']) assert.equal(t(text), null, text);
 });
+
+const others = { ar: 'Arabic', fr: 'French', he: 'Hebrew', pt: 'Portuguese', zh: 'Chinese' };
+for (const [code, name] of Object.entries(others)) {
+  test(`${name} has every word and pattern Spanish has`, async () => {
+    const { default: pack } = await import(`./${code}.js`);
+    assert.equal(pack.code, code);
+    assert.deepEqual(Object.keys(es.words).filter(key => !pack.words[key]?.trim()), []);
+    assert.deepEqual(Object.keys(pack.words).filter(key => !(key in es.words)), []);
+    assert.deepEqual(pack.patterns.map(([pattern]) => String(pattern)), es.patterns.map(([pattern]) => String(pattern)));
+    assert.equal(pack.dir, ['ar', 'he'].includes(code) ? 'rtl' : undefined);
+    // Nothing a pattern writes may be broken.
+    const say = translator(pack);
+    for (const text of ['Goal: MBA, January round', 'Save 1 school', 'Save 3 schools', '5 days', 'Hi Dana.', 'My schools: LBS, INSEAD.', 'Sent on 5 October']) {
+      assert.ok(say(text), text);
+      assert.doesNotMatch(say(text), /undefined|null|NaN/, text);
+    }
+  });
+}

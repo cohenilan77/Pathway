@@ -7,6 +7,7 @@ import { normalizeProgramList } from '../lib/program-normalizer.js';
 import { enforceProgramFormatInRaw, requestedProgramFormat } from '../lib/program-format.js';
 import { ensureSelectionContinuity, selectionFromMessage, N1_QUESTION, R1_QUESTION, ensureNarrativeProgress } from '../lib/selection-continuity.js';
 import { storyAsk } from '../lib/story.js';
+import { degreeInfo, degreeKey } from '../lib/degrees.js';
 import { getUserIdByToken, getUserById } from '../lib/db.js';
 import { canContinueWhatsAppAiAdvisor } from '../lib/whatsappAiAdvisor/guard.js';
 import {
@@ -949,6 +950,13 @@ async function checkUsageLimits(userId) {
   }
 }
 
+// The documents, test and wording of a degree other than the MBA, from the table.
+function degreeContext(profile) {
+  if (!profile?.category || ['undergrad', 'career', 'none', 'mba'].includes(degreeKey(profile))) return '';
+  const { name, doc, people, test } = degreeInfo(profile);
+  return `\n\nTHIS DEGREE: ${profile.degree || name}. Main document: ${doc}. People who vouch: ${people}. Usual test: ${test}, never stated as required. Use these words and do not call it an MBA.`;
+}
+
 export default async function handler(req, res) {
   const requestStartedAt = Date.now();
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -1064,7 +1072,7 @@ export default async function handler(req, res) {
     const expansionContext = requestsExpansion
       ? `\n\nLIST EXPANSION REQUEST: the candidate wants MORE schools added to their existing portfolio, not a fresh replacement. Their current list already includes: ${programs.map(p => p?.name).filter(Boolean).join(', ')}. Emit a <PROGRAMS> block containing distinct schools not already in that list.`
       : '';
-    const systemPrompt = buildSystemPrompt(resolveConfig(aiConfig), language, kpiPromptSummary, verifiedScoringSection, systemContext) + `\n\n${candidateFactsPrompt(candidateFacts)}` + candidateDataContext + lockedTargetsContext + narrativeContext + idleContext + expansionContext;
+    const systemPrompt = buildSystemPrompt(resolveConfig(aiConfig), language, kpiPromptSummary, verifiedScoringSection, systemContext) + `\n\n${candidateFactsPrompt(candidateFacts)}` + candidateDataContext + lockedTargetsContext + narrativeContext + idleContext + expansionContext + degreeContext(profile);
     let anthropicMessages = messages
       .filter((message) => message?.role !== 'system' && message?.text && message?.text !== '__idle_checkin__')
       .map((message) => ({

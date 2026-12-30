@@ -11,11 +11,14 @@ import { LANGUAGES } from './constants.js';
 import { sayIn } from './i18n/translate.js';
 import { normalizeProgramList } from '../lib/program-normalizer.js';
 import { storyAsk } from '../lib/story.js';
-import { buildProfileSourceBundle } from '../lib/profile-source-bundle.js';
+import { buildProfileSourceBundle, withoutSourceMarkers } from '../lib/profile-source-bundle.js';
 import { calculateCandidateOverall } from '../lib/candidate-kpi-schemas.js';
 import { resolveOpeningPathChoice } from '../lib/onboarding.js';
 import { afterFreeReply } from '../lib/platform-hints.js';
 import { createSessionSaver } from './lib/sessionSaver.js';
+import { onLoginEnded, watchLogin } from './lib/loginWatch.js';
+import { mergeUndergrad } from '../lib/undergrad-merge.js';
+import { correctionText } from '../lib/story-card.js';
 import { unsavedStore, withUnsaved } from './lib/unsavedDrafts.js';
 import { chatT } from './lib/chatI18n.js';
 import ErrorPanel from './components/shared/ErrorPanel.jsx';
@@ -26,11 +29,12 @@ import {
   needsGraduateDegree,
   resolveGraduateDegreeChoice,
   GRADUATE_DEGREE_PROMPT,
-  GRADUATE_DEGREE_OTHER_PROMPT,
+  isGraduateDegreeQuestion,
   completedStageIndex,
   explainIfTooEarly,
   cvStageOpen,
 } from '../lib/candidate-stage-flow.js';
+import { fixedReply } from '../lib/fixed-turns.js';
 import { processUndergradInput, runScheduledNagger } from '../lib/undergrad/engine.js';
 import { normalizeUndergradAdvisorOutput } from '../lib/undergrad/advisor-output.js';
 import { normalizeReminders } from '../lib/reminders.js';
@@ -53,6 +57,7 @@ import { ANALYSIS_READY_QUESTION } from '../lib/analysis-summary.js';
 import { firstPaidMessage, justSwitchedOn, nextStep, planRank, storyOpening, waitingRequest } from '../lib/next-step.js';
 import { useDialog } from './lib/useDialog.js';
 import { essayPlacement } from '../lib/essay-drafts.js';
+import { degreeInfo } from '../lib/degrees.js';
 import { gateProgramReadyReply } from '../lib/program-ready-gate.js';
 import { PROGRAM_GENERATION_FAILURE_REPLY, hasValidProgramList, validateProgramList } from '../lib/program-validation.js';
 import { buildAdvisorFallbackMessage, isCvSubmissionMessage } from '../lib/advisor-fallback-message.js';
@@ -65,10 +70,11 @@ export { STEPS, UNDERGRAD_STEPS, TRACK_CONFIG };
 
 const SAVE_PROBLEM = {
   failed: 'Your latest changes are not saved yet. Keep this page open while we retry.',
-  'signed-out': 'Your latest changes are not saved because your login has ended. Copy anything important, then sign in again.',
+  'signed-out': 'Your login ended. Sign in again.',
   'too-large': 'Your latest changes are not saved because there is too much text. Try removing an old document.',
 };
 const MAX_UPLOAD_BYTES = 3 * 1024 * 1024;
+if (typeof window !== 'undefined') watchLogin(window);
 const LIST_YES = /^(?:(?:yes|yeah|yep|sure|ok(?:ay)?|please(?: do)?|go ahead|go for it|do it|(?:please )?try again|retry)(?:[\s,.!]+|$))+$/i;
 const LIST_WAITING_PROMPT = 'Your free school list is ready to build. Should I start it now? → Recommend my portfolio | I have schools in mind | See plans';
 const NAME_SCHOOLS_PROMPT = 'Which schools do you have in mind? → Recommend my portfolio';
@@ -428,7 +434,7 @@ function safeDocBaseName(value, fallback) {
 }
 
 function titleFromText(text, fallback) {
-  const firstLine = String(text || '').split('\n').map(line => line.trim()).find(Boolean);
+  const firstLine = withoutSourceMarkers(text).split('\n').map(line => line.trim()).find(Boolean);
   if (!firstLine) return fallback;
   return safeDocBaseName(firstLine.replace(/[:\-–—]\s*$/, ''), fallback);
 }
@@ -464,7 +470,11 @@ export default function App() {
   });
   const [role, setRole] = useState('candidate');
   const [showPw, setShowPw] = useState(false);
-  const [candTab, setCandTab] = useState('advisor');
+  // A reload stays on the tab that was open.
+  const [candTab, setCandTab] = useState(() => {
+    const open = window.history.state;
+    return open?.pjTab && open.pjUser === loadAuth()?.user?.id ? open.pjTab : 'advisor';
+  });
   // True once the candidate session has finished hydrating from the server, so
   // the first-run onboarding modal only appears after we actually know whether
   // the candidate has a track/category (avoids a flash for returning users).
@@ -538,6 +548,8 @@ export default function App() {
   // Undergrad Candidate-Building Engine state (roadmap/tasks/calendar/reminders/
   // alerts/progress/notes/log). Undergraduate candidates only.
   const [undergrad, setUndergrad] = useState(null);
+  const undergradRef = useRef(null);
+  undergradRef.current = undergrad;
   const [reminders, setReminders] = useState([]);
   // The turn that got no reply, so the candidate can send it again in one tap.
   const [failedTurn, setFailedTurn] = useState(null);
@@ -727,7 +739,7 @@ export default function App() {
         const res = await fetch('/api/session', { headers: { Authorization: `Bearer ${auth.token}` }, signal: AbortSignal.timeout?.(20000) });
         // Only a refused login signs out. Anything else is offered again.
         if (res.status === 401 || res.status === 403) {
-          if (!cancelled) { sessionSaver.cancel(); setAuth(null); setScreen('login'); }
+          if (!cancelled) { sessionSaver.cancel(); setAuth(null); setScreen('login'); setAuthError(SAVE_PROBLEM['signed-out']); }
           return;
         }
         if (!res.ok) throw new Error('unavailable');
@@ -1020,16 +1032,56 @@ export default function App() {
     finally { setAuthBusy(false); }
   }, []);
 
+  // The login ran out. Nothing is thrown away: what was not saved stays on this
+  // device, and what is in the message box comes back after signing in.
+  const [loginEnded, setLoginEnded] = useState(false);
+  const loginRef = useRef(null);
+  loginRef.current = { token: auth?.token, ended: loginEnded };
+  useEffect(() => onLoginEnded(token => { if (token === loginRef.current?.token) setLoginEnded(true); }), []);
+  useEffect(() => { setLoginEnded(false); }, [auth?.token]);
+  const signInAgain = useCallback(() => {
+    if (auth?.user?.id && typedRef.current) sessionStorage.setItem('pathway_ended', JSON.stringify({ user: auth.user.id, input: typedRef.current }));
+    sessionSaver.cancel();
+    sessionStorage.setItem('pathway_signed_out', '1');
+    setAuth(null);
+    window.location.reload();
+  }, [auth?.user?.id, setAuth, sessionSaver]);
+  useEffect(() => {
+    if (!sessionHydrated || !auth?.user?.id) return;
+    let held = null;
+    try { held = JSON.parse(sessionStorage.getItem('pathway_ended')); } catch { /* nothing held */ }
+    if (held?.user !== auth.user.id) return;
+    sessionStorage.removeItem('pathway_ended');
+    setInput(now => now || held.input);
+  }, [sessionHydrated, auth?.user?.id]);
+
+  // Each tab is a page of history, so Back returns to the one before.
+  useEffect(() => {
+    if (screen !== 'candidate' || !auth?.user?.id) return;
+    const open = window.history.state;
+    const next = { ...(open || {}), pjTab: candTab, pjUser: auth.user.id };
+    const chatTab = tab => (tab === 'studentProfile' ? 'advisor' : tab);
+    if (!open?.pjTab || open.pjUser !== auth.user.id || chatTab(open.pjTab) === chatTab(candTab)) window.history.replaceState(next, '');
+    else window.history.pushState(next, '');
+  }, [screen, auth?.user?.id, candTab]);
+  useEffect(() => {
+    const back = event => { if (event.state?.pjTab) setCandTab(event.state.pjTab); };
+    window.addEventListener('popstate', back);
+    return () => window.removeEventListener('popstate', back);
+  }, []);
+
   // Saves anything outstanding, then reloads the page so nothing belonging to
   // this account (including a reply still on its way) is left in memory for the
   // next person who signs in on this device.
   const signOut = useCallback(async () => {
+    if (loginRef.current?.ended) { signInAgain(); return; }
     if (auth?.token) {
       const status = await Promise.race([
         sessionSaver.flush(),
         new Promise(resolve => setTimeout(() => resolve('failed'), 5000)),
       ]);
-      if (status !== 'saved' && status !== 'signed-out'
+      if (status === 'signed-out') { signInAgain(); return; }
+      if (status !== 'saved'
         && !window.confirm(sayIn(language, 'Your latest changes have not been saved. Sign out anyway?'))) return;
       sessionSaver.forget();
       fetch('/api/logout', {
@@ -1043,7 +1095,7 @@ export default function App() {
     sessionStorage.setItem('pathway_signed_out', '1');
     setAuth(null);
     window.location.reload();
-  }, [auth?.token, auth?.user?.id, setAuth, sessionSaver]);
+  }, [auth?.token, auth?.user?.id, setAuth, sessionSaver, signInAgain]);
 
   // "Use that one" puts the other copy in the draft; either way it is settled.
   const resolveDraft = useCallback((school, use) => {
@@ -1095,7 +1147,8 @@ export default function App() {
       : buildInitialChat(language, auth?.user?.name);
     setSessionId(nextSessionId);
     setChat(opening);
-    setFailedTurn(null); setWork(null); setEssayWork(null); essayCallRef.current?.abort(); essayCallRef.current = null; setRewriteNote(null); setReviewError(null);
+    setCandTab(trackKey === 'undergraduate' ? 'studentProfile' : 'advisor');
+    setResumedQuestion(false); setFailedTurn(null); setWork(null); setEssayWork(null); essayCallRef.current?.abort(); essayCallRef.current = null; setRewriteNote(null); setReviewError(null);
     if (!keeps) {
       setProfile(null); setScores(null); setStrengths(null); setWeaknesses(null);
       setTasks(null); setCompletedTasks({});
@@ -1153,6 +1206,7 @@ export default function App() {
     let raw_t = (text != null ? text : input).trim();
     // Nothing is sent, so no card may go on saying that a file is being read.
     if (!raw_t || busy) { setWork(prev => (prev?.status === 'reading' ? null : prev)); return; }
+    const sentUndergrad = undergradRef.current;
     // A CV is never taken as an answer to whatever was last asked, and is always
     // sent: the server answers it, for a used free account without any model.
     const cvTurn = guidesGraduates(getTrackConfig(profile || {}).key) && isCvSubmissionMessage(raw_t);
@@ -1169,14 +1223,21 @@ export default function App() {
     const guided = guidesGraduates(getTrackConfig(profile || {}).key);
     const inShell = usesPlatformShell(getTrackConfig(profile || {}).key);
     const lastSaid = [...chat].reverse().find(m => m.role === 'ai')?.text || '';
+    // A correction to the story always goes to the advisor.
+    const correcting = /^correct this:/i.test(raw_t) || raw_t.startsWith(correctionText(language).trim());
     const answerLocally = (reply, patch) => {
       if (patch) setProfile(prev => ({ ...(prev || {}), ...patch }));
       setChat(prev => [...prev, { role: 'user', channel: 'web', text: raw_t }, { role: 'ai', channel: 'web', text: reply }]);
       setInput('');
       setWork(null);
     };
+    // The app's own questions are answered here, with no model call.
+    if (!cvTurn && !correcting && !exclusion) {
+      const fixed = fixedReply(raw_t, chat, { profile, programs, scores, cvText, chosenSchools, planner, essays, essayText, essaySchool, essayReviews, narrative, narrativeText, strategy, interviews, plan });
+      if (fixed) { answerLocally(fixed.reply, fixed.patch); return; }
+    }
     // A possible removal that is not plain gets one short question first.
-    if (profile && !exclusion && !isCvSubmissionMessage(raw_t) && !isIntakeQuestion(lastSaid)) {
+    if (!correcting && profile && !exclusion && !isCvSubmissionMessage(raw_t) && !isIntakeQuestion(lastSaid)) {
       const reply = keepReply(raw_t, lastSaid) || removalQuestion(raw_t, excludedFrom(profile));
       if (reply) { answerLocally(reply); return; }
     }
@@ -1191,16 +1252,16 @@ export default function App() {
     }
     if (!cvTurn && guided && isCvQuestion(lastSaid)) {
       if (raw_t === CV_OPTION) { setShowCvModal(true); return; }
-      if (saysNoCv(raw_t)) { answerLocally(firstWorkQuestion(), { noCv: true }); return; }
+      if (saysNoCv(raw_t)) { answerLocally(firstWorkQuestion(profile), { noCv: true }); return; }
     }
     let workPatch = null;
-    if (!cvTurn && guided && onNoCvPath({ profile, scores, cvText }) && !isSchoolListRequest(raw_t, lastSaid)) {
+    if (!correcting && !cvTurn && guided && onNoCvPath({ profile, scores, cvText }) && !isSchoolListRequest(raw_t, lastSaid)) {
       // The fixed questions decide what is asked here, never the model.
-      const step = noCvStep(raw_t, chat);
+      const step = noCvStep(raw_t, chat, profile);
       if (step.reply) { answerLocally(step.reply, step.patch); return; }
       workPatch = step.patch;
       setProfile(prev => ({ ...(prev || {}), ...workPatch }));
-    } else if (!cvTurn && guided && profile?.firstVisit && workField(lastSaid) && !raw_t.includes('?')) {
+    } else if (!correcting && !cvTurn && guided && profile?.firstVisit && workField(lastSaid) && !raw_t.includes('?')) {
       workPatch = workAnswer(lastSaid, raw_t);
       const next = nextWorkQuestion(lastSaid);
       if (workPatch && next) { answerLocally(next, workPatch); return; }
@@ -1237,8 +1298,8 @@ export default function App() {
     // swallow unrelated answers like a narrative reply.
     const lastAiText = [...chat].reverse().find(m => m.role === 'ai')?.text || '';
     const awaitingGraduateDegree = needsGraduateDegree(profile)
-      && (lastAiText === GRADUATE_DEGREE_PROMPT || lastAiText === GRADUATE_DEGREE_OTHER_PROMPT)
-      && !cvTurn;
+      && isGraduateDegreeQuestion(lastAiText)
+      && !cvTurn && !correcting;
     let graduateDegreeProfile = null;
     if (awaitingGraduateDegree) {
       const choice = resolveGraduateDegreeChoice(raw_t);
@@ -1247,7 +1308,7 @@ export default function App() {
         setChat(prev => [
           ...prev,
           { role: 'user', channel: 'web', text: raw_t },
-          { role: 'ai', channel: 'web', text: GRADUATE_DEGREE_OTHER_PROMPT },
+          { role: 'ai', channel: 'web', text: choice.prompt || GRADUATE_DEGREE_OTHER_PROMPT },
         ]);
         setInput('');
         setWork(null);
@@ -1277,7 +1338,7 @@ export default function App() {
     // list itself ("show my school list", "where is my list") should do that.
     const isBareAdvance = /^(?:next|continue|proceed|move on|advance|go on|keep going|continue\s+(?:my\s+)?analysis|continue\s+(?:my\s+)?narrative)[.!?]*$/i.test(raw_t);
     // A CV can contain any of these words; sending one is never a list request.
-    const isExplicitListRequest = !isCvSubmissionMessage(raw_t) && !statedExclusions(raw_t).length && ((!isBareAdvance && (isSchoolListRequest(raw_t, lastAdvisorText) || isProgramRecovery))
+    const isExplicitListRequest = !correcting && !isCvSubmissionMessage(raw_t) && !statedExclusions(raw_t).length && ((!isBareAdvance && (isSchoolListRequest(raw_t, lastAdvisorText) || isProgramRecovery))
       || /\b(?:show|see|open|view|display|where(?:'s| is)?)\b[\s\S]{0,30}\b(?:school\s+list|university\s+list|program\s+list|portfolio|my\s+list|schools|programs)\b/i.test(raw_t));
     const isPostTargetNarrativeContinue = hasLockedTargets && isBareAdvance;
     // A list with no school where the candidate wants to study can be asked for again.
@@ -1803,6 +1864,9 @@ export default function App() {
             profileSnapshot: parsed.profile || requestProfile,
             now: Date.now(),
           }).state);
+          // Tasks the advisor saved on the server are never lost, nor is one
+          // ticked here while the reply was on its way.
+          if (typedPatch.undergrad) setUndergrad(prev => mergeUndergrad(prev, typedPatch.undergrad, sentUndergrad));
         }
 
         if (journey) {
@@ -1859,7 +1923,7 @@ export default function App() {
       setBusy(false);
       setBuildingList(false);
     }
-  }, [input, chat, busy, aiConfig, plan, scores, profile, programs, chosenSchools, narrative, cvText, stepIdx, completedTasks, language, sessionId, saveDocument, candTab, showToast, refreshSession]);
+  }, [input, chat, busy, aiConfig, plan, scores, profile, programs, chosenSchools, narrative, cvText, stepIdx, completedTasks, language, sessionId, saveDocument, candTab, showToast, refreshSession, planner, essays, essayText, essaySchool, essayReviews, strategy, narrativeText, interviews]);
 
   // Sends the failed message again from the conversation as it was before it,
   // so neither the message nor the error text is repeated.
@@ -2273,7 +2337,7 @@ export default function App() {
     setEssayReviews(prev => ({ ...prev, [school]: review }));
     const id = `essay-${review.askedAt}`;
     setChat(prev => (prev.some(message => message.sourceMessageId === id) ? prev
-      : [...prev, { role: 'ai', channel: 'web', sourceMessageId: id, text: school ? `Feedback on your ${school} essay is ready.` : 'Feedback on your essay is ready.' }]));
+      : [...prev, { role: 'ai', channel: 'web', sourceMessageId: id, text: `Feedback on your ${school ? `${school} ` : ''}${degreeInfo(snapshotRef.current?.profile).doc === 'Essays' ? 'essay' : 'draft'} is ready.` }]));
   }, [waitFor]);
   const reviewFailed = useCallback((school, at, status, problem, refused) => {
     essayCallRef.current = null;
@@ -2363,6 +2427,7 @@ export default function App() {
   const choosing = useRef(false);
   const choosePlan = useCallback(async (key) => {
     if (choosing.current || !auth?.token) return false;
+    if (key === 'free' && plan !== 'free' && !window.confirm(sayIn(language, 'Go back to the Free plan? Your work is kept, but your story, essays and Community close.'))) return false;
     choosing.current = true;
     try {
       const res = await fetch('/api/choose-plan', {
@@ -2379,7 +2444,7 @@ export default function App() {
       showToast(error.message && !/fetch|network|load failed/i.test(error.message) ? error.message : 'The plan was not changed. Please try again.');
       return false;
     } finally { choosing.current = false; }
-  }, [auth?.token, followPlan, showToast]);
+  }, [auth?.token, followPlan, showToast, plan, language]);
   // Every plan button comes through here: a plan is chosen or asked for, and
   // anything else opens the contact window.
   const contactOrChoose = useCallback((target) => {
@@ -2416,7 +2481,7 @@ export default function App() {
       type: 'resume',
       source: cvFile ? 'Upload' : 'Simulation',
       status: 'Ready',
-      text,
+      text: withoutSourceMarkers(text),
       file: cvFile,
       linkedWorkflow: 'my_cv',
     });
@@ -2583,15 +2648,20 @@ export default function App() {
         </div>
       )}
 
-      {screen === 'candidate' && !loadFailed && saveStatus !== 'saved' && saveStatus !== 'saving' && (
+      {!loadFailed && (((screen === 'candidate' || screen === 'admin') && loginEnded) || (screen === 'candidate' && saveStatus !== 'saved' && saveStatus !== 'saving')) && (
         <div role="alert" style={{
           position: 'fixed', left: '50%', top: 12, transform: 'translateX(-50%)', zIndex: 9998, maxWidth: 'calc(100vw - 24px)',
           display: 'flex', alignItems: 'center', gap: 12, padding: '10px 16px', borderRadius: 10,
           background: '#fff1f1', border: '1px solid #f3b4b4', color: '#8f1d1d', fontSize: 14, fontWeight: 600,
           boxShadow: '0 12px 30px rgba(15,26,48,.18)', boxSizing: 'border-box',
         }}>
-          <span>{SAVE_PROBLEM[saveStatus]}</span>
-          {saveStatus === 'failed' && (
+          <span>{SAVE_PROBLEM[loginEnded ? 'signed-out' : saveStatus]}</span>
+          {(loginEnded || saveStatus === 'signed-out') && (
+            <button type="button" onClick={signInAgain} style={{ background: '#8f1d1d', color: '#fff', border: 'none', borderRadius: 8, padding: '6px 12px', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
+              Sign in
+            </button>
+          )}
+          {!loginEnded && saveStatus === 'failed' && (
             <button type="button" onClick={() => sessionSaver.flush()} style={{ background: '#8f1d1d', color: '#fff', border: 'none', borderRadius: 8, padding: '6px 12px', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
               Try now
             </button>

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import choosePlan from '../choose-plan.js';
 import { createManagedUser, createSessionToken, deleteUser, getUserById, ROLES } from '../../lib/db.js';
+import { listPlanRequests } from '../../lib/plan-requests.js';
 import { instantPlans } from '../../lib/instant-plans.js';
 
 async function choose(token, plan) {
@@ -11,9 +12,9 @@ async function choose(token, plan) {
   return { code, body };
 }
 
-test('plans open at once only on the test version', () => {
-  assert.equal(instantPlans({ VERCEL_ENV: 'production' }), false);
-  assert.equal(instantPlans({}), false);
+test('plans open at once unless that is switched off', () => {
+  assert.equal(instantPlans({ VERCEL_ENV: 'production' }), true);
+  assert.equal(instantPlans({}), true);
   assert.equal(instantPlans({ VERCEL_ENV: 'preview' }), true);
   assert.equal(instantPlans({ VERCEL_ENV: 'preview', INSTANT_PLANS: 'false' }), false);
 });
@@ -36,6 +37,10 @@ test('choosing a plan switches it on where allowed, and nowhere else', async () 
       assert.equal(body.plan, plan);
       assert.equal((await getUserById(user.id)).plan, plan);
     }
+    // Staff see each paid choice once, to arrange payment.
+    const listed = (await listPlanRequests()).filter((item) => item.userId === user.id);
+    assert.deepEqual(listed.map((item) => item.plan).sort(), ['ai', 'ai_strategy']);
+    assert.match(listed[0].message, /already switched on/);
     assert.equal((await choose(token, 'gold')).code, 400);
     assert.equal((await choose('', 'ai')).code, 401);
     assert.equal((await choose(await createSessionToken(staff.id), 'ai')).code, 403);

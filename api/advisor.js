@@ -25,6 +25,9 @@ import { turnLimits } from '../lib/turn-limits.js';
 import { createAnthropicClient } from '../lib/anthropic-client.js';
 import { checkNotice, NOTICE_SYSTEM } from '../lib/notice.js';
 import { goalState } from '../lib/goal.js';
+import { correctionReply } from '../lib/story-correction.js';
+import { fixedReply } from '../lib/fixed-turns.js';
+import { correctionBody } from '../lib/story-card.js';
 import { firstWorkQuestion, nextWorkQuestion, noCvStep, onNoCvPath, workField } from '../lib/first-visit.js';
 import { DEFERRED } from '../lib/deferred.js';
 import { freeAnalysisUsed, freeTrialBlock, hasPlan, journeyOn, noteFreeResult } from '../lib/plans.js';
@@ -674,9 +677,9 @@ const withoutCv = (data, message, messages) => onNoCvPath(data) && turnLimits(me
 async function answeredByCode(user, message, messages) {
   if (!journeyOn()) return false;
   const data = (await getUserData(user.id)) || {};
-  if (withoutCv(data, message, messages)) return true;
+  if (withoutCv(data, message, messages) || fixedReply(message, messages || [], data)) return true;
   if (hasPlan(user, 'ai') || isUndergradProfile(data.profile) || !(await freeAnalysisUsed(user, data))) return false;
-  if (turnLimits(message).kind === 'cv') return true;
+  if (turnLimits(message).kind === 'cv' || correctionBody(message)) return true;
   const asked = lastSaid(messages);
   if (message.includes('?') || message.length > 300 || isSchoolListRequest(message, asked)) return false;
   return !!workField(asked) || isIntakeQuestion(asked);
@@ -691,7 +694,7 @@ async function computedReply(state, message, candidateId, request, options) {
     // Never the first question again once the last one has been answered.
     const question = workField(lastSaid(state.messages))
       ? 'I could not work out a result from that. Add a fuller CV with the paperclip and I will try again.'
-      : `I read your CV, and I need one more thing. ${firstWorkQuestion()}`;
+      : `I read your CV, and I need one more thing. ${firstWorkQuestion(state.profile)}`;
     response = { ...response, raw: question, message: question };
   }
   if (isCvText(message)) response = keptSchoolsReply(response, state);
@@ -750,8 +753,31 @@ async function handler(req, res) {
   req.turnUser = candidateId;
   if (req.body?.action === 'cv_notice') return res.status(200).json({ notice: await cvNotice(aiUser, req.body) });
   const current = (await getUserData(candidateId).catch(() => null)) || {};
+  // Fixed questions and their answers, the same on every plan. A correction
+  // without a model is taken just below.
+  {
+    const state = mergeCandidateState({ body: req.body, frontendState: req.body?.candidateState, storedState: current });
+    const fixed = fixedReply(latestMessage, req.body?.messages || [], state, { corrections: !req.withoutModel });
+    if (fixed) {
+      const response = makeAdvisorResponse({ architecture: 'hybrid', agent: 'AdvisorAgent', raw: fixed.reply, statePatch: fixed.statePatch });
+      await persistStatePatch(candidateId, response, req.body);
+      await Promise.allSettled([
+        appendMessage(candidateId, { senderId: candidateId, senderRole: 'candidate', channel: 'advisor', text: String(latestMessage) }),
+        appendMessage(candidateId, { senderId: 'ai', senderRole: 'ai', text: fixed.reply }),
+      ]);
+      return res.status(200).json(response);
+    }
+  }
   if (req.withoutModel) {
     const merged = mergeCandidateState({ body: req.body, frontendState: req.body?.candidateState, storedState: current });
+    // A correction is saved and confirmed, on every plan.
+    if (correctionBody(latestMessage)) {
+      const fixed = correctionReply(latestMessage, req.body.messages, merged)
+        || { reply: 'I could not change your story with that. Tell me the old words and the new words.', statePatch: {} };
+      const response = makeAdvisorResponse({ architecture: 'hybrid', agent: 'AdvisorAgent', raw: fixed.reply, statePatch: fixed.statePatch });
+      await persistStatePatch(candidateId, response, req.body);
+      return res.status(200).json(response);
+    }
     // Scored afresh from what is known now. A list already made stays as it is.
     const state = { ...merged, message: latestMessage, scores: {}, profile: { ...merged.profile, computedOnly: true, ...(turnLimits(latestMessage).kind === 'cv' ? { notice: null } : {}) } };
     if (journeyOn() && withoutCv({ ...merged, profile: { ...current.profile, ...req.body.profile }, scores: current.scores, cvText: current.cvText }, latestMessage, req.body.messages)) {

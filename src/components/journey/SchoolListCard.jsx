@@ -1,7 +1,7 @@
 // The school list inside the chat: a short list by level, what each fit rests
 // on, one save button, and afterwards the chosen schools with their dates.
 import React, { useMemo, useState } from 'react';
-import { schoolRows, sharedReasons, shortNames, startingRows, visibleSchools, workOnLine } from '../../../lib/platform-view.js';
+import { APPROXIMATE_SOURCE, schoolRows, sharedReasons, shortNames, startingRows, visibleSchools, workOnLine } from '../../../lib/platform-view.js';
 import { excludedFrom, listMissesPlaces, placeOf, statedPlaces } from '../../../lib/exclusions.js';
 import { listForPlaces, placesKey, placesLabel } from '../../../lib/school-places.js';
 import { MIN_GENERATED_PROGRAMS } from '../../../lib/program-validation.js';
@@ -11,6 +11,7 @@ import { Due } from '../platform/SchoolsScreen.jsx';
 import { OkIcon } from '../platform/icons.jsx';
 import { undergradGradeNumber } from '../../../lib/undergrad-profile.js';
 import { SCHOOL_COLOURS } from '../../../lib/school-progress.js';
+import { hasTestScore } from '../../../lib/undergrad/level.js';
 
 const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
@@ -22,7 +23,7 @@ function Why({ row }) {
       {row.holds.length > 0 && <p><b>To work on</b>{row.holds.join('. ')}</p>}
       {row.explanation && <p dir="auto">{row.explanation}</p>}
       {row.money && <p dir="auto"><b>Money</b>{row.money}</p>}
-      {source && <p className="pj-source">{`Admit rate from ${typeof source === 'string' ? source : source.name || 'the school'}`}</p>}
+      {source && <p className="pj-source">{source === APPROXIMATE_SOURCE ? source : `Admit rate from ${typeof source === 'string' ? source : source.name || 'the school'}`}</p>}
       {row.unverified && <p className="pj-source">Official figures for this program are not verified yet.</p>}
     </div>
   );
@@ -36,16 +37,19 @@ export default function SchoolListCard({ programs, chosenSchools, profile, essay
   const confirmed = !!chosenSchools?.length;
   // Years before applying these are ideas: no levels, figures or due dates.
   const early = profile?.category === 'Undergraduate' && undergradGradeNumber(profile) !== null && undergradGradeNumber(profile) <= 10;
+  // Reach, target, likely and fit need an SAT or ACT score.
+  const byRate = profile?.category === 'Undergraduate' && !early && !hasTestScore(profile);
+  const student = profile?.category === 'Undergraduate' && !early && !byRate ? profile : null;
   const visible = useMemo(() => visibleSchools({ programs, chosen: chosenSchools, profile }), [programs, chosenSchools, profile]);
   const places = statedPlaces(profile);
   const where = places.length ? placesLabel(places) : '';
   const located = useMemo(() => new Map(visible.programs.map(program => [program.name, places.length ? placeOf(program, places) : 'inside'])), [visible, places.join()]);
   // What most schools still need is said once. What helps stays with each school.
   const { rows, holds } = useMemo(() => {
-    const all = schoolRows({ programs: visible.programs, chosen: visible.chosen, essays, dates: schoolDates(planner) });
+    const all = schoolRows({ programs: visible.programs, chosen: visible.chosen, essays, dates: schoolDates(planner), byRate, student });
     const read = sharedReasons(all);
     return { rows: read.rows.map((item, i) => ({ ...item, helps: all[i].helps })), holds: read.holds };
-  }, [visible, essays, planner]);
+  }, [visible, essays, planner, byRate, student]);
   const short = shortNames(rows.map(row => row.name));
   const at = row => located.get(row.name) || 'unknown';
 
@@ -157,7 +161,7 @@ export default function SchoolListCard({ programs, chosenSchools, profile, essay
               <button type="button" className={searched && !showOutside && !selected.length ? 'pj-btn pj-primary' : 'pj-link'} aria-expanded={showOutside} onClick={() => setShowOutside(value => !value)}>{showOutside ? 'Hide the others' : 'Show the others'}</button>
             </div>
           )}
-          {(listed.length > 0 || showOutside || selected.length > 0) && <p className="pj-caveat">{early ? 'Save the ones you like. You can change them any time.' : 'Pick 3 to 5. Fit is how well you match, not your chance of getting in.'}</p>}
+          {(listed.length > 0 || showOutside || selected.length > 0) && <p className="pj-caveat">{early ? 'Save the ones you like. You can change them any time.' : byRate ? 'Pick 3 to 5. Add an SAT or ACT score to see how you match.' : !rows.some(item => item.fit != null) ? 'Pick 3 to 5.' : 'Pick 3 to 5. Fit is how well you match, not your chance of getting in.'}</p>}
           {(selected.length > 0 || editing) && (
             <div className="pj-row pj-act">
               <button type="button" className="pj-btn pj-primary" disabled={busy || !selected.length} onClick={save}>{selected.length ? `Save ${count(selected.length, 'school')}` : 'Add at least one school'}</button>
@@ -170,7 +174,7 @@ export default function SchoolListCard({ programs, chosenSchools, profile, essay
           {!early && <p className="pj-caveat">Add your due dates. We’ll remind you a week before.</p>}
           <div className="pj-row">
             <button type="button" className="pj-link" data-change onClick={() => setEditing([...chosenSchools])}>Change</button>
-            {onEssays && <button type="button" className="pj-link" onClick={() => onEssays()}>{essaysLocked ? 'See example essay feedback' : 'Write an essay'}</button>}
+            {onEssays && !early && <button type="button" className="pj-link" onClick={() => onEssays()}>{essaysLocked ? 'See example essay feedback' : 'Write an essay'}</button>}
           </div>
         </>
       )}

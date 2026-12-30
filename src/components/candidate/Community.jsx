@@ -134,6 +134,7 @@ function CommunityLeftPanel({ groups, personalChats, selectedGroupId, onSelectGr
                 }}>
                   {chat.name}
                 </span>
+                {chat.unread && <small style={{ marginInlineStart: 'auto', fontWeight: 800, color: '#2f52e6' }}>New message</small>}
               </button>
             );
           })}
@@ -446,6 +447,18 @@ export default function Community(props) {
       };
       setMembers(data.members || []);
       setConnections(next);
+      // Private chats saved on the server, so both people see them after a reload.
+      setPersonalChats((current) => {
+        const found = (data.chats || []).map(({ id, unread }) => {
+          const member = (data.members || []).find((item) => String(item.id) === String(id));
+          const chatId = directMessageRoomId(authUser.id, id);
+          const initials = member?.initials || getInitials(member?.name);
+          return { id: chatId, name: initials, initials, type: 'personal', memberId: id, unread: unread && chatId !== openRoom.current };
+        });
+        // A chat just opened with nothing sent yet stays in the list.
+        const list = [...found, ...current.filter((chat) => !found.some((item) => item.id === chat.id))];
+        return JSON.stringify(list) === JSON.stringify(current) ? current : list;
+      });
       return next;
     } catch (error) {
       console.error('[Community] Could not load members:', error);
@@ -453,9 +466,21 @@ export default function Community(props) {
     }
   };
 
+  const openRoom = useRef(selectedGroupId);
+  openRoom.current = selectedGroupId;
+
+  // Looked at again now and then, so a new private message shows up.
   useEffect(() => {
-    if (authToken) loadMembers();
-  }, [authToken]);
+    if (!authToken || !authUser?.id) return undefined;
+    loadMembers();
+    const timer = window.setInterval(loadMembers, 20000);
+    return () => window.clearInterval(timer);
+  }, [authToken, authUser?.id]);
+
+  useEffect(() => {
+    setPersonalChats((current) => (current.some((chat) => chat.id === selectedGroupId && chat.unread)
+      ? current.map((chat) => (chat.id === selectedGroupId ? { ...chat, unread: false } : chat)) : current));
+  }, [selectedGroupId]);
 
   useEffect(() => {
     const selectedSchools = Array.isArray(chosenSchools) ? chosenSchools : [];
@@ -622,7 +647,7 @@ export default function Community(props) {
   if (newLook) {
     return (
       <CommunityScreen groups={groups} personalChats={personalChats} group={selectedGroup} messages={messages} members={members} connections={connections}
-        sending={sending} currentUser={authUser} onSelect={setSelectedGroupId} onSend={handleSendMessage} onMessage={handleOpenDM} onConnect={handleToggleConnection} setCandTab={setCandTab} />
+        sending={sending} currentUser={authUser} career={category === 'Personal Development'} onSelect={setSelectedGroupId} onSend={handleSendMessage} onMessage={handleOpenDM} onConnect={handleToggleConnection} setCandTab={setCandTab} />
     );
   }
 

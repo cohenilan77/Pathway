@@ -38,7 +38,7 @@ const AiAvatar = () => (
   </div>
 );
 
-export default function Advisor({ STEPS, stepIdx, chat, input, setInput, send, sendIdleCheckin, busy, scores, profile, setProfile, programs, setShowCvModal, setCandTab, narrative, setNarrative, tasks, completedTasks, setCompletedTasks, authUser, chosenSchools, setChosenSchools, reopenProgramSelection, confirmTargetSchools, cvText, essays, plan, undergrad, setUndergradTaskStatus, reminders, setReminders, openReminderId, setOpenReminderId, failedTurn, retryLastTurn, resumedQuestion, signOut, column, hint, onHint, savedAnswers, history, payment, result, actions, firstVisit, journey, planner, savePlanner }) {
+export default function Advisor({ STEPS, stepIdx, chat, input, setInput, send, sendIdleCheckin, busy, scores, profile, setProfile, programs, setShowCvModal, setCandTab, narrative, setNarrative, tasks, completedTasks, setCompletedTasks, authUser, chosenSchools, setChosenSchools, reopenProgramSelection, confirmTargetSchools, cvText, essays, plan, undergrad, setUndergradTaskStatus, reminders, setReminders, openReminderId, setOpenReminderId, failedTurn, retryLastTurn, resumedQuestion, signOut, column, hint, onHint, savedAnswers, history, payment, result, actions, firstVisit, journey, planner, savePlanner, strategy, narrativeText }) {
   const messagesEndRef = useRef(null);
   const chatScrollRef = useRef(null);
   const inputRef = useRef(null);
@@ -125,6 +125,7 @@ export default function Advisor({ STEPS, stepIdx, chat, input, setInput, send, s
         STEPS={STEPS} stepIdx={stepIdx} chat={chat} input={input} setInput={setInput} send={send}
         busy={busy} scores={scores} profile={profile} setProfile={setProfile} programs={programs} setShowCvModal={setShowCvModal}
         cvText={cvText} narrative={narrative} setNarrative={setNarrative}
+        strategy={strategy} narrativeText={narrativeText}
         chosenSchools={chosenSchools} setChosenSchools={setChosenSchools} confirmTargetSchools={confirmTargetSchools}
         setCandTab={setCandTab} plan={plan}
         authUser={authUser}

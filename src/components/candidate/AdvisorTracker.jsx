@@ -86,7 +86,7 @@ export default function AdvisorTracker({ tracker, name, reminders, now, onAsk, o
             <div className="pa-hd"><h3>{stepsTitle}</h3>{steps.openCount > 4 && <span>4 of {steps.openCount}</span>}</div>
             {steps.items.length
               ? <ul className="pa-steps">{steps.items.map(step => <Step key={step.id} step={step} reminders={reminders} now={now} student={student} onToggle={onToggle} onRemind={onRemind} onAsk={onAsk} />)}</ul>
-              : <p className="pa-mut pa-pad">Your steps appear here as you talk{name ? `, ${name}` : ''}.</p>}
+              : <p className="pa-mut pa-pad">Your steps appear here as you talk.</p>}
           </section>
         </div>
       )}

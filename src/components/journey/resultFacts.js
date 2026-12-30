@@ -19,6 +19,6 @@ export function mainInsight(notice, strengths, weak) {
   if (!strong && !gap) return null;
   return {
     headline: [strong && `Strongest so far: ${strong.label.toLowerCase()}.`, gap && `First gap: ${gap.label.toLowerCase()}.`].filter(Boolean).join(' '),
-    detail: [strong && `“${strong.quote}”`, gap?.detail && `${gap.detail.replace(/[.\s]+$/, '')}.`].filter(Boolean).join(' '),
+    detail: [strong && `“${strong.quote.replace(/[.\s]+$/, '')}”.`, gap?.detail && `${gap.detail.replace(/[.\s]+$/, '')}.`].filter(Boolean).join(' '),
   };
 }

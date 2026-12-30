@@ -1,10 +1,12 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { TELEGRAM_ENABLED, WHATSAPP_ENABLED } from '../../lib/messagingFlags.js';
 import WhatsAppOptIn from './WhatsAppOptIn';
 import TelegramOptIn from './TelegramOptIn';
 import PlanCards from './PlanCards.jsx';
 import SettingsScreen from '../journey/SettingsScreen.jsx';
 import { useNewLook } from '../journey/shellContext.js';
+import { testScoreFields, testScoreText } from '../../../lib/profile-facts.js';
+import { GRADUATE_DEGREE_PROMPT } from '../../../lib/candidate-stage-flow.js';
 
 const CATEGORIES = [
   { key: 'Undergraduate', label: 'Undergraduate', desc: 'Bachelor\'s degree programs' },
@@ -13,21 +15,33 @@ const CATEGORIES = [
   { key: 'Personal Development', label: 'Personal Development', desc: 'Career change, professional upskilling, or non-degree path' },
 ];
 
-export default function Settings({ profile, plan, instantPlans, setShowContactModal, resetSession, signOut, showToast, authUser, authToken, requiresOAuthDetails, saveUserDetails, saveProfileFields, updateAuthUser, setCandTab, setProfile, planRequest }) {
+export default function Settings({ profile, plan, instantPlans, setShowContactModal, resetSession, signOut, showToast, authUser, authToken, requiresOAuthDetails, saveUserDetails, saveProfileFields, updateAuthUser, setCandTab, setProfile, setChat, planRequest }) {
   const newLook = useNewLook();
-  const [form, setForm] = useState({
+  const held = {
     degree: profile?.degree || '',
     gpa: profile?.gpa || '',
-    gmat: profile?.gmat || '',
-  });
+    gmat: testScoreText(profile || {}),
+  };
+  const [form, setForm] = useState(held);
   const [savedForm, setSavedForm] = useState(form);
+  // The profile can arrive, or change in the chat, while this is open. Boxes not
+  // edited here follow it.
+  useEffect(() => {
+    setForm(prev => Object.fromEntries(Object.entries(held).map(([key, value]) => [key, prev[key] === savedForm[key] ? value : prev[key]])));
+    setSavedForm(held);
+  }, [held.degree, held.gpa, held.gmat]);
   const [savingDetails, setSavingDetails] = useState(false);
   const [passwordForm, setPasswordForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
   const [savingPassword, setSavingPassword] = useState(false);
 
   const handleSetCategory = (cat) => {
     if (setProfile) {
-      setProfile(prev => ({ ...(prev || {}), category: cat }));
+      // The old degree does not carry over. Graduates are asked for theirs.
+      const degree = { 'Postgraduate / Doctoral': 'PhD', 'Personal Development': 'Personal Development' }[cat] || '';
+      setProfile(prev => ({ ...(prev || {}), category: cat, degree }));
+      setForm(prev => ({ ...prev, degree }));
+      setSavedForm(prev => ({ ...prev, degree }));
+      if (cat === 'Graduate') setChat?.(prev => (prev.at(-1)?.text === GRADUATE_DEGREE_PROMPT ? prev : [...prev, { role: 'ai', channel: 'web', text: GRADUATE_DEGREE_PROMPT }]));
       showToast(`Journey set to ${cat}.`);
     }
   };
@@ -68,7 +82,11 @@ export default function Settings({ profile, plan, instantPlans, setShowContactMo
       const changed = Object.fromEntries(Object.entries(form)
         .map(([key, value]) => [key, String(value).trim()])
         .filter(([key, value]) => value !== String(savedForm[key]).trim()));
-      if (Object.keys(changed).length) await saveProfileFields(changed);
+      // The test score is saved under the name of its test.
+      if ('gmat' in changed) {
+        const { gmat, ...rest } = changed;
+        await saveProfileFields({ ...rest, ...testScoreFields(gmat, profile || {}) });
+      } else if (Object.keys(changed).length) await saveProfileFields(changed);
       setSavedForm(form);
       showToast('Changes saved.');
     } catch (err) {

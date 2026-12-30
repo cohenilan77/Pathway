@@ -141,3 +141,14 @@ test('a suspended account is signed out, and the refusal says so in a form the s
   assert.equal(status, 401);
   assert.equal(body.refused, 'signed_out');
 });
+
+test('a used free account can correct a fact, and it is saved', async (t) => {
+  const { user, token } = await person(t, { profile: { ...profile, teamSize: '8' }, scores, programs });
+  calls = 0;
+  const { body } = await say(token, 'Correct this: my team was 20', { profile: { ...profile, teamSize: '8' }, candidateState: { profile: { ...profile, teamSize: '8' } } });
+  assert.match(body.raw, /^Updated: my team was 20\./);
+  assert.match(String((await getUserData(user.id)).profile.teamSize), /20/);
+  const unclear = await say(token, 'Correct this: it is wrong');
+  assert.match(unclear.body.raw, /could not change/);
+  assert.equal(calls, 0);
+});

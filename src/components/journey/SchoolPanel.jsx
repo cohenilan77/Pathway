@@ -1,18 +1,21 @@
 // One school beside the chat: what is done, what is next, and its date.
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { dateChange, dateReminder, reminderForDate } from '../../../lib/planner.js';
 import { removeReminder } from '../../../lib/reminders.js';
+import { degreeInfo } from '../../../lib/degrees.js';
 import { peopleChange, sentChange } from '../../../lib/school-progress.js';
 import { formatDue } from '../../../lib/platform-view.js';
 import { Due } from '../platform/SchoolsScreen.jsx';
 import { OkIcon } from '../platform/icons.jsx';
+import { intoView } from '../../lib/intoView.js';
 
 const day = value => String(formatDue(value) || '').replace(/ \d{4}$/, '');
 
-export default function SchoolPanel({ item, name, fileName, locked, planner, savePlanner, reminders, setReminders, showToast, onCv, onTest, onStory, onEssay, onPlan, onClose, onChange }) {
+export default function SchoolPanel({ profile, item, name, fileName, locked, planner, savePlanner, reminders, setReminders, showToast, onCv, onTest, onStory, onEssay, onPlan, onClose, onChange }) {
   const closeRef = useRef(null);
   useEffect(() => { closeRef.current?.focus({ preventScroll: true }); }, [item.school]);
   const { school } = item;
+  const [asking, setAsking] = useState('');
 
   const saveDate = async (_, value, previous) => {
     if (!item.sent) setReminders(items => reminderForDate(items, school, value || null, previous));
@@ -28,13 +31,17 @@ export default function SchoolPanel({ item, name, fileName, locked, planner, sav
     return tick(sentChange(school, !item.sent));
   };
 
+  const unwritten = item.parts.find(part => part.id === 'essay')?.note === 'Not started';
+
+  // The main document and who vouches go by their names for this degree.
+  const degree = degreeInfo(profile);
   const rows = {
     cv: { title: 'CV', note: part => (part.done ? <span translate="no">{fileName || 'cv'}</span> : 'Add it once, for every school'), run: onCv },
-    test: { title: 'Tests', note: part => (part.done ? 'All done' : 'SAT, ACT or English, if this school asks'), run: onTest },
+    test: { title: 'Tests', note: part => (part.done ? part.note : 'SAT, ACT or English, if this school asks'), run: onTest },
     story: { title: 'Your story', note: part => (part.done ? 'Shared by all your schools' : locked ? 'Opens with the AI plan' : 'Why you, and why now'), run: locked ? onPlan : onStory, lock: locked },
-    essay: { title: 'Essay', note: part => (locked ? 'Opens with the AI plan' : part.note), run: onEssay, lock: locked },
-    people: { title: 'Recommenders', note: part => (part.done ? 'Everyone said yes' : 'Tap when everyone has said yes'), run: () => tick(peopleChange(school, !item.parts.find(part => part.id === 'people').done)), tick: true },
-    sent: { title: 'Send it', note: part => (part.done ? (day(part.date) ? `Sent on ${day(part.date)}` : 'Sent') : 'Tap when your application is in'), run: send, tick: true },
+    essay: { title: degree.doc || 'Essays', note: part => (locked ? 'Opens with the AI plan' : part.note), run: onEssay, lock: locked },
+    people: { title: degree.people || 'Recommenders', note: part => (part.done ? 'Everyone said yes' : 'Tap when everyone has said yes'), run: () => tick(peopleChange(school, !item.parts.find(part => part.id === 'people').done)), tick: true },
+    sent: { title: 'Send it', note: part => (part.done ? (day(part.date) ? `Sent on ${day(part.date)}` : 'Sent') : 'Tap when your application is in'), run: () => (!item.sent && unwritten ? setAsking(school) : send()), tick: true },
   };
 
   return (
@@ -59,6 +66,13 @@ export default function SchoolPanel({ item, name, fileName, locked, planner, sav
             </button>
           );
         })}
+        {asking === school && !item.sent && (
+          <div className="pj-row" ref={intoView} role="alert">
+            <p>{degree.doc === 'Essays' ? 'Your essay is not written yet. Mark it as sent anyway?' : 'Your main document is not written here yet. Mark it as sent anyway?'}</p>
+            <button type="button" className="pj-btn" onClick={() => { setAsking(''); send(); }}>Mark as sent</button>
+            <button type="button" className="pj-link" onClick={() => setAsking('')}>Cancel</button>
+          </div>
+        )}
         <button type="button" className="pj-link" onClick={onChange}>Change my schools</button>
       </div>
     </aside>

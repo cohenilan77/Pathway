@@ -2,6 +2,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import EssaysScreen from '../platform/EssaysScreen.jsx';
 import WorkCard from './WorkCard.jsx';
+import { degreeInfo } from '../../../lib/degrees.js';
 import EssayExample from './EssayExample.jsx';
 import NoteCards from './NoteCards.jsx';
 import { essayNotes, acceptNote, undoNote, withDone } from '../../../lib/essay-notes.js';
@@ -39,17 +40,20 @@ export default function EssaySheet(props) {
 
   const status = locked ? '' : saveStatus === 'saved' ? 'Saved' : saveStatus === 'saving' ? 'Saving…' : 'Not saved yet. Your text is kept on this device.';
   const frame = dock ? { className: 'pj-sheet pj-dock pp', role: 'region', 'data-colour': colour } : { className: 'pj-sheet pp', role: 'dialog' };
+  // The document is named for the degree: an essay, a statement or a proposal.
+  const { doc } = degreeInfo(props.profile);
+  const piece = doc === 'Essays' ? 'essay' : doc.toLowerCase();
   const head = dock ? (
     <header className="pj-dock-head">
       {onBack && <button type="button" className="pj-x" aria-label="Back to the school" onClick={onBack}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button>}
-      <h2>{dockName ? <><span translate="no">{dockName}</span>{' '}<span>essay</span></> : 'Essays'}</h2>
+      <h2>{dockName ? <><span translate="no">{dockName}</span>{' '}<span>{piece}</span></> : doc}</h2>
       {dockDays != null && <span className="pj-pill">{`${dockDays} day${dockDays === 1 ? '' : 's'}`}</span>}
       <span className="pj-dock-status" role="status" data-calm={/^(saved|saving)$/.test(saveStatus) || undefined}>{status}</span>
       <button ref={closeRef} type="button" className="pj-x" aria-label="Close" onClick={onClose}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
     </header>
   ) : (
     <header className="pj-sheet-head">
-      <h2>Essays</h2>
+      <h2>{doc}</h2>
       <span role="status">{status}</span>
       <button ref={closeRef} type="button" className="pj-btn" onClick={onClose}>Close</button>
     </header>
@@ -90,7 +94,7 @@ export default function EssaySheet(props) {
           <EssayExample />
           <p>{`AI plan: ${ai.price} ${ai.priceSuffix}, ${ai.period}.`}</p>
           {planRequest && <p role="status">{requestLine(planRequest)}</p>}
-          <div className="pp-row"><button type="button" className="pp-btn pp-primary" onClick={planRequest ? onClose : props.instantPlans ? () => props.choosePlan('ai') : onPlan}>{planRequest ? 'Back to the chat' : props.instantPlans ? 'Choose AI plan' : 'Request AI plan'}</button></div>
+          <div className="pp-row"><button type="button" className="pp-btn pp-primary" onClick={planRequest ? onClose : onPlan}>{planRequest ? 'Back to the chat' : props.instantPlans ? 'Choose AI plan' : 'Request AI plan'}</button></div>
         </div>
       </section>
     );
@@ -136,7 +140,7 @@ export default function EssaySheet(props) {
           </div>
         </div>
       )}
-      <EssaysScreen {...props} setEssayText={setDraft} sheet dock={dock} busy={false} analyzeEssay={reviewInChat} reviewError={null} noteIndex={openIndex} onSelectNote={setNoteIndex} noteCard={null}
+      <EssaysScreen docName={piece} {...props} setEssayText={setDraft} sheet dock={dock} busy={false} analyzeEssay={reviewInChat} reviewError={null} noteIndex={openIndex} onSelectNote={setNoteIndex} noteCard={null}
         work={waiting && (
           <WorkCard work={{ kind: 'essay', ...waiting }} onRetry={reviewInChat} onRestart={() => reviewInChat({ again: true })} onStop={stopReview} onSignIn={props.signOut} onContact={() => props.setShowContactModal(true)} />
         )}
