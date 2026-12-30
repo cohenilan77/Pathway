@@ -69,7 +69,11 @@ test('delivery errors invalidate the token and allow retry', async () => {
 });
 
 test('Google-only admin can establish a password without changing role', async () => {
-  const user = await db.findOrCreateOAuthUser({ email: db.SUPER_ADMIN_EMAIL, name: 'Admin', provider: 'google' });
+    // A Google-only owner account from before that route was closed to the owner address.
+  const google = await db.findOrCreateOAuthUser({ email: 'legacy-owner@example.test', name: 'Admin', provider: 'google' });
+  const user = { ...google, email: db.SUPER_ADMIN_EMAIL };
+  await getStore().set(`user:${user.id}`, user);
+  await getStore().set(`user:byEmail:${user.email}`, user.id);
   await db.updateManagedUser(user.id, { role: 'admin' });
   let token;
   await requestPasswordReset(user.email, async message => { token = message.token; });

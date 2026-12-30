@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState, useContext } from 'react';
 import CommunityScreen from '../journey/CommunityScreen.jsx';
 import { JourneyContext, useNewLook } from '../journey/shellContext.js';
-import { directMessageRoomId, programName, slugify } from '../../lib/communityGroups.js';
+import { communityGrade, directMessageRoomId, programName, slugify } from '../../lib/communityGroups.js';
 
 function getInitials(name = '') {
   const parts = String(name).trim().split(/\s+/).filter(Boolean);
@@ -197,7 +197,7 @@ function CommunityFeed({ groupId, group, messages, onSendMessage, sending, curre
           {isDirect ? '💬 ' : journey ? '' : '📚 '}{group.name}
         </div>
         <div style={{ fontSize: '12.5px', color: '#5a6a8f', fontWeight: 600, marginTop: 4 }}>
-          {isDirect ? 'Private conversation' : `${group.memberCount} candidates in the community`}
+          {isDirect ? 'Private conversation' : `${group.memberCount} ${group.memberCount === 1 ? 'candidate' : 'candidates'} you can connect with`}
         </div>
       </header>
 
@@ -224,7 +224,7 @@ function CommunityFeed({ groupId, group, messages, onSendMessage, sending, curre
               alignSelf: ownMessage ? 'flex-end' : 'flex-start',
               maxWidth: '82%',
             }}>
-              <Avatar id={msg.userId} name={msg.userName || 'User'} size={30} />
+              <Avatar id={msg.userId} name={msg.userName || 'User'} initials={isDirect ? msg.userName : undefined} size={30} />
               <div style={{ minWidth: 0, textAlign: ownMessage ? 'right' : 'left' }}>
                 <div style={{ marginBottom: 4, display: 'flex', flexDirection: ownMessage ? 'row-reverse' : 'row', gap: 7, alignItems: 'center' }}>
                   <span style={{ fontSize: '12px', fontWeight: 800, color: '#111a33' }}>
@@ -315,7 +315,7 @@ function CommunityFeed({ groupId, group, messages, onSendMessage, sending, curre
   );
 }
 
-function CommunityMembers({ members, connectedIds, onToggleConnection, onOpenDM, loading, className }) {
+function CommunityMembers({ members, connections, onToggleConnection, onOpenDM, loading, className }) {
   return (
     <aside className={className} style={{
       width: 248,
@@ -338,10 +338,14 @@ function CommunityMembers({ members, connectedIds, onToggleConnection, onOpenDM,
       <div style={{ flex: 1, overflowY: 'auto', padding: 11 }}>
         {members.length === 0 ? (
           <div style={{ padding: '34px 13px', textAlign: 'center', fontSize: '13.5px', color: '#5a6a8f', lineHeight: 1.6 }}>
-            Other candidates will appear here when they join.
+            Candidates who share a school with you, and your partners, appear here.
           </div>
         ) : members.map((member) => {
-          const connected = connectedIds.has(String(member.id));
+          const key = String(member.id);
+          const partner = connections.partners.includes(key);
+          const invited = !partner && connections.received.includes(key);
+          const requested = !partner && !invited && connections.sent.includes(key);
+          const connected = partner || requested;
           return (
             <div key={member.id} style={{
               marginBottom: 11,
@@ -356,9 +360,6 @@ function CommunityMembers({ members, connectedIds, onToggleConnection, onOpenDM,
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: '15px', fontWeight: 850, color: '#16233f', letterSpacing: '.2px' }}>
                     {member.initials || getInitials(member.name)}
-                  </div>
-                  <div style={{ fontSize: '12.5px', color: '#5a6a8f', marginTop: 3, lineHeight: 1.3 }}>
-                    📍 {member.residency || 'Residence not provided'}
                   </div>
                 </div>
               </div>
@@ -395,7 +396,7 @@ function CommunityMembers({ members, connectedIds, onToggleConnection, onOpenDM,
                     transition: 'all .15s ease',
                   }}
                 >
-                  {connected ? '✓ Partner' : '+ Connect'}
+                  {partner ? '✓ Partner' : invited ? 'Accept' : requested ? 'Requested' : '+ Connect'}
                 </button>
               </div>
             </div>
@@ -422,7 +423,7 @@ export default function Community(props) {
   const [selectedGroupId, setSelectedGroupId] = useState(null);
   const [messages, setMessages] = useState([]);
   const [members, setMembers] = useState([]);
-  const [connectedIds, setConnectedIds] = useState(() => new Set());
+  const [connections, setConnections] = useState({ partners: [], sent: [], received: [], canMessage: [] });
   const [sending, setSending] = useState(false);
   const [mobilePanel, setMobilePanel] = useState('feed');
 
@@ -430,25 +431,30 @@ export default function Community(props) {
     || personalChats.find((chat) => chat.id === selectedGroupId)
     || null;
 
+  const loadMembers = async () => {
+    try {
+      const response = await fetch('/api/community-members', {
+        headers: { Authorization: `Bearer ${authToken}` },
+      });
+      if (!response.ok) throw new Error(`Members request failed (${response.status})`);
+      const data = await response.json();
+      const next = {
+        partners: data.partners || [],
+        sent: data.sent || [],
+        received: data.received || [],
+        canMessage: data.canMessage || [],
+      };
+      setMembers(data.members || []);
+      setConnections(next);
+      return next;
+    } catch (error) {
+      console.error('[Community] Could not load members:', error);
+      return null;
+    }
+  };
+
   useEffect(() => {
-    if (!authToken) return undefined;
-    let cancelled = false;
-
-    const fetchMembers = async () => {
-      try {
-        const response = await fetch('/api/community-members', {
-          headers: { Authorization: `Bearer ${authToken}` },
-        });
-        if (!response.ok) throw new Error(`Members request failed (${response.status})`);
-        const data = await response.json();
-        if (!cancelled) setMembers(data.members || []);
-      } catch (error) {
-        console.error('[Community] Could not load members:', error);
-      }
-    };
-
-    fetchMembers();
-    return () => { cancelled = true; };
+    if (authToken) loadMembers();
   }, [authToken]);
 
   useEffect(() => {
@@ -539,9 +545,15 @@ export default function Community(props) {
     }
   };
 
-  const handleOpenDM = (memberId) => {
+  const handleOpenDM = async (memberId) => {
     const member = members.find((item) => String(item.id) === String(memberId));
     if (!member || !authUser?.id) return;
+    const key = String(memberId);
+    // They may have connected since the list was loaded, so look again first.
+    if (!connections.canMessage.includes(key) && !(await loadMembers())?.canMessage.includes(key)) {
+      showToast('You can message each other once you have both pressed Connect.');
+      return;
+    }
 
     const chatId = directMessageRoomId(authUser.id, member.id);
     setPersonalChats((current) => current.some((chat) => chat.id === chatId) ? current : [
@@ -559,13 +571,9 @@ export default function Community(props) {
 
   const handleToggleConnection = async (memberId) => {
     const key = String(memberId);
-    const wasConnected = connectedIds.has(key);
-    setConnectedIds((current) => {
-      const next = new Set(current);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
+    // "Accept" sends a request back, which makes the two partners.
+    const remove = connections.partners.includes(key)
+      || (connections.sent.includes(key) && !connections.received.includes(key));
 
     try {
       await fetch('/api/community-friends', {
@@ -574,8 +582,9 @@ export default function Community(props) {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${authToken}`,
         },
-        body: JSON.stringify({ action: wasConnected ? 'remove' : 'send', otherUserId: memberId }),
+        body: JSON.stringify({ action: remove ? 'remove' : 'send', otherUserId: memberId }),
       });
+      await loadMembers();
     } catch (error) {
       console.warn('[Community] Connection preference was not persisted:', error);
     }
@@ -599,7 +608,7 @@ export default function Community(props) {
     );
   }
 
-  if (category === 'Undergraduate' && !['11th', '12th'].includes(profile?.grade)) {
+  if (category === 'Undergraduate' && !communityGrade(profile?.grade)) {
     return (
       <div style={{ flex: 1, minHeight: 0, padding: '24px 28px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 10, background: '#f2f6ff' }}>
         <div style={{ fontSize: '16px', fontWeight: 850, color: '#16233f' }}>Community available for grades 11–12</div>
@@ -612,7 +621,7 @@ export default function Community(props) {
 
   if (newLook) {
     return (
-      <CommunityScreen groups={groups} personalChats={personalChats} group={selectedGroup} messages={messages} members={members} connectedIds={connectedIds}
+      <CommunityScreen groups={groups} personalChats={personalChats} group={selectedGroup} messages={messages} members={members} connections={connections}
         sending={sending} currentUser={authUser} onSelect={setSelectedGroupId} onSend={handleSendMessage} onMessage={handleOpenDM} onConnect={handleToggleConnection} setCandTab={setCandTab} />
     );
   }
@@ -649,7 +658,7 @@ export default function Community(props) {
         <CommunityMembers
           className="pw-community-panel-members"
           members={members}
-          connectedIds={connectedIds}
+          connections={connections}
           onToggleConnection={handleToggleConnection}
           onOpenDM={handleOpenDM}
           loading={sending}

@@ -5,6 +5,8 @@ import { keepStaffEdits } from '../lib/staff-edits.js';
 import { mergeSession, mergeChat } from '../lib/session-merge.js';
 import { keepsWork, rememberFreeTrial } from '../lib/plans.js';
 import { withSessionLock } from '../lib/session-lock.js';
+import { cleanSessionData } from '../lib/safe-text.js';
+import { keptCvFile } from '../lib/cv-files.js';
 import { normalizeProgramList } from '../lib/program-normalizer.js';
 import { getCandidateClock } from '../lib/candidate-clock.js';
 import { getUserAssignments } from '../lib/assignments.js';
@@ -169,6 +171,8 @@ async function writeSession(user, userId, body, translated) {
   const current = (await getUserData(userId)) || {};
   if (partial && !reset && isReplaced(current, sessionId)) return { ok: true, stale: true };
 
+  // Where a stored file is, is decided by the server, not the browser.
+  if ('cvFile' in translated) translated = { ...translated, cvFile: keptCvFile(userId, translated.cvFile, current.cvFile) };
   const merging = partial && !reset;
   let next = translated;
   if (merging) {
@@ -208,7 +212,7 @@ async function writeSession(user, userId, body, translated) {
     stateVersion: merged.stateVersion,
     ...(body.drafts ? { draftVersions: Object.fromEntries(Object.keys(body.drafts).map((key) => [key, merged.draftVersions?.[key] || 0])) } : {}),
     chatVersion: merged.chatVersion,
-    ...(behind ? { latest: merged } : {}),
+    ...(behind ? { latest: cleanSessionData(merged) } : {}),
     ...(staffUpdates ? { staffUpdates, staffEdits: merged.staffEdits } : {}),
   };
 }
@@ -242,7 +246,7 @@ async function handleSession(req, res) {
       return;
     }
     let data = await getUserData(userId);
-    if (data?.programs) data.programs = normalizeProgramList(data.programs);
+    if (data?.programs) data.programs = normalizeProgramList(cleanSessionData({ programs: data.programs }).programs);
     data = await backfillUndergradScoresIfStale(userId, data);
 
     // Load journey information
@@ -272,7 +276,7 @@ async function handleSession(req, res) {
     ]);
     res.status(200).json({
       user: publicUser(user),
-      data,
+      data: cleanSessionData(data),
       planRequest,
       instantPlans: instantPlans(),
       strategist: consultant?.name || '',
@@ -297,7 +301,8 @@ async function handleSession(req, res) {
       res.status(403).json({ error: 'This account has been suspended.' });
       return;
     }
-    res.status(200).json(await saveSession(user, userId, req.body || {}));
+    const body = req.body || {};
+    res.status(200).json(await saveSession(user, userId, { ...body, data: cleanSessionData(body.data) }));
     return;
   }
 

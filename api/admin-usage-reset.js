@@ -1,4 +1,4 @@
-import { getActor } from '../lib/admin.js';
+import { getActor, refuseActor } from '../lib/admin.js';
 import { ROLES } from '../lib/db.js';
 import { getStore } from '../lib/store.js';
 
@@ -10,7 +10,7 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
   const actor = await getActor(req);
-  if (!actor) return res.status(401).json({ error: 'Unauthorized.' });
+  if (!actor) return refuseActor(req, res);
   if (actor.role !== ROLES.admin) return res.status(403).json({ error: 'Forbidden.' });
 
   const store = getStore();

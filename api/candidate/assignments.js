@@ -2,7 +2,7 @@
 // List and manage assignments for the current candidate
 
 import { getUserIdByToken, getUserById } from '../../lib/db.js';
-import { getUserAssignments, getUserAssignmentsByStatus, updateAssignmentStatus } from '../../lib/assignments.js';
+import { getAssignment, getUserAssignments, getUserAssignmentsByStatus, updateAssignmentStatus } from '../../lib/assignments.js';
 
 function getToken(req) {
   const header = req.headers.authorization || '';
@@ -58,7 +58,9 @@ export default async function handler(req, res) {
         return;
       }
 
-      const updated = await updateAssignmentStatus(assignmentId, status);
+      // Someone else's assignment is answered the same way as a missing one.
+      const own = (await getAssignment(assignmentId))?.userId === userId;
+      const updated = own ? await updateAssignmentStatus(assignmentId, status) : null;
       if (!updated) {
         res.status(404).json({ error: 'Assignment not found' });
         return;

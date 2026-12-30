@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { MICROSOFT_OFF_MESSAGE, MICROSOFT_SIGN_IN_ENABLED } from '../lib/sign-in-flags.js';
 
 const PROVIDERS = {
   google: {
@@ -45,6 +46,11 @@ export default async function handler(req, res) {
   const config = PROVIDERS[provider];
   if (!config) {
     res.status(400).json({ error: 'Unknown OAuth provider.' });
+    return;
+  }
+  if (provider === 'microsoft' && !MICROSOFT_SIGN_IN_ENABLED) {
+    res.writeHead(302, { Location: `/?oauth_error=${encodeURIComponent(MICROSOFT_OFF_MESSAGE)}` });
+    res.end();
     return;
   }
   const { value: clientId, name: clientIdEnv } = readEnv(config.clientIdEnv);

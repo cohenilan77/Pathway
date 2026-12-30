@@ -2,6 +2,7 @@
 // Handles the mandatory first-login form submission
 
 import { getUserIdByToken, getUserById, updateUserDetails } from '../../lib/db.js';
+import { userFieldError } from '../../lib/safe-text.js';
 import { initializeCandidateClock } from '../../lib/candidate-clock.js';
 import { JOURNEY_TYPES, JOURNEY_LABELS } from '../../lib/candidate-journey.js';
 
@@ -13,6 +14,12 @@ function getToken(req) {
 
 function validateSetupData(data) {
   const errors = [];
+  const invalid = userFieldError({
+    name: data.fullName, residency: data.countryOfResidence, email: data.contactEmail,
+    age: data.age, phone: data.phone, linkedin: data.linkedin,
+  });
+  if (invalid) return [invalid];
+  if (data.timezone != null && typeof data.timezone !== 'string') return ['Timezone is required'];
 
   if (!data.fullName || !String(data.fullName).trim()) {
     errors.push('Full name is required');
@@ -127,9 +134,6 @@ export default async function handler(req, res) {
     });
   } catch (error) {
     console.error('First-login setup error:', error);
-    res.status(500).json({
-      error: 'Failed to complete setup',
-      details: error.message,
-    });
+    res.status(500).json({ error: 'Failed to complete setup' });
   }
 }

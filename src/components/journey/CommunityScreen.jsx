@@ -14,7 +14,7 @@ const colourOf = id => SCHOOL_COLOURS[[...String(id)].reduce((sum, char) => sum 
 const Face = ({ id, text }) => <i className="pj-face" data-colour={colourOf(id)} aria-hidden="true" translate="no">{text}</i>;
 const people = n => (n ? `${n} ${n === 1 ? 'person' : 'people'} in the community` : 'You are the first one here');
 
-export default function CommunityScreen({ groups, personalChats, group, messages, members, connectedIds, sending, currentUser, onSelect, onSend, onMessage, onConnect, setCandTab }) {
+export default function CommunityScreen({ groups, personalChats, group, messages, members, connections, sending, currentUser, onSelect, onSend, onMessage, onConnect, setCandTab }) {
   const { colours = {}, names = {} } = useContext(JourneyContext) || {};
   const [text, setText] = useState('');
   const [showPeople, setShowPeople] = useState(false);
@@ -111,15 +111,19 @@ export default function CommunityScreen({ groups, personalChats, group, messages
           <h2>People</h2>
           <ul>
             {members.map((member) => {
-              const on = connectedIds.has(String(member.id));
+              const key = String(member.id);
+              const partner = connections.partners.includes(key);
+              const invited = !partner && connections.received.includes(key);
+              const asked = !partner && !invited && connections.sent.includes(key);
+              const link = partner ? 'Connected' : invited ? 'Accept' : asked ? 'Asked' : 'Connect';
               const initials = member.initials || initialsOf(member.name);
               return (
                 <li key={member.id}>
                   <Face id={member.id} text={initials} />
                   <span><b translate="no">{initials}</b>{member.residency && <small translate="no">{member.residency}</small>}</span>
                   <div>
-                    <button type="button" aria-label={`Message ${initials}`} disabled={sending} onClick={() => { onMessage(member.id); setShowPeople(false); }}>Message</button>
-                    <button type="button" aria-label={`${on ? 'Connected to' : 'Connect with'} ${initials}`} aria-pressed={on} onClick={() => onConnect(member.id)}>{on ? 'Connected' : 'Connect'}</button>
+                    <button type="button" aria-label={`Message ${initials}`} disabled={sending} data-later={!connections.canMessage.includes(key) || undefined} onClick={() => { onMessage(member.id); setShowPeople(false); }}>Message</button>
+                    <button type="button" aria-label={`${link}: ${initials}`} aria-pressed={partner || asked} onClick={() => onConnect(member.id)}>{link}</button>
                   </div>
                 </li>
               );

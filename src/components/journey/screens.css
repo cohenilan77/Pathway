@@ -192,3 +192,4 @@
 .pjb .pj-drawer .ok .pa-dot { background-color:#17161f; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 10.5l3 3 6-7'/%3E%3C/svg%3E"); }
 .pjb .pj-drawer .pa-when button { min-height:44px; border:2px solid var(--ink); background:#fff; } .pjb .pj-drawer .pa-when button:hover, .pjb .pj-drawer .pa-bellbtn:hover { background:var(--fill,#f2f2f5); }
 @media (max-width:860px) { .pjb .pj-drawer.pa-root { border-radius:0; } }
+.pjb .pj-people li > div button[data-later] { color:var(--mid); }

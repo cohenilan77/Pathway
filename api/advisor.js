@@ -37,6 +37,7 @@ import { normalizeProfileFacts } from '../lib/profile-facts.js';
 import { scoreCandidateKPIs } from '../lib/kpi-engine.js';
 import { isUndergradProfile, recomputeUndergradScores } from '../lib/undergrad/recompute-scores.js';
 import { PROGRAM_GENERATION_FAILURE_REPLY, validateProgramList } from '../lib/program-validation.js';
+import { publicMessage } from '../lib/user-error.js';
 
 // The specialist (e.g. MatchingAgent) computes the authoritative fresh
 // programs/chosenSchools; the AdvisorAgent continuation call that follows is
@@ -954,7 +955,7 @@ async function handler(req, res) {
       latencyMs: Date.now() - startedAt,
       detail: error.message || 'Unknown specialist failure.',
     }).catch(() => {});
-    if (!architecture.fallbackToLegacy) return res.status(500).json({ error: 'Hybrid advisor failed.', detail: error.message });
+    if (!architecture.fallbackToLegacy) return res.status(500).json({ error: publicMessage(error, 'Hybrid advisor failed.') });
     const fallbackState = candidateId ? (await getUserData(candidateId).catch(() => ({}))) : {};
     const effectiveFallbackState = forTurn(mergeCandidateState({ body: req.body, frontendState: req.body?.candidateState, storedState: fallbackState }), latestMessage);
     const fallback = await invokeAdvisor(req, true, effectiveFallbackState);
@@ -967,7 +968,6 @@ async function handler(req, res) {
         finalAgent: 'LegacyAdvisor',
         synthesisAgent: null,
         fallbackUsed: true,
-        hybridError: error.message,
         latencyMs: Date.now() - startedAt,
       }),
     };

@@ -1,10 +1,11 @@
 import { getUserById } from '../lib/db.js';
-import { canAccessCandidate, getActor } from '../lib/admin.js';
+import { canAccessCandidate, getActor, refuseActor } from '../lib/admin.js';
 import { enforceRateLimit } from '../lib/rate-limit.js';
 import { recordUsage } from '../lib/usage.js';
 import { isHeadroomEnabled, compressText, estimateCompressionPercent, HeadroomFlags } from '../lib/headroom.js';
 import { createAnthropicClient } from '../lib/anthropic-client.js';
 import { traced } from '../lib/ai-call.js';
+import { publicMessage } from '../lib/user-error.js';
 
 const client = createAnthropicClient();
 const MODEL = 'claude-haiku-4-5-20251001';
@@ -18,7 +19,7 @@ async function handler(req, res) {
 
   // Session summaries are a staff tool.
   const actor = await getActor(req);
-  if (!actor) return res.status(401).json({ error: 'Unauthorized.' });
+  if (!actor) return refuseActor(req, res);
   if (!(await enforceRateLimit(req, res, { name: 'ai-summarize', key: actor.id, limit: 30, windowSeconds: 600 }))) return;
 
   const { chat, conversationId, candidateId } = req.body || {};
@@ -72,7 +73,7 @@ async function handler(req, res) {
     }).catch((e) => console.error('Failed to record usage:', e));
     return res.status(200).json({ summary: response.content[0]?.text || '' });
   } catch (err) {
-    return res.status(500).json({ error: err.message });
+    return res.status(500).json({ error: publicMessage(err, 'Could not create the summary. Please try again.') });
   }
 }
 

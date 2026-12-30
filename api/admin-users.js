@@ -1,7 +1,8 @@
-import { canAccessCandidate, getActor } from '../lib/admin.js';
+import { canAccessCandidate, getActor, refuseActor } from '../lib/admin.js';
 import { ensureSuperAdminAccount, getAllUserIds, getUserById, getUserData, publicUser, findPossibleDuplicates, ROLES } from '../lib/db.js';
 import { countUnread } from '../lib/chat.js';
 import { listPlanRequests } from '../lib/plan-requests.js';
+import { cleanSessionData } from '../lib/safe-text.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'GET') {
@@ -10,7 +11,7 @@ export default async function handler(req, res) {
   }
   const actor = await getActor(req);
   if (!actor) {
-    res.status(401).json({ error: 'Unauthorized.' });
+    refuseActor(req, res);
     return;
   }
   if (actor.role === ROLES.admin) await ensureSuperAdminAccount();
@@ -20,7 +21,7 @@ export default async function handler(req, res) {
       const user = await getUserById(id);
       if (!user) return null;
       if (actor.role === ROLES.consultant && !canAccessCandidate(actor, user)) return null;
-      const data = await getUserData(id);
+      const data = cleanSessionData(await getUserData(id));
       const unreadMessages = (user.role || ROLES.candidate) === ROLES.candidate ? await countUnread(id, ROLES.consultant) : 0;
       // Advisory near-duplicate signal for the admin candidate list (never blocks).
       // Computed only on this list endpoint — kept off login/chat paths.

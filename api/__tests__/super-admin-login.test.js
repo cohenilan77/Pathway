@@ -20,6 +20,17 @@ after(() => {
   rmSync(temporary, { recursive: true, force: true });
 });
 
+// An owner account left by Google sign-in before that route was closed to the
+// owner address: no password, candidate role.
+async function legacyOwner(name) {
+  const user = await db.findOrCreateOAuthUser({ email: 'legacy-owner@example.test', name, provider: 'google' });
+  const owner = { ...user, email: db.SUPER_ADMIN_EMAIL };
+  await getStore().set(`user:${user.id}`, owner);
+  await getStore().set(`user:byEmail:${db.SUPER_ADMIN_EMAIL}`, user.id);
+  await getStore().del(`user:byEmail:${user.email}`);
+  return owner;
+}
+
 async function signIn(password) {
   let status, body;
   await login({ method: 'POST', body: { identifier: db.SUPER_ADMIN_EMAIL, password } }, {
@@ -30,7 +41,7 @@ async function signIn(password) {
 }
 
 test('admin bootstrap repairs a Google-only account without replacing existing passwords', async () => {
-  const user = await db.findOrCreateOAuthUser({ email: db.SUPER_ADMIN_EMAIL, name: 'Admin test', provider: 'google' });
+  const user = await legacyOwner('Admin test');
   assert.equal(user.passwordHash, null);
   assert.equal(await db.ensureSuperAdminAccount(), null);
   assert.equal((await signIn('test-bootstrap-password')).status, 401);

@@ -1,6 +1,7 @@
 import { EssayAgent } from '../lib/agents/sub/EssayAgent.js';
 import { requireAiAccess } from '../lib/ai-access.js';
 import { traced } from '../lib/ai-call.js';
+import { publicMessage } from '../lib/user-error.js';
 
 const MAX_ESSAY_CHARS = 20000;
 
@@ -29,7 +30,7 @@ async function handler(req, res) {
     const result = await agent.improve(text, feedback, narrativeText);
     return res.status(200).json({ result: result.text });
   } catch (err) {
-    return res.status(500).json({ error: err.message });
+    return res.status(500).json({ error: publicMessage(err, 'Could not rewrite the text. Please try again.') });
   }
 }
 

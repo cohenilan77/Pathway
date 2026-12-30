@@ -25,6 +25,7 @@ import { appendMessage } from '../lib/chat.js';
 import { recordCandidateActivity } from '../lib/candidate-activity.js';
 import { buildCandidateFacts, buildComplementaryQuestion, candidateFactsPrompt, isSchoolListRequest, stripStructuredBlocks } from '../lib/candidate-facts.js';
 import { MIN_GENERATED_PROGRAMS, PROGRAM_GENERATION_FAILURE_REPLY, validateProgramList } from '../lib/program-validation.js';
+import { publicMessage } from '../lib/user-error.js';
 
 const CHAT_MODEL = 'claude-haiku-4-5-20251001';
 
@@ -1393,6 +1394,6 @@ export default async function handler(req, res) {
     return res.status(200).json({ raw });
   } catch (error) {
     console.error('Anthropic API error:', error);
-    return res.status(500).json({ error: 'Failed to get response from AI', details: error.message });
+    return res.status(500).json({ error: publicMessage(error, 'Failed to get response from AI') });
   }
 }

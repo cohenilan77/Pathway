@@ -1,4 +1,5 @@
-import { getActor } from '../lib/admin.js';
+import { getActor, refuseActor } from '../lib/admin.js';
+import { publicMessage } from '../lib/user-error.js';
 import { ROLES } from '../lib/db.js';
 import { saveUsageSettings, getUsageSettings, broadcastChatMessage } from '../lib/usage.js';
 
@@ -11,7 +12,7 @@ export default async function handler(req, res) {
   }
   const actor = await getActor(req);
   if (!actor) {
-    res.status(401).json({ error: 'Unauthorized.' });
+    refuseActor(req, res);
     return;
   }
   if (actor.role !== ROLES.admin) {
@@ -48,6 +49,6 @@ export default async function handler(req, res) {
 
     res.status(200).json({ settings });
   } catch (error) {
-    res.status(500).json({ error: error.message || 'Failed to save usage settings.' });
+    res.status(500).json({ error: publicMessage(error, 'Failed to save usage settings.') });
   }
 }

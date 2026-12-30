@@ -1,4 +1,5 @@
 import { changeUserPassword, getUserIdByToken } from '../lib/db.js';
+import { publicMessage } from '../lib/user-error.js';
 
 function getToken(req) {
   const header = req.headers.authorization || '';
@@ -24,6 +25,6 @@ export default async function handler(req, res) {
     await changeUserPassword(userId, currentPassword, newPassword, { keepToken: token });
     res.status(200).json({ ok: true });
   } catch (err) {
-    res.status(400).json({ error: err.message || 'Could not change password.' });
+    res.status(400).json({ error: publicMessage(err, 'Could not change password.') });
   }
 }

@@ -694,13 +694,22 @@ export default function App() {
   // a Google/Outlook sign-in redirect, then strip it from the URL.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const oauthToken = params.get('oauth_token');
+    const oauthCode = params.get('oauth_code');
     const oauthError = params.get('oauth_error');
-    if (!oauthToken && !oauthError) return;
-    if (oauthToken) { setAuth({ token: oauthToken, user: null }); setScreen('candidate'); }
+    if (!oauthCode && !oauthError) return;
+    if (oauthCode) {
+      // Trade the one-time code for a session. It only works in the browser that signed in.
+      fetch('/api/oauth-callback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: oauthCode }) })
+        .then(async (res) => {
+          const body = await res.json();
+          if (!res.ok) throw new Error(body.error);
+          setAuth({ token: body.token, user: null }); setScreen('candidate');
+        })
+        .catch(() => { setAuthError('Sign-in did not finish. Please try again.'); setScreen('login'); });
+    }
     // Keep the reason on the sign-in page: a toast disappears before it is read.
     else { setAuthError(oauthError); setScreen('login'); }
-    params.delete('oauth_token');
+    params.delete('oauth_code');
     params.delete('oauth_error');
     const rest = params.toString();
     window.history.replaceState({}, '', window.location.pathname + (rest ? `?${rest}` : ''));

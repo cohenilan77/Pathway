@@ -12,7 +12,7 @@ import whatsappInbound from '../whatsapp/inbound.js';
 import telegramSettings from '../candidate/telegram-settings.js';
 import whatsappSettings from '../candidate/whatsapp-settings.js';
 import {
-  blockUser, createManagedUser, createSessionToken, deleteUser, getUserById, getUserData, setUserData, updateManagedUser,
+  blockUser, createManagedUser, sendFriendRequest, createSessionToken, deleteUser, getUserById, getUserData, setUserData, updateManagedUser,
 } from '../../lib/db.js';
 import { getStore } from '../../lib/store.js';
 import { appendMessage } from '../../lib/chat.js';
@@ -51,6 +51,9 @@ const post = (who, groupId, text = 'hello') => call(communityMessages, { method:
 test('only the two people in a direct chat can read it or post in it', async (t) => {
   const [a, b, outsider] = [await candidate(t), await candidate(t), await candidate(t)];
   const room = directMessageRoomId(a.id, b.id);
+  assert.equal((await post(a, room, 'private')).code, 403, 'not partners yet');
+  await sendFriendRequest(a.id, b.id);
+  await sendFriendRequest(b.id, a.id);
   assert.equal((await post(a, room, 'private')).code, 200);
   assert.deepEqual((await read(b, room)).body.messages.map((m) => m.text), ['private']);
   assert.equal((await read(outsider, room)).code, 403);

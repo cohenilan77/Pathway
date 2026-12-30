@@ -1,4 +1,8 @@
+import crypto from 'crypto';
+import { getStore } from '../lib/store.js';
+import { publicMessage } from '../lib/user-error.js';
 import { findOrCreateOAuthUser, createSessionToken, recordLogin } from '../lib/db.js';
+import { MICROSOFT_OFF_MESSAGE, MICROSOFT_SIGN_IN_ENABLED } from '../lib/sign-in-flags.js';
 
 const PROVIDERS = {
   google: {
@@ -7,6 +11,8 @@ const PROVIDERS = {
     clientIdEnv: ['GOOGLE_CLIENT_ID', 'GOOGLE_ID', 'AUTH_GOOGLE_ID'],
     clientSecretEnv: ['GOOGLE_CLIENT_SECRET', 'GOOGLE_SECRET', 'AUTH_GOOGLE_SECRET'],
     mapUser: (info) => ({ email: info.email, name: info.name }),
+    // Only addresses the provider has verified are used.
+    isVerified: (info) => String(info.email_verified) === 'true',
   },
   microsoft: {
     tokenUrl: 'https://login.microsoftonline.com/common/oauth2/v2.0/token',
@@ -53,7 +59,29 @@ function readEnv(names) {
   return { value: '', name: names[0] };
 }
 
+// The browser gets a short-lived code that works together with a cookie set on
+// the same browser, and trades it for its session.
+const EXCHANGE_COOKIE = 'pw_oauth_exchange';
+const cookie = (name, value, maxAge) => `${name}=${value}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
+const digest = (value) => crypto.createHash('sha256').update(String(value)).digest('hex');
+
+async function exchangeCode(req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+  const code = String(req.body?.code || '');
+  const nonce = parseCookies(req)[EXCHANGE_COOKIE];
+  const pending = nonce && /^[a-f0-9]{64}$/.test(code)
+    ? await getStore().getdel(`oauth-code:${digest(code)}`)
+    : null;
+  if (!pending || pending.nonce !== digest(nonce)) {
+    res.status(401).json({ error: 'Sign-in session expired. Please try again.' });
+    return;
+  }
+  res.setHeader('Set-Cookie', cookie(EXCHANGE_COOKIE, '', 0));
+  res.status(200).json({ token: await createSessionToken(pending.userId) });
+}
+
 export default async function handler(req, res) {
+  if (req.method === 'POST') return exchangeCode(req, res);
   const origin = getOrigin(req);
   const fail = (message) => {
     res.writeHead(302, { Location: `${origin}/?oauth_error=${encodeURIComponent(message)}` });
@@ -70,6 +98,7 @@ export default async function handler(req, res) {
     const [provider, stateValue] = String(state || '').split(':');
     const config = PROVIDERS[provider];
     if (!config) return fail('Unknown OAuth provider.');
+    if (provider === 'microsoft' && !MICROSOFT_SIGN_IN_ENABLED) return fail(MICROSOFT_OFF_MESSAGE);
 
     const cookies = parseCookies(req);
     if (!stateValue || cookies.pw_oauth_state !== stateValue) {
@@ -105,16 +134,22 @@ export default async function handler(req, res) {
     const info = await userInfoRes.json();
     const { email, name } = config.mapUser(info);
     if (!email) return fail('Could not retrieve your email address from this provider.');
+    if (config.isVerified && !config.isVerified(info)) {
+      return fail('Your email address is not verified with this provider. Verify it there, or sign in with your email and password.');
+    }
 
     const user = await findOrCreateOAuthUser({ email, name, provider });
     if (user.suspended) return fail('This account has been suspended. Please contact support.');
-    const sessionToken = await createSessionToken(user.id);
     await recordLogin(user.id);
 
-    res.setHeader('Set-Cookie', 'pw_oauth_state=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0');
-    res.writeHead(302, { Location: `${origin}/?oauth_token=${encodeURIComponent(sessionToken)}` });
+    const oneTimeCode = crypto.randomBytes(32).toString('hex');
+    const nonce = crypto.randomBytes(32).toString('hex');
+    await getStore().set(`oauth-code:${digest(oneTimeCode)}`, { userId: user.id, nonce: digest(nonce) }, { ex: 120 });
+
+    res.setHeader('Set-Cookie', [cookie('pw_oauth_state', '', 0), cookie(EXCHANGE_COOKIE, nonce, 120)]);
+    res.writeHead(302, { Location: `${origin}/?oauth_code=${oneTimeCode}` });
     res.end();
   } catch (err) {
-    fail(err.message || 'Sign-in failed.');
+    fail(publicMessage(err, 'Sign-in failed.'));
   }
 }

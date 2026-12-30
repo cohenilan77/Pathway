@@ -1,7 +1,7 @@
 import { getStore } from '../lib/store.js';
 import { randomBytes } from 'crypto';
 import { getSessionUser } from '../lib/session-auth.js';
-import { canAccessCommunityRoom } from '../lib/community-access.js';
+import { canAccessCommunityRoom, initials } from '../lib/community-access.js';
 
 const MAX_MESSAGE_CHARS = 4000;
 const MAX_MESSAGES_RETURNED = 500;
@@ -40,7 +40,8 @@ export default async function handler(req, res) {
       const { groupId } = req.body || {};
       const text = String(req.body?.text || '').slice(0, MAX_MESSAGE_CHARS);
       const userId = user.id;
-      const userName = user.name;
+      // Direct messages carry initials only.
+      const userName = String(groupId || '').startsWith('dm-') ? initials(user.name) : user.name;
 
       if (!groupId || !text.trim()) {
         return res.status(400).json({ error: 'Missing fields' });
@@ -73,7 +74,12 @@ export default async function handler(req, res) {
         return res.status(403).json({ error: 'You do not have access to this chat.' });
       }
 
-      return res.json({ messages: await readMessages(store, groupId) });
+      const stored = await readMessages(store, groupId);
+      // Also for direct messages saved before, which hold the full name.
+      const messages = String(groupId).startsWith('dm-')
+        ? stored.map((message) => ({ ...message, userName: initials(message.userName) }))
+        : stored;
+      return res.json({ messages });
     }
 
     res.status(405).json({ error: 'Method not allowed' });

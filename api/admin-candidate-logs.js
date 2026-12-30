@@ -1,4 +1,4 @@
-import { canAccessCandidate, getActor } from '../lib/admin.js';
+import { canAccessCandidate, getActor, refuseActor } from '../lib/admin.js';
 import { getUserById, publicUser } from '../lib/db.js';
 import { getMessages } from '../lib/chat.js';
 import { getCandidateActivity } from '../lib/candidate-activity.js';
@@ -26,7 +26,7 @@ function chatEvent(message) {
 
 export default async function handler(req, res) {
   const actor = await getActor(req);
-  if (!actor) return res.status(401).json({ error: 'Unauthorized.' });
+  if (!actor) return refuseActor(req, res);
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
 
   const candidateId = new URL(req.url, 'http://x').searchParams.get('candidateId');

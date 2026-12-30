@@ -1,11 +1,12 @@
-import { getActor } from '../lib/admin.js';
+import { getActor, refuseActor } from '../lib/admin.js';
+import { publicMessage } from '../lib/user-error.js';
 import { ROLES } from '../lib/db.js';
 import { agentConfigHistory, getAgentConfig, listAgentConfigs, publishAgentDraft, rollbackAgent, saveAgentDraft, setAgentStatus } from '../lib/agent-config.js';
 import { createAnthropicClient } from '../lib/anthropic-client.js';
 
 export default async function handler(req, res) {
   const actor = await getActor(req);
-  if (!actor) return res.status(401).json({ error: 'Unauthorized.' });
+  if (!actor) return refuseActor(req, res);
   if (actor.role !== ROLES.admin) return res.status(403).json({ error: 'Forbidden.' });
   const actorId = actor.email || actor.id;
   try {
@@ -37,6 +38,6 @@ export default async function handler(req, res) {
     else return res.status(400).json({ error: 'Unknown action.' });
     return res.status(200).json({ ok: true, agent });
   } catch (error) {
-    return res.status(400).json({ error: error.message });
+    return res.status(400).json({ error: publicMessage(error, 'The agent request failed. Please try again.') });
   }
 }

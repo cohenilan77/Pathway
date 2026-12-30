@@ -4,6 +4,7 @@
 import { requireAiAccess } from '../lib/ai-access.js';
 import { getUserById, getUserData } from '../lib/db.js';
 import { getLoginGreeting } from '../lib/greeting-generator.js';
+import { publicMessage } from '../lib/user-error.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'GET') {
@@ -27,10 +28,6 @@ export default async function handler(req, res) {
 
     res.status(200).json(greeting);
   } catch (error) {
-    console.error('Error getting greeting:', error);
-    res.status(500).json({
-      error: 'Failed to generate greeting',
-      details: error.message,
-    });
+    res.status(500).json({ error: publicMessage(error, 'Failed to generate greeting') });
   }
 }

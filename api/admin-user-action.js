@@ -1,9 +1,10 @@
-import { canAccessCandidate, canManageUsers, getActor } from '../lib/admin.js';
+import { canAccessCandidate, canManageUsers, getActor, refuseActor, isSuperAdmin } from '../lib/admin.js';
 import { createManagedUser, deleteUser, getUserById, getUserData, publicUser, resetUserPassword, setUserData, setUserSuspended, updateManagedUser, ROLES } from '../lib/db.js';
 import { bearerToken } from '../lib/session-auth.js';
 import { markStaffEdit } from '../lib/staff-edits.js';
 import { updatePlanRequest } from '../lib/plan-requests.js';
 import { NARRATIVE_TEXT_MIN, NARRATIVE_TEXT_MAX } from '../lib/agents/tools/narrative-coach-tools.js';
+import { publicMessage } from '../lib/user-error.js';
 
 const AI_INSTRUCTION_MAX_LENGTH = 500;
 
@@ -73,7 +74,7 @@ export default async function handler(req, res) {
   }
   const actor = await getActor(req);
   if (!actor) {
-    res.status(401).json({ error: 'Unauthorized.' });
+    refuseActor(req, res);
     return;
   }
   const { userId, action, user, patch, password } = req.body || {};
@@ -109,6 +110,17 @@ export default async function handler(req, res) {
       res.status(400).json({ error: 'userId is required.' });
       return;
     }
+    // getUserById answers only for a real user id, so index keys stop here.
+    const target = await getUserById(userId);
+    if (!target) {
+      res.status(404).json({ error: 'User not found.' });
+      return;
+    }
+    // Only the Super Admin can change the Super Admin, including its password.
+    if (actor.id !== userId && isSuperAdmin(target)) {
+      res.status(403).json({ error: 'Only the Super Admin can change this account.' });
+      return;
+    }
     if (action === 'suspend') {
       await setUserSuspended(userId, true);
     } else if (action === 'unsuspend') {
@@ -125,6 +137,6 @@ export default async function handler(req, res) {
     }
     res.status(200).json({ ok: true });
   } catch (err) {
-    res.status(400).json({ error: err.message || 'Action failed.' });
+    res.status(400).json({ error: publicMessage(err, 'Action failed.') });
   }
 }

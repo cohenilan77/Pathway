@@ -16,3 +16,9 @@ export function programName(item) {
 export function directMessageRoomId(userIdA, userIdB) {
   return `dm-${[String(userIdA), String(userIdB)].sort().join('-')}`;
 }
+
+// "11th", "Grade 11" and "11" are the same grade. Community is for the last two.
+export function communityGrade(grade) {
+  const year = String(grade ?? '').match(/\b(11|12)(?:th)?\b/i)?.[1];
+  return year ? `${year}th` : null;
+}

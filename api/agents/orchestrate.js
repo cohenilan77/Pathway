@@ -7,6 +7,7 @@ import { getAgentArchitecture } from '../../lib/agent-architecture.js';
 import { saveTurnReply } from '../../lib/turn-reply.js';
 import { normalizeUndergradAdvisorOutput } from '../../lib/undergrad/advisor-output.js';
 import { isUndergradProfile, recomputeUndergradScores } from '../../lib/undergrad/recompute-scores.js';
+import { publicMessage } from '../../lib/user-error.js';
 
 // Only the profile facts this turn changed, so an older page never puts its own back.
 export function turnPatch(statePatch, before = {}) {
@@ -120,6 +121,6 @@ export default async function handler(req, res) {
     });
   } catch (err) {
     console.error('[agents/orchestrate] error', { candidateId, error: err.message });
-    return res.status(500).json({ error: 'Agent error', detail: err.message });
+    return res.status(500).json({ error: publicMessage(err, 'Agent error') });
   }
 }

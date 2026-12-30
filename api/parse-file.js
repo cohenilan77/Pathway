@@ -1,10 +1,12 @@
 import mammoth from 'mammoth';
 import { put } from '@vercel/blob';
 import { requireAiAccess } from '../lib/ai-access.js';
+import { safeFileName, uploadPath } from '../lib/cv-files.js';
 import { recordUsage } from '../lib/usage.js';
 import { isHeadroomEnabled, compressText, estimateCompressionPercent, HeadroomFlags } from '../lib/headroom.js';
 import { createAnthropicClient } from '../lib/anthropic-client.js';
 import { logged, traced } from '../lib/ai-call.js';
+import { publicMessage } from '../lib/user-error.js';
 
 const client = createAnthropicClient();
 const MODEL = 'claude-haiku-4-5-20251001';
@@ -14,21 +16,12 @@ const MAX_FILE_BYTES = 3 * 1024 * 1024;
 
 export const config = { api: { bodyParser: { sizeLimit: '10mb' } } };
 
-function safeFileName(name, mediaType) {
-  const fallback = mediaType === DOCX_MEDIA_TYPE ? 'resume.docx' : 'resume.pdf';
-  return String(name || fallback)
-    .replace(/[/\\?%*:|"<>]/g, '-')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 120) || fallback;
-}
-
-async function saveOriginalFile(buffer, { fileName, mediaType }) {
+async function saveOriginalFile(buffer, { userId, fileName, mediaType }) {
   if (!process.env.BLOB_READ_WRITE_TOKEN) return null;
 
   try {
-    const safeName = safeFileName(fileName, mediaType);
-    const blob = await put(`candidate-uploads/${Date.now()}-${safeName}`, buffer, {
+    const safeName = safeFileName(fileName, mediaType === DOCX_MEDIA_TYPE ? 'resume.docx' : 'resume.pdf');
+    const blob = await put(uploadPath(userId, safeName), buffer, {
       access: 'private',
       contentType: mediaType,
       addRandomSuffix: true,
@@ -70,7 +63,7 @@ async function handler(req, res) {
       return res.status(413).json({ error: 'File is too large. Please upload a PDF or Word file under 3 MB.' });
     }
 
-    const file = await saveOriginalFile(buffer, { fileName, mediaType });
+    const file = await saveOriginalFile(buffer, { userId: aiUser.id, fileName, mediaType });
 
     // Headroom never receives the raw base64/binary file — only plain text extracted
     // below (by mammoth for .docx, by Anthropic's document extraction for PDF), and
@@ -135,7 +128,7 @@ async function handler(req, res) {
     return res.status(200).json({ text, file, ...(response.stop_reason === 'max_tokens' ? { cutOff: true } : {}) });
   } catch (err) {
     console.error('parse-file error:', err.message);
-    return res.status(500).json({ error: 'Failed to extract text' });
+    return res.status(500).json({ error: publicMessage(err, 'Failed to extract text') });
   }
 }
 

@@ -1,11 +1,12 @@
-import { getActor } from '../lib/admin.js';
+import { getActor, refuseActor } from '../lib/admin.js';
+import { publicMessage } from '../lib/user-error.js';
 import { ROLES } from '../lib/db.js';
 import { getLiveKpiDatabase, refreshLiveKpiDatabase } from '../lib/admissions-kpi.js';
 
 export default async function handler(req, res) {
   const actor = await getActor(req);
   if (!actor || actor.role !== ROLES.admin) {
-    res.status(403).json({ error: 'Admin access required.' });
+    refuseActor(req, res, 403, 'Admin access required.');
     return;
   }
 
@@ -29,7 +30,7 @@ export default async function handler(req, res) {
         counts: live.counts,
       });
     } catch (error) {
-      res.status(500).json({ error: error.message || 'Failed to refresh KPI database.' });
+      res.status(500).json({ error: publicMessage(error, 'Failed to refresh KPI database.') });
     }
     return;
   }

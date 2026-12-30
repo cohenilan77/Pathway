@@ -54,7 +54,7 @@ export default async function handler(req, res) {
   }
 
   const { candidateId, text } = req.body || {};
-  if (!candidateId || !String(text || '').trim()) {
+  if (!candidateId || typeof text !== 'string' || !text.trim() || text.length > 20000) {
     res.status(400).json({ error: 'candidateId and text are required.' });
     return;
   }

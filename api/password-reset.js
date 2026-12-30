@@ -1,5 +1,6 @@
 import { enforceRateLimit } from '../lib/rate-limit.js';
 import { requestPasswordReset, completePasswordReset } from '../lib/password-recovery.js';
+import { publicMessage } from '../lib/user-error.js';
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -20,6 +21,6 @@ export default async function handler(req, res) {
     }
     return res.status(400).json({ error: 'Unknown password reset action.' });
   } catch (error) {
-    return res.status(400).json({ error: error.message || 'Password reset failed. Please try again.' });
+    return res.status(400).json({ error: publicMessage(error, 'Password reset failed. Please try again.') });
   }
 }

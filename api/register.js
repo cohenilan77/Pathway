@@ -1,5 +1,7 @@
 import { enforceRateLimit } from '../lib/rate-limit.js';
 import { createUser, createSessionToken, publicUser } from '../lib/db.js';
+import { userFieldError } from '../lib/safe-text.js';
+import { publicMessage } from '../lib/user-error.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -13,6 +15,12 @@ export default async function handler(req, res) {
       res.status(400).json({ error: 'Name, email, and password are required.' });
       return;
     }
+    const invalid = userFieldError({ name, residency, email, age })
+      || (typeof password !== 'string' || password.length > 1024 ? 'Enter a password.' : '');
+    if (invalid) {
+      res.status(400).json({ error: invalid });
+      return;
+    }
     if (String(password).length < 6) {
       res.status(400).json({ error: 'Password must be at least 6 characters.' });
       return;
@@ -21,6 +29,6 @@ export default async function handler(req, res) {
     const token = await createSessionToken(user.id);
     res.status(200).json({ token, user: publicUser(user) });
   } catch (err) {
-    res.status(400).json({ error: err.message || 'Registration failed.' });
+    res.status(400).json({ error: publicMessage(err, 'Registration failed.') });
   }
 }
