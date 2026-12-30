@@ -27,7 +27,7 @@ import { checkNotice, NOTICE_SYSTEM } from '../lib/notice.js';
 import { goalState } from '../lib/goal.js';
 import { firstWorkQuestion, nextWorkQuestion, noCvStep, onNoCvPath, workField } from '../lib/first-visit.js';
 import { DEFERRED } from '../lib/deferred.js';
-import { freeAnalysisUsed, freeTrialBlock, hasPlan, journeyOn } from '../lib/plans.js';
+import { freeAnalysisUsed, freeTrialBlock, hasPlan, journeyOn, noteFreeResult } from '../lib/plans.js';
 import { recordUsage } from '../lib/usage.js';
 import { buildCandidateFacts, buildComplementaryQuestion, isCvText, isIntakeQuestion, isIntakeDetour, goalCorrection, askAgain, isAskingSomething, timesAsked, isAdvanceRequest, isSchoolListRequest, wantsNewList, stripStructuredBlocks, workAnswer } from '../lib/candidate-facts.js';
 import { mergeCandidateState, shouldRequestProfileUpload } from '../lib/candidate-state.js';
@@ -988,6 +988,9 @@ const marked = async (req, res) => {
   const result = await handler(req, res);
   if (answer === undefined) return result;
   if (requestContext()?.cutOff && answer?.metadata) answer = { ...answer, metadata: { ...answer.metadata, cutOff: true } };
+  if ((res.statusCode || 200) < 300) {
+    await noteFreeResult(req.aiUser, req.body, answer).catch((error) => console.error('[advisor] free use was not noted:', error.message));
+  }
   const requestId = req.headers?.['x-request-id'];
   if (req.turnUser && requestId && (res.statusCode || 200) < 300 && req.body?.action === 'candidate_message') {
     const sent = [...(req.body.messages || [])].reverse().find((item) => item?.role === 'user');

@@ -4,6 +4,7 @@ import { canAccessCandidate } from '../../lib/admin.js';
 import { requireAiAccess } from '../../lib/ai-access.js';
 import { MainAgent } from '../../lib/agents/MainAgent.js';
 import { getAgentArchitecture } from '../../lib/agent-architecture.js';
+import { noteFreeResult } from '../../lib/plans.js';
 import { saveTurnReply } from '../../lib/turn-reply.js';
 import { normalizeUndergradAdvisorOutput } from '../../lib/undergrad/advisor-output.js';
 import { isUndergradProfile, recomputeUndergradScores } from '../../lib/undergrad/recompute-scores.js';
@@ -92,6 +93,9 @@ export default async function handler(req, res) {
 
     const excluded = excludedFrom(extra?.profile);
     const settled = honourExclusions({ raw: response.result?.text || '', statePatch }, { excluded, message: message || '' });
+
+    await noteFreeResult(user, { ...req.body, profile: mergedProfile }, settled)
+      .catch(error => console.error('[agents/orchestrate] free use was not noted:', error.message));
 
     // Kept before it is sent, so a page that was closed or reloaded finds it.
     const requestId = req.headers?.['x-request-id'];
