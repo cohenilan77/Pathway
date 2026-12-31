@@ -8,6 +8,17 @@ const low = text => (/^[A-ZÀÂÇÉÈÊÎÔÛ]{2}/.test(text) ? text : text.char
 const at = exam => (/^[AEIOU]/i.test(exam) ? `à l’${exam}` : `au ${exam}`);
 
 export const words = {
+  'Are you certain?': 'En es-tu certain ?',
+  'This deletes all your history and files.': 'Cela supprime tout ton historique et tes fichiers.',
+  'You cannot undo it.': 'C’est irréversible.',
+  'Messages in Community, Live Chat and other apps stay.': 'Les messages de la communauté, du chat en direct et des autres applis sont conservés.',
+  'Your free analysis is used.': 'Ton analyse gratuite est utilisée.',
+  'Full advice needs a paid plan.': 'Les conseils complets demandent une offre payante.',
+  'Delete and start over': 'Tout supprimer et recommencer',
+  'Everything is deleted.': 'Tout est supprimé.',
+  'You are starting fresh.': 'Tu repars de zéro.',
+  'Not deleted yet.': 'Pas encore supprimé.',
+  'We will keep trying.': 'Nous allons réessayer.',
   'How would you describe yourself to someone you just met?': 'Comment te décrirais-tu à quelqu’un que tu viens de rencontrer ?',
   'What do you want to study, and why?': 'Que veux-tu étudier, et pourquoi ?',
   'Why do you want to go to this school?': 'Pourquoi veux-tu aller dans cette université ?',

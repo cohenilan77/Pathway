@@ -44,8 +44,6 @@ import { PLAN_UPGRADE_MESSAGE, planName } from '../../../lib/plan-catalog.js';
 import { LANGUAGES } from '../../constants.js';
 import { isSchoolListRequest } from '../../../lib/candidate-facts.js';
 import { PROGRAM_GENERATION_FAILURE_REPLY } from '../../../lib/program-validation.js';
-import { getTrackConfig } from '../../trackConfig.js';
-import { newSessionKeeps, newSessionText } from '../../lib/new-session.js';
 import { hasPack } from '../../i18n/translate.js';
 import { startStudentQuestions } from '../../../lib/undergrad/profile-questions.js';
 import { usePageLanguage } from '../../i18n/usePageLanguage.js';
@@ -68,7 +66,6 @@ export default function ChatShell(props) {
   const [drawer, setDrawer] = useState(false);
   const [workRows, setWorkRows] = useState(null); // null: open when the page is inside it
   const [menu, setMenu] = useState(false);
-  const [confirmNew, setConfirmNew] = useState(false);
   const [progressOpen, setProgress] = useState(false);
   const [stepsOpen, setSteps] = useState(false);
   const [askPlan, setAskPlan] = useState(0);
@@ -539,7 +536,7 @@ export default function ChatShell(props) {
             onOpenReminder={(id) => { props.setOpenReminderId(id); onNav('advisor'); }} now={props.now}
           />
           <div className="pj-account">
-            <button type="button" className="pj-avatar" aria-label="Account menu" aria-expanded={menu} onClick={() => { setMenu(value => !value); setConfirmNew(false); }}>{initials}</button>
+            <button type="button" className="pj-avatar" aria-label="Account menu" aria-expanded={menu} onClick={() => { setMenu(value => !value); }}>{initials}</button>
             {menu && (
               <>
                 <div className="pj-away" onClick={() => setMenu(false)} />
@@ -548,9 +545,7 @@ export default function ChatShell(props) {
                   <button type="button" onClick={() => go('settings')}>Settings and billing</button>
                   <button type="button" onClick={() => { setMenu(false); onHelp(); }}>Help</button>
                   <label>Language<select translate="no" value={language} onChange={event => setLanguage(event.target.value)}>{LANGUAGES.map(item => <option key={item}>{item}</option>)}</select></label>
-                  {confirmNew
-                    ? <div className="pj-confirm"><span>{newSessionText(newSessionKeeps({ plan: currentPlan, scores: props.scores, trackKey: getTrackConfig(profile || {}).key }))}</span><div className="pj-row"><button type="button" className="pj-btn pj-primary" onClick={() => { setMenu(false); resetSession({ confirmed: true }); }}>Start new</button><button type="button" className="pj-link" onClick={() => setConfirmNew(false)}>Cancel</button></div></div>
-                    : <button type="button" onClick={() => setConfirmNew(true)}>New session</button>}
+                  <button type="button" onClick={() => { setMenu(false); resetSession(); }}>New session</button>
                   <button type="button" onClick={() => { setMenu(false); onSignOut(); }}>Sign out</button>
                 </div>
               </>

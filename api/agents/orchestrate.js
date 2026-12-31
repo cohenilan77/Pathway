@@ -8,6 +8,7 @@ import { MainAgent } from '../../lib/agents/MainAgent.js';
 import { getAgentArchitecture } from '../../lib/agent-architecture.js';
 import { noteFreeResult } from '../../lib/plans.js';
 import { saveTurnReply } from '../../lib/turn-reply.js';
+import { dropLateWork } from '../../lib/clear-session.js';
 import { normalizeUndergradAdvisorOutput } from '../../lib/undergrad/advisor-output.js';
 import { isUndergradProfile, recomputeUndergradScores } from '../../lib/undergrad/recompute-scores.js';
 import { LANGUAGES } from '../../src/constants.js';
@@ -37,7 +38,16 @@ async function readWithin(work, ms) {
   }
 }
 
-export default async function handler(req, res) {
+export default async function orchestrate(req, res) {
+  try {
+    return await handler(req, res);
+  } finally {
+    await dropLateWork(req.turnUser, req.body?.conversationId)
+      .catch(error => console.error('[agents/orchestrate] late work was not cleared:', error.message));
+  }
+}
+
+async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
@@ -52,6 +62,7 @@ export default async function handler(req, res) {
 
   const isCandidate = user.role === ROLES.candidate;
   const isStaff = user.role === ROLES.consultant || user.role === ROLES.admin;
+  if (isCandidate) req.turnUser = userId;
   if (!isCandidate && !isStaff) {
     return res.status(403).json({ error: 'Access denied' });
   }

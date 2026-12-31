@@ -247,3 +247,15 @@ test('the English copy of your own essay is not taken for another tab\'s work', 
     assert.deepEqual(changed.otherDraft, { school: 'Wharton', text: 'Written elsewhere' });
   }
 });
+
+test('an unconfirmed "New session" is remembered until the server confirms it', async () => {
+  const notes = []; const sent = []; const answers = [{ ok: false, status: 500 }, { ok: true, status: 200, json: async () => ({ ok: true }) }];
+  const saver = createSessionSaver({ retryMs: 1e6, unfinished: note => notes.push(note), fetchImpl: async (_url, options) => { sent.push(JSON.parse(options.body)); return answers.shift(); } });
+  saver.setBase({ sessionId: 'old' });
+  await saver.reset('t', { sessionId: 'new' });
+  assert.deepEqual(notes, [{ sessionId: 'new', replaces: 'old' }]);
+  await saver.flush();
+  assert.equal(notes.at(-1), null);
+  assert.deepEqual(sent.map(body => [body.replaces, body.again]), [['old', false], ['old', true]]);
+  saver.cancel?.();
+});

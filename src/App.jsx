@@ -53,7 +53,8 @@ import { followChoice } from '../lib/planner.js';
 import { CV_OPTION, CV_QUESTION, firstWorkQuestion, isCvQuestion, isOpeningQuestion, nextWorkQuestion, noCvStep, onNoCvPath, openingChoice, openingQuestion, saysNoCv, workField } from '../lib/first-visit.js';
 import { workAnswer } from '../lib/candidate-facts.js';
 import { refusalOf } from './lib/refusal.js';
-import { newSessionKeeps, newSessionText } from './lib/new-session.js';
+import { freeIsUsed, keepUnfinished, NEW_SESSION, readUnfinished } from './lib/new-session.js';
+import NewSessionDialog from './components/NewSessionDialog.jsx';
 import { ANALYSIS_READY_QUESTION } from '../lib/analysis-summary.js';
 import { firstPaidMessage, justSwitchedOn, nextStep, planRank, storyOpening, waitingRequest } from '../lib/next-step.js';
 import { useDialog } from './lib/useDialog.js';
@@ -637,6 +638,7 @@ export default function App() {
   if (!sessionSaverRef.current) {
     sessionSaverRef.current = createSessionSaver({
       store: { read: () => unsavedRef.current?.read() ?? null, write: record => unsavedRef.current?.write(record) },
+      unfinished: note => keepUnfinished(loadAuth()?.user?.id, note),
       onStatus: setSaveStatus,
       onSaved: (body, token, sent) => {
         applyStaffUpdatesRef.current?.(body, token);
@@ -740,6 +742,16 @@ export default function App() {
     setSessionHydrated(false);
     (async () => {
       try {
+        // A "New session" that was cut off is finished before anything is shown.
+        const cut = readUnfinished(auth.user?.id);
+        if (cut) {
+          const done = await fetch('/api/session', {
+            method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${auth.token}` },
+            body: JSON.stringify({ partial: true, reset: true, clear: true, again: true, ...cut, data: {} }), signal: AbortSignal.timeout?.(30000),
+          });
+          if (done.ok) keepUnfinished(auth.user?.id, null);
+          else if (done.status !== 401 && done.status !== 403) throw new Error('unavailable');
+        }
         // A request that never answers ends as a failed one, with Try again.
         const res = await fetch('/api/session', { headers: { Authorization: `Bearer ${auth.token}` }, signal: AbortSignal.timeout?.(20000) });
         // Only a refused login signs out. Anything else is offered again.
@@ -1141,44 +1153,33 @@ export default function App() {
     }
   }, [filesPlace, draftConflicts, saveDocument, sessionSaver, showToast]);
 
-  const resetSession = useCallback(async (options) => {
-    const trackKey = getTrackConfig(profile || {}).key;
-    const journey = usesNewJourney(trackKey);
-    // A used free analysis keeps its work: only the chat is new.
-    const keeps = journey && newSessionKeeps({ plan, scores, trackKey });
-    const trialNote = plan === 'free' && scores ? ' Your free analysis has been used, so a new one needs a paid plan.' : '';
-    // The new menu asks in its own words before it calls this.
-    const confirmed = options?.confirmed === true || window.confirm(journey ? sayIn(language, newSessionText(keeps))
-      : `Start a new session? This will clear your chat, profile, scores, school matches, documents, tasks, essays, and saved analysis.${trialNote}`);
-    if (!confirmed) return;
+  // "New session" always asks first, from wherever it is pressed.
+  const [askNewSession, setAskNewSession] = useState(false);
+  const [sessionsStarted, setSessionsStarted] = useState(0);
+  const resetSession = useCallback(() => setAskNewSession(true), []);
+  const startOver = useCallback(async () => {
+    setAskNewSession(false);
     // Anything still on its way belongs to the session being left.
     sessionEpoch.current += 1;
     abortRef.current?.abort();
-    // What has not been saved yet is kept too, so it goes first.
-    if (keeps) await sessionSaver.flush();
     const nextSessionId = createSessionId();
-    const opening = keeps
-      ? [{ role: 'ai', channel: 'web', text: 'This is a new chat. Your CV, result, school list and essays are kept.' },
-        ...(programs?.length ? [] : [{ role: 'ai', channel: 'web', text: ANALYSIS_READY_QUESTION }])]
-      : buildInitialChat(language, auth?.user?.name);
     setSessionId(nextSessionId);
-    setChat(opening);
-    setCandTab(trackKey === 'undergraduate' ? 'studentProfile' : 'advisor');
+    setChat(buildInitialChat(language, auth?.user?.name));
+    setCandTab('advisor');
+    setInput(''); setCvDraft(''); setCvFileTextDraft(''); setCvFileDraft(null); setCvExtra('');
     setResumedQuestion(false); setFailedTurn(null); setWork(null); setEssayWork(null); essayCallRef.current?.abort(); essayCallRef.current = null; setRewriteNote(null); setReviewError(null);
-    if (!keeps) {
-      setProfile(null); setScores(null); setStrengths(null); setWeaknesses(null);
-      setTasks(null); setCompletedTasks({});
-      setPrograms(null); setChosenSchools(null); setCvText(''); setCvFile(null); setEssayText(''); setEssaySchool('');
-      setEssayQuestion(''); setEssays({}); setDocuments([]); setInterviews({});
-      setInsights(null); setEssayReviews({}); setPlanner({}); setNarrative(null); setNarrativeText(null); setNarrativeTextUpdatedAt(null); setNarrativeCoaching(null); setStrategy(null); setUndergrad(null); setReminders([]); setOverride(0);
-    }
-    if (auth?.token) {
-      sessionSaver.reset(auth.token, keeps
-        ? { ...(snapshotRef.current || {}), sessionId: nextSessionId, chat: opening, staffEdits }
-        : { sessionId: nextSessionId, staffEdits });
-    }
-    showToast(keeps ? 'New chat started. Your work is kept.' : 'Session cleared — starting fresh.');
-  }, [auth?.token, showToast, language, sessionSaver, plan, scores, staffEdits, profile, programs]);
+    setProfile(null); setScores(null); setStrengths(null); setWeaknesses(null);
+    setTasks(null); setCompletedTasks({});
+    setPrograms(null); setChosenSchools(null); setCvText(''); setCvFile(null); setEssayText(''); setEssaySchool('');
+    setEssayQuestion(''); setEssays({}); setDocuments([]); setInterviews({});
+    setInsights(null); setEssayReviews({}); setPlanner({}); setNarrative(null); setNarrativeText(null); setNarrativeTextUpdatedAt(null); setNarrativeCoaching(null); setStrategy(null); setUndergrad(null); setReminders([]); setOverride(0);
+    // What this browser still holds of the old session: unsent words and running work.
+    ['pathway_unsent', 'pathway_ended', 'pathway_assist', `pj_settings_${auth?.user?.id}`].forEach(key => sessionStorage.removeItem(key));
+    // Every screen starts again, with nothing left open in it.
+    setSessionsStarted(count => count + 1);
+    const status = auth?.token ? await sessionSaver.reset(auth.token, { sessionId: nextSessionId }) : 'saved';
+    showToast(status === 'saved' ? NEW_SESSION.done : NEW_SESSION.late);
+  }, [auth?.token, auth?.user?.id, auth?.user?.name, showToast, language, sessionSaver]);
 
   // Used by Settings: resolves only once the server has the new values.
   const saveProfileFields = useCallback(async (fields) => {
@@ -2702,6 +2703,8 @@ export default function App() {
         </div>
       )}
 
+      {askNewSession && <NewSessionDialog used={freeIsUsed({ plan, scores, chat, profile })} onCancel={() => setAskNewSession(false)} onConfirm={startOver} />}
+
       {/* CV / Background Upload Modal */}
       {showCvModal && (
         <div className="pp-dialog-back" style={{ position: 'fixed', inset: 0, background: 'rgba(15,26,48,.6)', zIndex: 9000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
@@ -2800,7 +2803,7 @@ export default function App() {
       {screen === 'landing' && <Landing {...sharedProps} />}
       {screen === 'terms' && <LegalPage {...sharedProps} type="terms" />}
       {screen === 'privacy' && <LegalPage {...sharedProps} type="privacy" />}
-      {!needsSession && screen === 'candidate' && <ErrorBoundary><CandidatePortal {...sharedProps} /></ErrorBoundary>}
+      {!needsSession && screen === 'candidate' && <ErrorBoundary><CandidatePortal key={sessionsStarted} {...sharedProps} /></ErrorBoundary>}
       {!needsSession && screen === 'admin' && <ErrorBoundary><AdminPortal {...sharedProps} /></ErrorBoundary>}
       {needsSession && (
         <ErrorPanel

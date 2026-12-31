@@ -14,7 +14,7 @@ import { firstPaidMessage, requestLine, storyOpening } from '../../lib/next-step
 import { asksStoryChange, changeStoryText, storyReadyMessage } from '../../lib/story-card.js';
 import { LABELS } from '../../lib/reply-ideas.js';
 import { reminderChoices } from '../../lib/reminders.js';
-import { newSessionText } from '../lib/new-session.js';
+import { NEW_SESSION } from '../lib/new-session.js';
 import { NO_JOBS, PLACE_QUESTION, ROLES_START, STUDY_INSTEAD, TITLE_QUESTION } from '../../lib/career-path.js';
 
 const t = translator(es);
@@ -31,7 +31,7 @@ test('the wording the app itself writes on the Advisor screen is in the Spanish 
     ...NARRATIVE_QUESTIONS, ...getPlan('ai').features, lead(PLAN_UPGRADE_MESSAGE),
     lead(ANALYSIS_READY_QUESTION), ANALYSIS_UPDATED_MESSAGE, ...[EXPLORE_READY_MESSAGE, PLACE_QUESTION, NO_JOBS].flatMap(text => { const [asked, options] = text.split(' → '); return [asked, ...options.split(' | ')]; }), TITLE_QUESTION, ROLES_START, STUDY_INSTEAD, 'I am looking for open Sales Director jobs.',
     storyReadyMessage(1), storyReadyMessage(3), storyOpening([], { degree: 'MBA' }), firstPaidMessage('ai', { degree: 'MBA', postMbaGoal: 'Consulting' }), firstPaidMessage('ai_strategy', { degree: 'MBA' }),
-    requestLine({ createdAt: now }), newSessionText(true), newSessionText(false),
+    requestLine({ createdAt: now }),
     ...[1, 4].flatMap(day => reminderChoices(now + day * 86400000).map(choice => choice.label)),
   ];
   assert.deepEqual(said.filter(text => t(text) == null), []);
@@ -128,5 +128,13 @@ test('the questions the story starts with are known in every language', async ()
   for (const code of ['es', 'he', 'fr', 'pt', 'ar', 'zh']) {
     const say = translator((await import(`./${code}.js`)).default);
     for (const question of [...(NARRATIVE_QUESTIONS || []), ...PHD_RESEARCH_QUESTIONS, "Your targets are locked in. Now let's shape your Narrative & Strategy."]) assert.ok(say(question), `${code}: ${question}`);
+  }
+});
+
+test('the "New session" question is in every language', async () => {
+  for (const code of ['es', 'fr', 'pt', 'he', 'ar', 'zh']) {
+    const pack = (await import(`./${code}.js`)).default;
+    const translate = translator(pack);
+    for (const text of Object.values(NEW_SESSION)) assert.ok(translate(text), `${code}: ${text}`);
   }
 });

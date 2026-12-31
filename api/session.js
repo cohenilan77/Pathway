@@ -5,6 +5,7 @@ import { keepStaffEdits } from '../lib/staff-edits.js';
 import { mergeSession, mergeChat } from '../lib/session-merge.js';
 import { keepsWork, rememberFreeTrial } from '../lib/plans.js';
 import { withSessionLock } from '../lib/session-lock.js';
+import { clearStoredWork, deleteUploads, keepOtherAppMessages } from '../lib/clear-session.js';
 import { cleanSessionData } from '../lib/safe-text.js';
 import { keptCvFile } from '../lib/cv-files.js';
 import { normalizeProgramList } from '../lib/program-normalizer.js';
@@ -147,6 +148,60 @@ function keptWork(current, next, reset) {
   return { ...next, ...Object.fromEntries(WORK.filter((field) => empty(next[field]) && !empty(current[field])).map((field) => [field, current[field]])) };
 }
 
+// "New session": everything the candidate did is deleted, on every plan. Sent
+// again after a lost answer it changes nothing, so newer work is safe.
+const FILES_WAIT_MS = 8000;
+async function startOver(user, userId, { sessionId, again, replaces }) {
+  const saved = await withSessionLock(userId, async () => {
+    const current = (await getUserData(userId)) || {};
+    // A retry of an earlier press: another "New session" has cleared that one since.
+    if (again && replaces && current.sessionId && ![sessionId, replaces].includes(current.sessionId)) return null;
+    if (current.sessionId !== sessionId) {
+      const before = Date.now();
+      const fresh = {
+        sessionId,
+        stateVersion: Number(current.stateVersion || 0) + 1,
+        chatVersion: Number(current.chatVersion || 0) + 1,
+        startedAt: before,
+        updatedAt: before,
+      };
+      // The used free analysis is remembered first, and the session goes last, so a failure can be repeated.
+      await rememberFreeTrial(user, current, fresh);
+      await keepOtherAppMessages(userId, current.chat);
+      await clearStoredWork(userId);
+      // Files are named here until storage confirms that they are gone.
+      fresh.filesToDelete = { before, old: current.cvFile?.pathname || '' };
+      await setUserData(userId, fresh);
+      await touchActivity(userId);
+      return fresh;
+    }
+    return current;
+  });
+  if (!saved) return { ok: true, stale: true };
+  // Not under the hold: storage may be slow, and the next visit tries again.
+  if (saved.filesToDelete) {
+    const files = finishDeleting(userId, saved.filesToDelete);
+    inBackground(files);
+    await Promise.race([files.catch(() => {}), new Promise(resolve => setTimeout(resolve, FILES_WAIT_MS).unref?.())]);
+  }
+  return { ok: true, stateVersion: saved.stateVersion, chatVersion: saved.chatVersion };
+}
+
+// Files that storage could not delete at the time are tried again on the next visit.
+async function finishDeleting(userId, { before, old }) {
+  if (!await deleteUploads(userId, before, old)) return;
+  await withSessionLock(userId, async () => {
+    const { filesToDelete, ...data } = (await getUserData(userId)) || {};
+    if (filesToDelete?.before === before) await setUserData(userId, data);
+  });
+}
+
+function inBackground(job) {
+  running.add(job);
+  job.catch(error => console.error('[session] background work failed:', error?.message)).finally(() => running.delete(job));
+  globalThis[Symbol.for('@vercel/request-context')]?.get?.()?.waitUntil?.(job);
+}
+
 // Never roll this file or lib/session-merge.js back alone: open tabs send only what changed.
 // `partial` saves carry only what the tab changed. A tab opened before that
 // sends the whole session and no `partial` flag.
@@ -190,8 +245,8 @@ async function writeSession(user, userId, body, translated) {
   // Changes a consultant made after this tab loaded win over its older copy,
   // and are sent back so the tab can show them.
   if (partial) next = { ...next, staffEdits, sessionId: sessionId || next.sessionId };
-  // "New session" on a used free account clears the chat and nothing else, and
-  // a whole-session save cannot empty the work either.
+  // A whole-session save cannot empty a used free account's work, and neither can
+  // "New session" from a page opened when it still promised to keep it.
   if (!merging && keepsWork(user, current)) next = keptWork(current, next, reset);
   const { data: merged, staffUpdates } = keepStaffEdits(next, current);
   merged.stateVersion = Number(current.stateVersion || 0) + 1;
@@ -246,6 +301,11 @@ async function handleSession(req, res) {
       return;
     }
     let data = await getUserData(userId);
+    if (data?.filesToDelete) {
+      inBackground(finishDeleting(userId, data.filesToDelete));
+      data = { ...data };
+      delete data.filesToDelete;
+    }
     if (data?.programs) data.programs = normalizeProgramList(cleanSessionData({ programs: data.programs }).programs);
     data = await backfillUndergradScoresIfStale(userId, data);
 
@@ -302,6 +362,10 @@ async function handleSession(req, res) {
       return;
     }
     const body = req.body || {};
+    if (body.reset && body.clear) {
+      if (typeof body.sessionId !== 'string' || !body.sessionId) return void res.status(400).json({ error: 'A new session needs an id.' });
+      return void res.status(200).json(await startOver(user, userId, body));
+    }
     res.status(200).json(await saveSession(user, userId, { ...body, data: cleanSessionData(body.data) }));
     return;
   }

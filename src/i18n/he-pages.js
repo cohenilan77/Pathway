@@ -12,6 +12,17 @@ export const n = (count, one, many, two) => {
 export const pre = (letter, text) => (/^[א-ת]/.test(text) ? `${letter}${text}` : `${letter}-${text}`);
 
 export const words = {
+  'Are you certain?': 'בטוח?',
+  'This deletes all your history and files.': 'זה מוחק את כל ההיסטוריה והקבצים שלך.',
+  'You cannot undo it.': 'אי אפשר לבטל את זה.',
+  'Messages in Community, Live Chat and other apps stay.': 'ההודעות בקהילה, בצ\'אט החי ובאפליקציות אחרות נשארות.',
+  'Your free analysis is used.': 'הניתוח החינמי כבר נוצל.',
+  'Full advice needs a paid plan.': 'לייעוץ מלא צריך תוכנית בתשלום.',
+  'Delete and start over': 'למחוק ולהתחיל מחדש',
+  'Everything is deleted.': 'הכול נמחק.',
+  'You are starting fresh.': 'מתחילים מחדש.',
+  'Not deleted yet.': 'עוד לא נמחק.',
+  'We will keep trying.': 'נמשיך לנסות.',
   'How would you describe yourself to someone you just met?': 'איך לתאר אותך למישהו שרק הכיר אותך?',
   'What do you want to study, and why?': 'מה בא לך ללמוד, ולמה?',
   'Why do you want to go to this school?': 'למה דווקא האוניברסיטה הזאת?',

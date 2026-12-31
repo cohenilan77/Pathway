@@ -20,6 +20,17 @@ const SCHOOLS_IN = ['جامعة واحدة', 'جامعتين', 'جامعات', '
 const NOTES = ['ملاحظة واحدة', 'ملاحظتان', 'ملاحظات', 'ملاحظة'];
 
 export const words = {
+  'Are you certain?': 'هل أنت متأكد؟',
+  'This deletes all your history and files.': 'سيحذف هذا كل سجلك وملفاتك.',
+  'You cannot undo it.': 'لا يمكن التراجع عن ذلك.',
+  'Messages in Community, Live Chat and other apps stay.': 'تبقى رسائل المجتمع والدردشة المباشرة والتطبيقات الأخرى.',
+  'Your free analysis is used.': 'لقد استُخدم تحليلك المجاني.',
+  'Full advice needs a paid plan.': 'النصائح الكاملة تحتاج إلى خطة مدفوعة.',
+  'Delete and start over': 'حذف والبدء من جديد',
+  'Everything is deleted.': 'تم حذف كل شيء.',
+  'You are starting fresh.': 'أنت تبدأ من جديد.',
+  'Not deleted yet.': 'لم يُحذف بعد.',
+  'We will keep trying.': 'سنواصل المحاولة.',
   'How would you describe yourself to someone you just met?': 'كيف تصف نفسك لشخص تعرّفت عليه للتو؟',
   'What do you want to study, and why?': 'ماذا تريد أن تدرس، ولماذا؟',
   'Why do you want to go to this school?': 'لماذا تريد الالتحاق بهذه الجامعة؟',

@@ -64,7 +64,7 @@ async function handler(req, res) {
     const checked = checkReplacements(review, [String(text), String(school || ''), facts.cv, facts.profile]);
     if (!keep) return res.status(200).json({ review: checked });
     const stored = { ...checked, school: school || '', reviewedAt: Date.now(), askedAt: Number(askedAt) || 0 };
-    await keepReview(user.id, school, stored).catch((error) => console.error('[essay-review] not kept:', error.message));
+    await keepReview(user.id, school, stored, saved.sessionId || conversationId).catch((error) => console.error('[essay-review] not kept:', error.message));
     return res.status(200).json({ review: stored });
   } catch (error) {
     console.error('[essay-review]', error.message);

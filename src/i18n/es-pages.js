@@ -6,6 +6,17 @@ const cap = text => text.charAt(0).toUpperCase() + text.slice(1);
 const low = text => (/^[A-ZÁÉÍÓÚ]{2}/.test(text) ? text : text.charAt(0).toLowerCase() + text.slice(1));
 
 export const words = {
+  'Are you certain?': '¿Seguro que quieres hacerlo?',
+  'This deletes all your history and files.': 'Esto borra todo tu historial y tus archivos.',
+  'You cannot undo it.': 'No se puede deshacer.',
+  'Messages in Community, Live Chat and other apps stay.': 'Se conservan los mensajes de Comunidad, del chat en vivo y de otras apps.',
+  'Your free analysis is used.': 'Tu análisis gratis ya se usó.',
+  'Full advice needs a paid plan.': 'El asesoramiento completo requiere un plan de pago.',
+  'Delete and start over': 'Borrar y empezar de cero',
+  'Everything is deleted.': 'Todo está borrado.',
+  'You are starting fresh.': 'Empiezas de cero.',
+  'Not deleted yet.': 'Aún no se ha borrado.',
+  'We will keep trying.': 'Seguiremos intentándolo.',
   'How would you describe yourself to someone you just met?': '¿Cómo te describirías a alguien que acabas de conocer?',
   'What do you want to study, and why?': '¿Qué quieres estudiar y por qué?',
   'Why do you want to go to this school?': '¿Por qué quieres ir a esta universidad?',

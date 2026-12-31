@@ -28,6 +28,8 @@ export function createSessionSaver({
   retryMs = 15_000,
   timeoutMs = 30_000,
   store = { read: () => null, write: () => {} },
+  // Remembers a "New session" the server has not confirmed, past a reload.
+  unfinished = () => {},
 } = {}) {
   // Tells the server which of two copies of a draft came from this tab.
   const tab = Math.random().toString(36).slice(2, 10);
@@ -78,8 +80,9 @@ export function createSessionSaver({
       const body = JSON.stringify({
         partial: true, data: changes, sessionId: fields.sessionId, staffEdits, stateVersion, chatVersion, drafts,
         ...(answering.length ? { resolved: answering } : {}),
-        ...(reset ? { reset: true } : {}),
+        ...(reset ? { reset: true, clear: true, replaces: job.replaces, again: !!job.tried } : {}),
       });
+      if (reset) job.tried = true;
       const small = new TextEncoder().encode(body).length < KEEPALIVE_LIMIT;
       if (onlyIfSmall && !small) return 'failed';
       const res = await fetchImpl('/api/session', {
@@ -92,6 +95,7 @@ export function createSessionSaver({
       });
       if (res.ok) {
         const answer = await res.json?.().catch(() => null);
+        if (reset) unfinished(null);
         if (answer?.stale) { const unsent = unsentMessages(fields.chat); store.write(null); onStale({ unsent }); return 'stale'; }
         resolved = resolved.filter((entry) => !answering.includes(entry));
         Object.assign(versions, answer?.draftVersions);
@@ -187,7 +191,8 @@ export function createSessionSaver({
       cancel();
       if (data.essays === undefined) store.write(null);
       report('saving');
-      replacement = { token, data, reset: true };
+      replacement = { token, data, reset: true, replaces: base.sessionId };
+      unfinished({ sessionId: data.sessionId, replaces: base.sessionId });
       return run();
     },
     // Save now. Resolves to the final status; 'saved' when nothing was waiting.

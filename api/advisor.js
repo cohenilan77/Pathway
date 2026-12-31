@@ -9,6 +9,8 @@ import { getUsageSettings } from '../lib/usage.js';
 import chatHandler from './chat.js';
 import { requestContext, traced } from '../lib/ai-call.js';
 import { saveTurnReply } from '../lib/turn-reply.js';
+import { withSessionLock } from '../lib/session-lock.js';
+import { dropLateWork } from '../lib/clear-session.js';
 import { analysisSummary } from '../lib/analysis-summary.js';
 import { getAgentArchitecture } from '../lib/agent-architecture.js';
 import { getUserData, setUserData } from '../lib/db.js';
@@ -521,6 +523,10 @@ const LIMIT_KEEPS_LIST = 'You have reached your usage limit for this period, so 
 // that "New session" has since replaced is answered but not saved.
 async function persistStatePatch(candidateId, response, request = {}) {
   if (!candidateId || !response?.statePatch || !Object.keys(response.statePatch).length) return;
+  await withSessionLock(candidateId, () => savePatch(candidateId, response, request));
+}
+
+async function savePatch(candidateId, response, request) {
   const current = (await getUserData(candidateId)) || {};
   const { conversationId } = request;
   if (conversationId && current.sessionId && conversationId !== current.sessionId) return;
@@ -1026,6 +1032,7 @@ const marked = async (req, res) => {
   let answer;
   res.json = (body) => { answer = body; return res; };
   const result = await handler(req, res);
+  await dropLateWork(req.turnUser, req.body?.conversationId).catch((error) => console.error('[advisor] late work was not cleared:', error.message));
   if (answer === undefined) return result;
   if (requestContext()?.cutOff && answer?.metadata) answer = { ...answer, metadata: { ...answer.metadata, cutOff: true } };
   if ((res.statusCode || 200) < 300) {

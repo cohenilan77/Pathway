@@ -8,6 +8,17 @@ const low = text => (/^[A-ZÁÂÃÉÊÍÓÔÕÚÇ]{2}/.test(text) ? text : text.
 export const schoolYear = grade => ({ 10: '1º ano do ensino médio', 11: '2º ano do ensino médio', 12: '3º ano do ensino médio' }[grade] || `${grade}º ano`);
 
 export const words = {
+  'Are you certain?': 'Tem certeza?',
+  'This deletes all your history and files.': 'Isso apaga todo o seu histórico e os seus arquivos.',
+  'You cannot undo it.': 'Não dá para desfazer.',
+  'Messages in Community, Live Chat and other apps stay.': 'As mensagens da Comunidade, do chat ao vivo e de outros apps continuam.',
+  'Your free analysis is used.': 'Sua análise grátis já foi usada.',
+  'Full advice needs a paid plan.': 'A orientação completa exige um plano pago.',
+  'Delete and start over': 'Apagar e começar do zero',
+  'Everything is deleted.': 'Tudo foi apagado.',
+  'You are starting fresh.': 'Você está começando do zero.',
+  'Not deleted yet.': 'Ainda não foi apagado.',
+  'We will keep trying.': 'Vamos continuar tentando.',
   'How would you describe yourself to someone you just met?': 'Como você se descreveria para alguém que acabou de conhecer?',
   'What do you want to study, and why?': 'O que você quer estudar e por quê?',
   'Why do you want to go to this school?': 'Por que você quer ir para esta universidade?',

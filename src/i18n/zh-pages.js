@@ -3,6 +3,17 @@
 // practice test questions stay in English, because the real test is in English.
 
 export const words = {
+  'Are you certain?': '确定吗？',
+  'This deletes all your history and files.': '这会删除你的全部历史记录和文件。',
+  'You cannot undo it.': '此操作无法撤销。',
+  'Messages in Community, Live Chat and other apps stay.': '社区、在线聊天和其他应用中的消息会保留。',
+  'Your free analysis is used.': '你的免费分析已用完。',
+  'Full advice needs a paid plan.': '完整的指导需要付费方案。',
+  'Delete and start over': '删除并重新开始',
+  'Everything is deleted.': '已全部删除。',
+  'You are starting fresh.': '你将重新开始。',
+  'Not deleted yet.': '尚未删除。',
+  'We will keep trying.': '我们会继续尝试。',
   'How would you describe yourself to someone you just met?': '你会怎样向刚认识的人介绍自己？',
   'What do you want to study, and why?': '你想学什么？为什么？',
   'Why do you want to go to this school?': '你为什么想去这所大学？',
