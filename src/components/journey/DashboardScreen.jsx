@@ -33,7 +33,7 @@ export default function DashboardScreen({ goal, take, onChat, profile, scores, s
         <p>{goal.title}</p>
         <h2>{started && action ? action.title : started ? 'You are on track' : 'Tell us what you are applying for'}</h2>
         {started && action?.why && <span>{action.why}</span>}
-        <button type="button" className="pj-btn pj-primary" onClick={() => (started && action ? take(action) : onChat())}>{(started && action?.actionLabel) || 'Go to the chat'}</button>
+        <button type="button" className="pj-btn pj-primary" onClick={() => (started && action ? take(action) : onChat())}>{(started && action?.actionLabel) || 'Go to your advisor'}</button>
       </section>
 
       {started && (
@@ -72,7 +72,7 @@ export default function DashboardScreen({ goal, take, onChat, profile, scores, s
       {started && (
         <section className="pj-dash-card" aria-label="Where you stand">
           <h2>Where you stand</h2>
-          {overall == null ? <p className="pj-page-note">Your score appears here once the chat has enough about you.</p> : <>
+          {overall == null ? <p className="pj-page-note">Your score appears here once your advisor knows enough about you.</p> : <>
             <div className="pj-dash-score">
               <span className="pj-dash-ring">
                 <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47" /><circle cx="50" cy="50" r="47" strokeDasharray={`${(overall / 100) * ROUND} ${ROUND}`} /></svg>

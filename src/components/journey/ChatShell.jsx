@@ -397,7 +397,7 @@ export default function ChatShell(props) {
   const dashboardItem = { key: 'dashboard', label: 'Dashboard', icon: icon('dashboard') };
   const menuItems = !BUBBLES ? navItems : undergrad ? [
     dashboardItem,
-    { key: 'studentProfile', label: 'Chat', icon: icon('studentProfile') || icon('advisor') },
+    { key: 'studentProfile', label: 'Advisor', icon: icon('studentProfile') || icon('advisor') },
     { key: 'ugRoadmap', label: 'My plan', icon: line('M5 6h2M5 12h2M5 18h2M11 6h8M11 12h8M11 18h8'), on: ['calendar', 'activities', 'testing'] },
     { key: 'universities', label: 'My schools', icon: capIcon, ...(isPlanLocked('universities') ? { lock: false, run: () => { go('studentProfile'); setTimeout(schools, 60); } } : {}), on: ['workspace', 'analysis', 'universityList', 'applications', 'scholarships'] },
     ...(early ? [] : [essaysItem]),
@@ -405,7 +405,7 @@ export default function ChatShell(props) {
     ...navItems.filter(item => ['community', 'chat'].includes(item.key)),
   ] : [
     dashboardItem,
-    { key: 'advisor', label: 'Chat', icon: icon('advisor') },
+    { key: 'advisor', label: 'Advisor', icon: icon('advisor') },
     ...(chosenSchools?.length ? [{ key: 'schools', label: 'My schools', icon: capIcon, run: () => { setDrawer(false); setSheet(null); if (!onAdvisor) setCandTab('advisor'); setPanel(bubbles[0]?.school); } }] : []),
     ...(exploring || !profile?.category ? [] : [essaysItem]),
     { key: 'analysis', label: 'My story', icon: line('M6 4h9l4 4v12H6zM9 12h7M9 16h5'), lock: workLocked, on: ['analysis', 'story', 'documents', 'scholarships'], run: () => (savedStory(props) && !workLocked ? go('story') : go('workspace', 'My story')) },

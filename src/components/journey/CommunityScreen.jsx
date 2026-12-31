@@ -57,13 +57,13 @@ export default function CommunityScreen({ groups, personalChats, group, messages
     <section className="pj-empty" data-colour="lime">
       <h2>No conversations yet</h2>
       <p>Private chats with people you connect with show here.</p>
-      <button type="button" className="pj-btn pj-primary" onClick={() => setCandTab('advisor')}>Go to the chat</button>
+      <button type="button" className="pj-btn pj-primary" onClick={() => setCandTab('advisor')}>Go to your advisor</button>
     </section>
   ) : (
     <section className="pj-empty" data-colour="lime">
       <h2>Choose your schools first</h2>
       <p>Each school you choose has a room here, with others applying to it.</p>
-      <button type="button" className="pj-btn pj-primary" onClick={() => setCandTab('advisor')}>Go to the chat</button>
+      <button type="button" className="pj-btn pj-primary" onClick={() => setCandTab('advisor')}>Go to your advisor</button>
     </section>
   );
   if (noRooms && !members.length) return <div className="pj-page">{chooseSchools}</div>;

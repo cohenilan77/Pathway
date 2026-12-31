@@ -240,7 +240,7 @@ function Interviews({ chosenSchools, interviews, ask, busy }) {
         const result = interviews?.[school];
         return (
           <div className="pj-row-card" key={school}>
-            <span><b translate="no">{school}</b><small>{result?.rating != null ? `Score ${result.rating} of 10` : '10 minutes, in the chat'}</small></span>
+            <span><b translate="no">{school}</b><small>{result?.rating != null ? `Score ${result.rating} of 10` : '10 minutes, with your advisor'}</small></span>
             <button type="button" className="pj-btn" disabled={busy} onClick={() => ask(`I'd like to do my mock interview for ${school}.`)}>{result ? 'Again' : 'Start'}</button>
           </div>
         );
@@ -310,7 +310,7 @@ function Essays() {
   return (
     <section className="pj-empty" data-colour="sky">
       <h2>Your essays</h2>
-      <p>Write, get notes and fix them, beside the chat.</p>
+      <p>Write, get notes and fix them, next to your advisor.</p>
       <button type="button" className="pj-btn pj-primary" onClick={() => open()}>Open essays</button>
     </section>
   );

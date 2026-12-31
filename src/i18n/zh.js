@@ -26,7 +26,7 @@ const words = {
   Essay: '文书', essay: '文书', Recommenders: '推荐人', 'Everyone said yes': '大家都同意了', 'Tap when everyone has said yes': '所有人都同意后点这里',
   'Send it': '提交申请', 'Tap when your application is in': '提交申请后点这里', 'Change my schools': '更换学校', 'Back to the school': '返回学校页面',
   'Draft written. Feedback is next': '初稿已写好，下一步看反馈', 'Every note looked at': '所有批注都看过了', 'Not saved. Try again.': '未保存，请重试。',
-  'Answer in the chat': '在聊天里回答', Answered: '已回答', 'Added to your draft, in your words.': '已用你的原话添加到草稿。',
+  Answered: '已回答', 'Added to your draft, in your words.': '已用你的原话添加到草稿。',
   'Your next message goes into your essay.': '你的下一条消息会写进文书。', 'Okay. Your essay stays as it is.': '好的，文书保持原样。',
   'What would you say there? Tell me like you would tell a friend.': '这里你想说什么？像跟朋友聊天那样告诉我。', 'What would you say there?': '这里你想说什么？', 'Tell me like you would tell a friend.': '像跟朋友聊天那样告诉我。',
   'It is in your essay, in your words. Read it once in place and change anything you like.': '已经用你的原话写进文书了。放在原文里读一遍，想改哪里都可以。',
@@ -110,7 +110,7 @@ const words = {
 
   // Progress
   Progress: '进度', 'Your progress': '你的进度', 'Where you are': '你现在在哪一步', 'Key figures': '关键数据', 'Years of work': '工作年限', 'Team size': '团队规模', 'People you led': '带过的人数', 'GMAT or GRE': 'GMAT 或 GRE', 'Your score': '你的成绩', 'As you shared it': '按你提供的信息', 'Not shared yet': '尚未提供', 'Target schools': '目标学校', 'On your list': '清单中', 'None chosen yet': '还没选',
-  'Your story, checked': '故事完整度', of: '/', parts: '项', Work: '工作', Result: '成果', 'MBA goal': 'MBA 目标', Goal: '目标', Experience: '经历', 'Missing, add it': '缺少，去补充', 'Not yet': '还没有', 'Next steps': '下一步', 'Other to-dos': '其他待办', 'In the chat': '在聊天里',
+  'Your story, checked': '故事完整度', of: '/', parts: '项', Work: '工作', Result: '成果', 'MBA goal': 'MBA 目标', Goal: '目标', Experience: '经历', 'Missing, add it': '缺少，去补充', 'Not yet': '还没有', 'Next steps': '下一步', 'Other to-dos': '其他待办', 
   'Path to applying': '申请路线', 'Finish your story': '完成你的故事', 'Round 1': '第一轮', 'Round 2': '第二轮', 'Round 3': '第三轮', 'Many Round 2 deadlines fall in early January.': '很多第二轮截止日期在 1 月初。', "Check each school's date now.": '现在就核对每所学校的日期。', 'Dashed bars are suggestions.': '虚线条是建议时间。', 'The thin line is today.': '细线表示今天。',
   'Your targets are set. Your strategy comes next.': '目标已定，接下来制定策略。', 'This decides which parts of your story each school sees first.': '这决定每所学校先看到你故事的哪一部分。', 'Your targets are set. Essays come next.': '目标已定，接下来写文书。', 'Start with the school you care about most.': '从你最在意的学校开始。', 'Your school list is ready. Choose your targets.': '选校清单好了，选出你的目标。', 'Pick the few you like most. Everything after this is shaped around them.': '挑出最喜欢的几所，之后的一切都围绕它们来。',
   'Your strategy is set. Your CV comes next.': '策略已定，接下来是简历。', 'It should tell the same story as your application.': '简历应和申请讲同一个故事。', 'Your application is taking shape.': '你的申请正在成形。', 'Keep your essays and next steps moving.': '继续推进文书和下一步。', 'Your story is complete. Schools come next.': '故事完成了，接下来选校。', 'All four parts are in place, so a school list can be matched to who you are.': '四个部分都齐了，可以按你的情况匹配学校。',

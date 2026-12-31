@@ -50,6 +50,7 @@
 .pjb .pj-side li button:hover:not([aria-current]) { background:var(--fill); }
 .pjb .pj-side li button[aria-current] { background:var(--ink); color:#fff; box-shadow:none; }
 .pjb .pj-side li button[data-locked] { color:var(--mid); }
+.pjb .pj-side li button small { min-width:0; white-space:normal; line-height:15px; } .pjb .pj-side li button small svg { flex:none; }
 .pjb .pj-side .pj-group[data-current] { background:var(--ink); color:#fff; }
 .pjb .pj-chevron { fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; transition:transform .16s; }
 .pjb .pj-group[aria-expanded="true"] .pj-chevron { transform:rotate(180deg); }

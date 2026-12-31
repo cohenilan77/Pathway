@@ -16,9 +16,9 @@ export default function StoryPage(props) {
     return newLook ? (
       <div className="pj-page">
         <section className="pj-empty" data-colour="lilac">
-          <h2>Your story starts in the chat</h2>
+          <h2>Your story starts with your advisor</h2>
           <p>Answer a few questions there. Your CV and essays will then follow one clear story.</p>
-          <button type="button" className="pj-btn pj-primary" onClick={() => setCandTab('advisor')}>Go to the chat</button>
+          <button type="button" className="pj-btn pj-primary" onClick={() => setCandTab('advisor')}>Go to your advisor</button>
         </section>
       </div>
     ) : null;

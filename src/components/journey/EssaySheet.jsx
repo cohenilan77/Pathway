@@ -12,7 +12,7 @@ import '../platform/platform.css';
 
 // What can be done with a note, in the words used here.
 const actionsFor = (note, hint, canAnswer) => (canAnswer && !note.done && !(note.replacement && note.found)
-  ? [{ label: 'Answer in the chat', type: 'note-answer', index: note.index }, { label: 'Keep mine', type: 'note-keep', index: note.index }]
+  ? [{ label: 'Answer your advisor', type: 'note-answer', index: note.index }, { label: 'Keep mine', type: 'note-keep', index: note.index }]
   : note.done?.kind === 'kept'
   ? [{ label: 'Undo', type: 'note-reopen', index: note.index }]
   : hint.actions.map(action => (action.label === 'Keep it' ? { ...action, label: 'Keep mine' } : action)));
@@ -94,7 +94,7 @@ export default function EssaySheet(props) {
           <EssayExample />
           <p>{`AI plan: ${ai.price} ${ai.priceSuffix}, ${ai.period}.`}</p>
           {planRequest && <p role="status">{requestLine(planRequest)}</p>}
-          <div className="pp-row"><button type="button" className="pp-btn pp-primary" onClick={planRequest ? onClose : onPlan}>{planRequest ? 'Back to the chat' : props.instantPlans ? 'Choose AI plan' : 'Request AI plan'}</button></div>
+          <div className="pp-row"><button type="button" className="pp-btn pp-primary" onClick={planRequest ? onClose : onPlan}>{planRequest ? 'Back to your advisor' : props.instantPlans ? 'Choose AI plan' : 'Request AI plan'}</button></div>
         </div>
       </section>
     );

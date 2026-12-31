@@ -26,7 +26,7 @@ const words = {
   'Opens with the AI plan': 'يُفتح مع خطة الذكاء الاصطناعي', 'Why you, and why now': 'لماذا أنت، ولماذا الآن', Essay: 'مقال', essay: '(مقال)', Recommenders: 'المُزكّون',
   'Everyone said yes': 'وافق الجميع', 'Tap when everyone has said yes': 'اضغط عندما يوافق الجميع', 'Send it': 'إرسال', 'Tap when your application is in': 'اضغط بعد إرسال طلبك',
   'Change my schools': 'تغيير جامعاتي', 'Back to the school': 'العودة إلى الجامعة', 'Draft written. Feedback is next': 'كُتبت المسودة. التالي: الملاحظات', 'Every note looked at': 'تمت مراجعة كل الملاحظات',
-  'Not saved. Try again.': 'لم يُحفظ. حاول مرة أخرى.', 'Answer in the chat': 'الإجابة في المحادثة', Answered: 'تمت الإجابة', 'Added to your draft, in your words.': 'أُضيف إلى مسودتك بكلماتك.',
+  'Not saved. Try again.': 'لم يُحفظ. حاول مرة أخرى.', Answered: 'تمت الإجابة', 'Added to your draft, in your words.': 'أُضيف إلى مسودتك بكلماتك.',
   'Your next message goes into your essay.': 'رسالتك القادمة ستُضاف إلى مقالك.', 'Okay. Your essay stays as it is.': 'حسنًا. سيبقى مقالك كما هو.', 'What would you say there? Tell me like you would tell a friend.': 'ماذا ستقول هنا؟ احكِ لي كأنك تحكي لصديق.',
   'What would you say there?': 'ماذا ستقول هنا؟', 'Tell me like you would tell a friend.': 'احكِ لي كأنك تحكي لصديق.', 'It is in your essay, in your words. Read it once in place and change anything you like.': 'أصبح في مقالك بكلماتك. اقرأه مرة في مكانه وغيّر ما تريد.',
 
@@ -141,7 +141,7 @@ const words = {
   'People you led': 'أشخاص قدتهم', 'GMAT or GRE': 'GMAT أو GRE', 'Your score': 'درجتك', 'As you shared it': 'كما ذكرتها', 'Not shared yet': 'لم تُذكر بعد', 'Target schools': 'الجامعات المستهدفة',
   'On your list': 'في قائمتك', 'None chosen yet': 'لم تُختر بعد', 'Your story, checked': 'قصتك بعد المراجعة', of: 'من', parts: 'أجزاء', Work: 'العمل', Result: 'النتيجة',
   'MBA goal': 'هدف الـ MBA', Goal: 'الهدف', Experience: 'الخبرة', 'Missing, add it': 'ناقص، أضفه', 'Not yet': 'ليس بعد', 'Next steps': 'الخطوات القادمة', 'Other to-dos': 'مهام أخرى',
-  'In the chat': 'في المحادثة', 'Path to applying': 'الطريق إلى التقديم', 'Finish your story': 'إكمال قصتك', 'Round 1': 'الجولة 1', 'Round 2': 'الجولة 2', 'Round 3': 'الجولة 3',
+  'Path to applying': 'الطريق إلى التقديم', 'Finish your story': 'إكمال قصتك', 'Round 1': 'الجولة 1', 'Round 2': 'الجولة 2', 'Round 3': 'الجولة 3',
   'Many Round 2 deadlines fall in early January.': 'كثير من مواعيد الجولة 2 تكون في أوائل يناير.', "Check each school's date now.": 'تأكد الآن من موعد كل جامعة.', 'Dashed bars are suggestions.': 'الأشرطة المتقطعة اقتراحات.',
   'The thin line is today.': 'الخط الرفيع هو اليوم.', 'Your targets are set. Your strategy comes next.': 'تم تحديد أهدافك. التالي هو استراتيجيتك.', 'This decides which parts of your story each school sees first.': 'هذا يحدد أي أجزاء من قصتك تراها كل جامعة أولًا.',
   'Your targets are set. Essays come next.': 'تم تحديد أهدافك. التالي هو المقالات.', 'Start with the school you care about most.': 'ابدأ بالجامعة التي تهمك أكثر.',

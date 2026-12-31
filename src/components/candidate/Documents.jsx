@@ -469,7 +469,7 @@ export default function Documents({ docTab, setDocTab, cvText, setCvText, cvFile
             <div style={{ width: '100%', maxWidth: 680 }}>
               <h2 style={{ fontSize: 24, fontWeight: 800, color: '#111a33', margin: '0 0 8px', letterSpacing: '-.4px' }}>Mock Interview</h2>
               <p style={{ fontSize: 13.5, color: '#5a6a8f', margin: '0 0 24px', lineHeight: 1.55, fontWeight: 500 }}>
-                A 10-minute practice interview in chat. You get a score and what to fix.
+                A 10-minute practice interview with your advisor. You get a score and what to fix.
               </p>
 
               {interviewSchools.length > 0 ? (
@@ -510,7 +510,7 @@ export default function Documents({ docTab, setDocTab, cvText, setCvText, cvFile
               ) : (
                 <div style={{ background: '#ffffff', borderRadius: 16, border: '2px dashed #e3ebfa', padding: 48, textAlign: 'center' }}>
                   <div style={{ fontSize: 14.5, color: '#8b97b8', marginBottom: 18, lineHeight: 1.6 }}>
-                    Choose your target schools in the chat first, then come back here to start a mock interview for each one.
+                    Choose your target schools with your advisor first, then come back here to start a mock interview for each one.
                   </div>
                   <button onClick={() => setCandTab('advisor')}
                     style={{ background: 'linear-gradient(135deg,#3a63ff,#6d8cff)', color: '#f2f6ff', border: 'none', borderRadius: 13, padding: '13px 26px', fontSize: 14, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', boxShadow: '0 10px 20px rgba(58,99,255,.32)' }}>

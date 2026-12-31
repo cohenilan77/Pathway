@@ -45,7 +45,7 @@ export default function FilesScreen({ documents = [], setCandTab, send, archiveD
         <section className="pj-empty" data-colour="sky">
           <h2>Your files will be here</h2>
           <p>Your CV, essays and letters are saved here as you work.</p>
-          <button type="button" className="pj-btn pj-primary" onClick={() => setCandTab('advisor')}>Go to the chat</button>
+          <button type="button" className="pj-btn pj-primary" onClick={() => setCandTab('advisor')}>Go to your advisor</button>
         </section>
       </div>
     );

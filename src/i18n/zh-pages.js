@@ -3,6 +3,16 @@
 // practice test questions stay in English, because the real test is in English.
 
 export const words = {
+  'Go to your advisor': '前往顾问',
+  'Your story starts with your advisor': '你的故事从顾问开始',
+  'Your score appears here once your advisor knows enough about you.': '顾问了解足够信息后，你的评分会显示在这里。',
+  'Answer your advisor': '回复顾问',
+  'Back to your advisor': '返回顾问',
+  '10 minutes, with your advisor': '10分钟，与顾问一起',
+  'Write, get notes and fix them, next to your advisor.': '在顾问旁边写作、获取批注并修改。',
+  'A 10-minute practice interview with your advisor.': '与顾问进行10分钟模拟面试。',
+  'Choose your target schools with your advisor first, then come back here to start a mock interview for each one.': '先与顾问选好目标学校，再回到这里为每所学校进行模拟面试。',
+  'With your advisor': '与顾问一起',
   'A school replied.': '有学校回复了。',
   'Pick one that interests you and test it.': '选一个你感兴趣的方向试一试。',
   'Your analysis is built from it.': '你的分析以它为基础。',
@@ -23,7 +33,6 @@ export const words = {
   'You are on track': '进展顺利',
   'Tell us what you are applying for': '告诉我们你想申请什么',
   'Your steps': '你的步骤',
-  'Your score appears here once the chat has enough about you.': '聊天了解足够信息后，你的评分会显示在这里。',
   'How strong your profile is now, out of 100.': '你目前档案的实力，满分100。',
   'It is not your chance of getting in.': '这不是录取概率。',
   'Not added yet': '尚未添加',
@@ -418,7 +427,7 @@ export const words = {
   'Simulation for this track:': '本申请方向的模拟内容：', 'CV, essays, recommendations, interview prep': '简历、文书、推荐信、面试准备', 'CV, essays, SOP, recommendations': '简历、文书、目的陈述、推荐信', 'Research proposal, writing sample, CV, papers': '研究计划、写作样本、简历、论文', 'CV, action plan, skills plan, portfolio': '简历、行动计划、技能计划、作品集',
   'Essay Editor': '文书编辑器', 'Mock Interview': '模拟面试', 'AI Insights': 'AI 点评', STATUS: '状态', 'CV / Resume': '简历', 'Personal Essay': '个人陈述', Essay: '文书', Insights: '点评', None: '无', Missing: '缺少', 'Not uploaded': '未上传', 'Not started': '未开始', 'Submit essay to unlock': '提交文书后查看',
   'Your essays, their questions and feedback are in one place.': '你的文书、题目和反馈都在同一处。', 'Open essays': '打开文书', 'Original file saved:': '原文件已保存：', Original: '原文件', Edit: '编辑', 'My Essays': '我的文书', 'No saved essays yet — write one in the Essay Editor tab.': '还没有保存的文书，去文书编辑器写一篇吧。', 'No CV uploaded yet. Paste your CV to unlock profile analysis and personalized strategy.': '还没有上传简历。粘贴简历即可获得背景分析和个性化策略。', '+ Upload CV': '+ 上传简历', 'Paste My CV →': '粘贴我的简历 →', 'View full →': '查看全文 →', 'CV saved.': '简历已保存。', 'Download failed': '下载失败', 'Could not download the original file.': '无法下载原文件。', Open: '打开',
-  'Run a realistic ~10-minute admissions interview in chat, school by school. Each one ends with a rating, feedback, and next steps.': '在聊天里按学校逐个进行约 10 分钟的仿真招生面试，每场结束后给出评分、反馈和下一步建议。', 'Start Mock Interview →': '开始模拟面试 →', 'Redo Interview →': '重新面试 →', 'Choose your target schools in the chat first, then come back here to start a mock interview for each one.': '先在聊天里选好目标学校，再回到这里逐个进行模拟面试。', 'Go to Chat →': '去聊天 →',
+  'Run a realistic ~10-minute admissions interview in chat, school by school. Each one ends with a rating, feedback, and next steps.': '在聊天里按学校逐个进行约 10 分钟的仿真招生面试，每场结束后给出评分、反馈和下一步建议。', 'Start Mock Interview →': '开始模拟面试 →', 'Redo Interview →': '重新面试 →', 'Go to Chat →': '去聊天 →',
   'Paste your essay in the Essay Editor, then click "Analyze" to get specific, actionable feedback.': '把文书粘贴到编辑器里，点击“分析”即可获得具体可行的反馈。', 'Go to Essay Editor →': '去文书编辑器 →', 'Re-analyze Essay': '重新分析文书', Structure: '结构', Storytelling: '叙事', Authenticity: '真实感', 'Prompt fit': '切题度', Strengths: '优点', 'To improve': '待改进',
   'Your Narrative': '你的个人叙事', 'Your narrative is written during coaching. Start a session in Advisor to build yours.': '个人叙事在辅导过程中完成。去顾问页面开始打造你的吧。', 'Start coaching →': '开始辅导 →', 'Refine →': '打磨 →', 'Narrative saved.': '叙事已保存。', 'Could not save narrative.': '无法保存叙事。', 'Save failed': '保存失败',
 
@@ -431,7 +440,7 @@ export const words = {
   'Essay question': '文书题目', 'Choose an essay': '选择一篇文书', 'Paste the essay question from the school': '粘贴学校的文书题目', 'Write or paste your draft here.': '在这里撰写或粘贴草稿。', 'Get feedback': '获取反馈', 'Get new feedback': '获取新反馈', 'Read it again': '再读一遍', 'Save to Documents': '保存到文档', Saved: '已保存', 'Loading your essays…': '正在加载文书…', 'Set school': '选择学校', 'Which school is this for?': '这篇是给哪所学校的？', School: '学校', 'Your essays': '你的文书', 'Draft without a school': '未指定学校的草稿', 'Essay draft': '文书草稿',
   'Reading your draft… Your text is not changed.': '正在阅读草稿…原文不会改动。', 'The advisor is working…': '顾问处理中…', 'Suggested text. Your draft is unchanged.': '这是建议文本，你的草稿未改动。', 'Rewrite added.': '已添加改写版本。', Rewrite: '改写', 'Writing...': '写作中…', 'Use it': '采用', Dismiss: '忽略', Undo: '撤销', 'Full feedback': '完整反馈', Note: '批注',
   'Notes on this draft': '本稿批注', 'Every note looked at': '所有批注都看过了', 'Why it matters to a reader': '为什么读者会在意', 'Suggested wording': '建议措辞', 'What to do': '怎么改', 'Changed in your draft.': '已在草稿中修改。', 'This is about the essay as a whole.': '这条针对整篇文书。', Accepted: '已采纳', 'Kept as it was': '保持原样', 'Left as it is': '保持原样', 'Left as it is.': '保持原样。', Accept: '采纳', 'Keep it': '保留', 'Keep mine': '保留我的', 'I checked, use it': '已核实，采用', 'Check this is true before you use it.': '采用前请确认内容属实。', 'Only accept what is true.': '只采纳真实的内容。', 'That passage has been edited since, so it is left as it is.': '这段之后被修改过，因此保持原样。',
-  'This draft was changed in two places.': '这份草稿在两处被修改过。', 'The newest is in the editor. The other one reads:': '最新版本在编辑器里，另一个版本内容是：', 'Use that one': '用那个版本', 'Keep the one in the editor': '保留编辑器里的版本', 'Essay feedback opens with the AI plan. This is what a review looks like.': '开通 AI 套餐后可获得文书反馈。点评大概是这样的。', 'Back to the chat': '返回聊天', Example: '示例', 'Invented text, to show what a review looks like.': '虚构文本，仅用于展示点评样式。', 'Advisor note': '顾问批注',
+  'This draft was changed in two places.': '这份草稿在两处被修改过。', 'The newest is in the editor. The other one reads:': '最新版本在编辑器里，另一个版本内容是：', 'Use that one': '用那个版本', 'Keep the one in the editor': '保留编辑器里的版本', 'Essay feedback opens with the AI plan. This is what a review looks like.': '开通 AI 套餐后可获得文书反馈。点评大概是这样的。', Example: '示例', 'Invented text, to show what a review looks like.': '虚构文本，仅用于展示点评样式。', 'Advisor note': '顾问批注',
   'In my second year at the bakery cooperative I took over the weekend rota.': '在面包合作社的第二年，我接手了周末排班。', 'I improved the process a lot': '我把流程改进了很多', 'and the team was happier.': '团队也更开心了。', 'This says it got better, but not how. What changed, and how would a reader know? Add the detail only if it is true.': '这里说情况变好了，但没说怎么变好的。具体改变了什么，读者如何得知？只在属实时补充细节。',
   'Paste your essay text in the editor first.': '请先把文书粘贴到编辑器里。', 'Paste your essay text first.': '请先粘贴文书内容。', 'Add your CV text first.': '请先添加简历内容。', 'Rewrite failed. Please try again.': '改写失败，请重试。', 'Your draft was kept. See the suggestion beside it.': '草稿已保留，建议在旁边。', 'This essay also changed elsewhere. That version is in Documents.': '这篇文书在别处也改过，那个版本在“文档”里。', 'This also changed elsewhere. That version is in Documents.': '这项内容在别处也改过，那个版本在“文档”里。',
 
@@ -448,7 +457,7 @@ export const words = {
   // Community
   Groups: '群组', Chat: '聊天', Members: '成员', Programs: '项目', candidate: '位申请者', candidates: '位申请者', 'Candidate community': '申请者社区', 'Other candidates will appear here when they join.': '其他申请者加入后会显示在这里。', 'No messages yet. Start the conversation!': '暂无消息，来开个头吧！', 'No programs yet — add schools in your Analysis tab': '暂无项目，请在“分析”页面添加学校', 'Personal chats': '私聊', 'Choose a conversation': '选择一个对话', 'Select a program on the left or message someone from the candidate community.': '在左侧选择一个项目，或给社区里的人发消息。', Message: '消息', 'Community not available yet': '社区暂未开放', 'Set your journey type in Settings to unlock Community.': '在设置中选择申请类型即可开启社区。', 'Go to Settings →': '去设置 →', 'Private conversation': '私密对话', 'Direct message': '私信', 'Residence not provided': '未填写居住地', 'Failed to send message': '消息发送失败',
   // The screens behind the menu.
-  'Your story starts in the chat': '你的故事从聊天开始', 'Answer a few questions there. Your CV and essays will then follow one clear story.': '在那里回答几个问题，之后简历和文书就会围绕一个清晰的故事展开。', 'Current password is required.': '请输入当前密码。', 'Write a message to your strategist...': '给你的规划师写消息…',
+  'Answer a few questions there. Your CV and essays will then follow one clear story.': '在那里回答几个问题，之后简历和文书就会围绕一个清晰的故事展开。', 'Current password is required.': '请输入当前密码。', 'Write a message to your strategist...': '给你的规划师写消息…',
   'This also changed elsewhere. That version is in Files.': '这项内容在别处也改过，那个版本在“文件”里。', 'Your essay draft is saved in Files.': '文书草稿已保存在“文件”中。', 'Another tab': '另一个标签页',
   'About you': '关于你',
   'All files': '全部文件',
@@ -467,7 +476,6 @@ export const words = {
   'Each school you choose has a room here, with others applying to it.': '你选的每所学校在这里都有一个讨论室，里面是申请同一学校的人。',
   'Filled in from your chat. What you change here is what your advisor uses.': '根据聊天自动填写。你在这里改的内容，顾问会以此为准。',
   'Full name': '姓名',
-  'Go to the chat': '去聊天',
   'Has anyone visited the campus?': '有人去过校园吗？',
   'How are you preparing for the interview?': '大家怎么准备面试？',
   'Kind of file': '文件类型',
@@ -512,7 +520,7 @@ export const words = {
 
   // The school student's pages, the practice test and the quick replies
   "Come back later": "稍后再来", "Your round is open. Go on": "本轮练习还在，继续吧", "Hours a week": "每周小时数", "People reached": "影响人数", "SAT or ACT": "SAT 或 ACT", "Main activity": "主要活动", "Your role": "你的角色", "Direction": "方向", "On your activities": "关于你的活动", "Through your activities": "通过你的活动", "Years of experience": "经历年数", "As you shared them": "按你提供的信息", "Work or research": "工作或科研", "Your direction": "你的方向", "Output": "成果", "After the PhD": "博士毕业后", "Main research": "主要研究",
-  'Practice interview': '模拟面试', '10 minutes, in the chat': '10 分钟，在聊天中进行', Again: '再来一次', Money: '资金',
+  'Practice interview': '模拟面试', Again: '再来一次', Money: '资金',
   "Build your profile": "建立你的档案", "keep building your profile": "继续完善你的档案", "See schools to explore": "看看可以了解的学校", "Save schools you like": "收藏喜欢的学校", "Choose your schools": "选择你的学校",
   "Your plan is built from them.": "你的计划以此制定。", "They are matched to you.": "这些是为你匹配的。", "Your plan is built around them.": "你的计划围绕它们展开。", "Your plan, tests and essays open with it.": "计划、考试练习和文书随之开放。", "Your essay feedback is waiting.": "你的文书反馈在等你。",
   "Open note": "打开批注", "Begin with the school you like most.": "从你最喜欢的学校开始。", "Your next open task.": "下一个待办任务。", "Open my plan": "打开我的计划", "Continue": "继续",
@@ -525,7 +533,7 @@ export const words = {
   "Do you need the SAT or ACT?": "你需要考 SAT 或 ACT 吗？", "Most students start in grade 11.": "大多数学生从 11 年级开始。", "A practice round shows you what it is like.": "做一轮练习就知道考试长什么样。", "It depends on your schools.": "取决于你申请的学校。", "Ask, or try a short practice round.": "可以提问，或试一轮短练习。",
   "Which tests do I need?": "我需要考哪些考试？", "Practice round": "练习一轮", "See where you could go": "看看你能去哪里", "Let’s find your schools": "来找你的学校吧", "A few ideas to explore.": "几个可以探索的想法。",
   "Nothing to decide yet.": "现在还不用做决定。", "A list matched to you, from ambitious to likely.": "为你匹配的清单，从冲刺到保底。", "Schools saved.": "学校已收藏。", "In progress": "进行中", "Nothing to send yet": "暂时没有要提交的",
-  "Save your schools first.": "请先收藏学校。", "What each one needs will be here.": "各校的要求会显示在这里。", "Recommender": "推荐人", "Write, get notes and fix them, beside the chat.": "在聊天旁边写作、看批注、修改。", "Early action": "提前行动（EA）",
+  "Save your schools first.": "请先收藏学校。", "What each one needs will be here.": "各校的要求会显示在这里。", "Recommender": "推荐人", "Early action": "提前行动（EA）",
   "Early decision": "提前决定（ED）", "Regular decision": "常规申请（RD）", "You see your score and every answer at the end.": "结束时可以看到分数和每题答案。", "Writing your questions…": "正在出题…", "The test did not load.": "题目没有加载出来。",
   "Back": "返回", "Finish": "完成", "Finish anyway": "仍要完成", "Leave the test": "退出考试", "This is practice, not an official score.": "这只是练习，不是官方分数。",
   "New round": "新一轮", "Back to tests": "返回考试页", "Your answers": "你的答案", "Right": "正确", "Wrong": "错误",
@@ -542,7 +550,7 @@ export const words = {
   "You choose": "你来定", "My activities": "我的活动", "My tests": "我的考试", "My essays": "我的文书", "Explore majors": "探索专业",
   "See my schools": "查看我的学校", "See my plan": "查看我的计划", "Tell you what’s new": "说说新情况", "That’s all for now": "先这样吧", "Show my schools": "显示我的学校",
   "Add a file": "添加文件", "Filter by region": "按地区筛选", "Looks good for now": "目前没问题", "Explain a school": "介绍一所学校", "Want me to explain any of these, or add filters?": "需要我介绍其中哪所，或者加筛选条件吗？",
-  "A 10-minute practice interview in chat.": "在聊天中进行 10 分钟模拟面试。", "You get a score and what to fix.": "你会得到分数和改进建议。", "Start interview": "开始面试", "Checking…": "检查中…", "Check again": "再查一次",
+  "You get a score and what to fix.": "你会得到分数和改进建议。", "Start interview": "开始面试", "Checking…": "检查中…", "Check again": "再查一次",
   "Your grades are strong": "你的成绩很好", "Your grades can grow": "你的成绩还能提升", "Add your full transcript": "添加完整成绩单", "Add your grades": "添加成绩", "Your interests fit together": "你的兴趣相互呼应",
   "You have found something you like": "你找到了喜欢的事", "Try a few subjects": "多尝试几个科目", "You stick with your activities": "你对活动能坚持", "You have tried an activity": "你尝试过活动了", "Go deeper in one activity": "在一项活动上深入发展",
   "Try a club, sport or project": "试试社团、运动或项目", "You start things and finish them": "你做事有始有终", "You take the lead": "你敢于牵头", "You lead others": "你能带领他人", "Say what you led, and who": "说说你带领过什么、带了谁",

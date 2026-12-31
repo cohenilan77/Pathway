@@ -12,6 +12,16 @@ export const n = (count, one, many, two) => {
 export const pre = (letter, text) => (/^[א-ת]/.test(text) ? `${letter}${text}` : `${letter}-${text}`);
 
 export const words = {
+  'Go to your advisor': 'מעבר ליועץ',
+  'Your story starts with your advisor': 'הסיפור שלך מתחיל עם היועץ',
+  'Your score appears here once your advisor knows enough about you.': 'הציון יופיע כאן כשיהיה ליועץ מספיק מידע עליך.',
+  'Answer your advisor': 'לענות ליועץ',
+  'Back to your advisor': 'חזרה ליועץ',
+  '10 minutes, with your advisor': '10 דקות, עם היועץ',
+  'Write, get notes and fix them, next to your advisor.': 'לכתוב, לקבל הערות ולתקן, לצד היועץ.',
+  'A 10-minute practice interview with your advisor.': 'ריאיון תרגול של 10 דקות עם היועץ.',
+  'Choose your target schools with your advisor first, then come back here to start a mock interview for each one.': 'קודם בוחרים אוניברסיטאות עם היועץ, ואז חוזרים לכאן לתרגל ריאיון לכל אחת.',
+  'With your advisor': 'עם היועץ',
   'A school replied.': 'התקבלה תשובה מאוניברסיטה.',
   'Pick one that interests you and test it.': 'לבחור כיוון מעניין ולבדוק אותו.',
   'Your analysis is built from it.': 'הניתוח שלך נבנה על בסיסו.',
@@ -32,7 +42,6 @@ export const words = {
   'You are on track': 'הכול מתקדם כמו שצריך',
   'Tell us what you are applying for': 'לאיזה תואר רוצים להגיש מועמדות?',
   'Your steps': 'השלבים שלך',
-  'Your score appears here once the chat has enough about you.': 'הציון יופיע כאן כשיהיה בצ\'אט מספיק מידע עליך.',
   'How strong your profile is now, out of 100.': 'כמה הפרופיל חזק עכשיו, מתוך 100.',
   'It is not your chance of getting in.': 'זה לא הסיכוי להתקבל.',
   'Not added yet': 'עוד לא נוסף',
@@ -427,7 +436,7 @@ export const words = {
   'Simulation for this track:': 'סימולציה למסלול הזה:', 'CV, essays, recommendations, interview prep': 'קורות חיים, חיבורים, המלצות והכנה לראיון', 'CV, essays, SOP, recommendations': 'קורות חיים, חיבורים, הצהרת כוונות והמלצות', 'Research proposal, writing sample, CV, papers': 'הצעת מחקר, דוגמת כתיבה, קורות חיים ומאמרים', 'CV, action plan, skills plan, portfolio': 'קורות חיים, תוכנית פעולה, תוכנית מיומנויות ותיק עבודות',
   'Essay Editor': 'עורך החיבורים', 'Mock Interview': 'ראיון תרגול', 'AI Insights': 'משוב ה-AI', STATUS: 'מצב', 'CV / Resume': 'קורות חיים', 'Personal Essay': 'חיבור אישי', Essay: 'חיבור', Insights: 'משוב', None: 'אין', Missing: 'חסר', 'Not uploaded': 'לא הועלה', 'Not started': 'עוד לא התחיל', 'Submit essay to unlock': 'נפתח אחרי הגשת חיבור',
   'Your essays, their questions and feedback are in one place.': 'החיבורים, השאלות שלהם והמשוב במקום אחד.', 'Open essays': 'לפתוח את החיבורים', 'Original file saved:': 'הקובץ המקורי נשמר:', Original: 'מקור', Edit: 'עריכה', 'My Essays': 'החיבורים שלי', 'No saved essays yet — write one in the Essay Editor tab.': 'אין עדיין חיבורים שמורים. אפשר לכתוב אחד בלשונית עורך החיבורים.', 'No CV uploaded yet. Paste your CV to unlock profile analysis and personalized strategy.': 'עוד לא הועלו קורות חיים. הדבקה שלהם תפתח ניתוח פרופיל ואסטרטגיה אישית.', '+ Upload CV': '+ העלאת קורות חיים', 'Paste My CV →': 'להדביק קורות חיים ←', 'View full →': 'לצפייה מלאה ←', 'CV saved.': 'קורות החיים נשמרו.', 'Download failed': 'ההורדה נכשלה', 'Could not download the original file.': 'לא הצלחנו להוריד את הקובץ המקורי.', Open: 'פתיחה',
-  'Run a realistic ~10-minute admissions interview in chat, school by school. Each one ends with a rating, feedback, and next steps.': 'ראיון קבלה מציאותי בצ\'אט, כ-10 דקות, לכל אוניברסיטה בנפרד. כל ראיון מסתיים בציון, משוב וצעדים להמשך.', 'Start Mock Interview →': 'להתחיל ראיון תרגול ←', 'Redo Interview →': 'לחזור על הראיון ←', 'Choose your target schools in the chat first, then come back here to start a mock interview for each one.': 'קודם בוחרים אוניברסיטאות יעד בצ\'אט, ואז חוזרים לכאן לראיון תרגול לכל אחת.', 'Go to Chat →': 'לצ\'אט ←',
+  'Run a realistic ~10-minute admissions interview in chat, school by school. Each one ends with a rating, feedback, and next steps.': 'ראיון קבלה מציאותי בצ\'אט, כ-10 דקות, לכל אוניברסיטה בנפרד. כל ראיון מסתיים בציון, משוב וצעדים להמשך.', 'Start Mock Interview →': 'להתחיל ראיון תרגול ←', 'Redo Interview →': 'לחזור על הראיון ←', 'Go to Chat →': 'לצ\'אט ←',
   'Paste your essay in the Essay Editor, then click "Analyze" to get specific, actionable feedback.': 'להדביק את החיבור בעורך החיבורים וללחוץ על "Analyze" כדי לקבל משוב ממוקד ומעשי.', 'Go to Essay Editor →': 'לעורך החיבורים ←', 'Re-analyze Essay': 'ניתוח מחדש של החיבור', Structure: 'מבנה', Storytelling: 'סיפור', Authenticity: 'אותנטיות', 'Prompt fit': 'מענה על השאלה', Strengths: 'חוזקות', 'To improve': 'מה לשפר',
   'Your Narrative': 'הסיפור שלך', 'Your narrative is written during coaching. Start a session in Advisor to build yours.': 'הסיפור שלך נכתב תוך כדי הליווי. אפשר להתחיל שיחה עם היועץ ולבנות אותו.', 'Start coaching →': 'להתחיל ליווי ←', 'Refine →': 'ללטש ←', 'Narrative saved.': 'הסיפור נשמר.', 'Could not save narrative.': 'לא הצלחנו לשמור את הסיפור.', 'Save failed': 'השמירה נכשלה',
 
@@ -440,7 +449,7 @@ export const words = {
   'Essay question': 'שאלת החיבור', 'Choose an essay': 'בחירת חיבור', 'Paste the essay question from the school': 'להדביק כאן את שאלת החיבור של האוניברסיטה', 'Write or paste your draft here.': 'לכתוב או להדביק כאן את הטיוטה.', 'Get feedback': 'לקבל משוב', 'Get new feedback': 'לקבל משוב חדש', 'Read it again': 'לקרוא שוב', 'Save to Documents': 'לשמור במסמכים', Saved: 'נשמר', 'Loading your essays…': 'טוען את החיבורים…', 'Set school': 'בחירת אוניברסיטה', 'Which school is this for?': 'לאיזו אוניברסיטה זה?', School: 'אוניברסיטה', 'Your essays': 'החיבורים שלך', 'Draft without a school': 'טיוטה ללא אוניברסיטה', 'Essay draft': 'טיוטת חיבור',
   'Reading your draft… Your text is not changed.': 'קוראים את הטיוטה… הטקסט שלך לא משתנה.', 'The advisor is working…': 'היועץ עובד על זה…', 'Suggested text. Your draft is unchanged.': 'טקסט מוצע. הטיוטה שלך לא השתנתה.', 'Rewrite added.': 'נוסף ניסוח חדש.', Rewrite: 'ניסוח מחדש', 'Writing...': 'כותב…', 'Use it': 'להשתמש בזה', Dismiss: 'לא עכשיו', Undo: 'ביטול', 'Full feedback': 'המשוב המלא', Note: 'הערה',
   'Notes on this draft': 'הערות לטיוטה הזו', 'Every note looked at': 'עברת על כל ההערות', 'Why it matters to a reader': 'למה זה חשוב למי שקורא', 'Suggested wording': 'ניסוח מוצע', 'What to do': 'מה לעשות', 'Changed in your draft.': 'שונה בטיוטה שלך.', 'This is about the essay as a whole.': 'זה נוגע לחיבור כולו.', Accepted: 'התקבל', 'Kept as it was': 'נשאר כמו שהיה', 'Left as it is': 'נשאר כמו שהוא', 'Left as it is.': 'נשאר כמו שהוא.', Accept: 'לאשר', 'Keep it': 'להשאיר', 'Keep mine': 'להשאיר את שלי', 'I checked, use it': 'בדקתי, להשתמש', 'Check this is true before you use it.': 'לפני השימוש כדאי לוודא שזה נכון.', 'Only accept what is true.': 'לאשר רק מה שנכון.', 'That passage has been edited since, so it is left as it is.': 'הקטע נערך מאז, ולכן הוא נשאר כמו שהוא.',
-  'This draft was changed in two places.': 'הטיוטה הזו שונתה בשני מקומות.', 'The newest is in the editor. The other one reads:': 'הגרסה החדשה ביותר נמצאת בעורך. בגרסה השנייה כתוב:', 'Use that one': 'להשתמש בגרסה השנייה', 'Keep the one in the editor': 'להשאיר את זו שבעורך', 'Essay feedback opens with the AI plan. This is what a review looks like.': 'משוב על חיבורים נפתח בתוכנית AI. כך נראית סקירה.', 'Back to the chat': 'חזרה לצ\'אט', Example: 'דוגמה', 'Invented text, to show what a review looks like.': 'טקסט מומצא, להמחשה של סקירה.', 'Advisor note': 'הערת היועץ',
+  'This draft was changed in two places.': 'הטיוטה הזו שונתה בשני מקומות.', 'The newest is in the editor. The other one reads:': 'הגרסה החדשה ביותר נמצאת בעורך. בגרסה השנייה כתוב:', 'Use that one': 'להשתמש בגרסה השנייה', 'Keep the one in the editor': 'להשאיר את זו שבעורך', 'Essay feedback opens with the AI plan. This is what a review looks like.': 'משוב על חיבורים נפתח בתוכנית AI. כך נראית סקירה.', Example: 'דוגמה', 'Invented text, to show what a review looks like.': 'טקסט מומצא, להמחשה של סקירה.', 'Advisor note': 'הערת היועץ',
   'In my second year at the bakery cooperative I took over the weekend rota.': 'בשנה השנייה שלי בקואופרטיב המאפייה לקחתי על עצמי את סידור העבודה של סופי השבוע.', 'I improved the process a lot': 'שיפרתי מאוד את התהליך', 'and the team was happier.': 'והצוות היה מרוצה יותר.', 'This says it got better, but not how. What changed, and how would a reader know? Add the detail only if it is true.': 'כתוב שזה השתפר, אבל לא איך. מה השתנה, ואיך מי שקורא יידע? להוסיף את הפרט רק אם הוא נכון.',
   'Paste your essay text in the editor first.': 'קודם צריך להדביק את החיבור בעורך.', 'Paste your essay text first.': 'קודם צריך להדביק את החיבור.', 'Add your CV text first.': 'קודם צריך להוסיף את הטקסט של קורות החיים.', 'Rewrite failed. Please try again.': 'הניסוח מחדש נכשל. כדאי לנסות שוב.', 'Your draft was kept. See the suggestion beside it.': 'הטיוטה שלך נשמרה. ההצעה נמצאת לצידה.', 'This essay also changed elsewhere. That version is in Documents.': 'החיבור הזה שונה גם במקום אחר. הגרסה ההיא נמצאת במסמכים.', 'This also changed elsewhere. That version is in Documents.': 'זה שונה גם במקום אחר. הגרסה ההיא נמצאת במסמכים.',
 
@@ -457,7 +466,7 @@ export const words = {
   // Community
   Groups: 'קבוצות', Chat: 'צ\'אט', Members: 'חברים', Programs: 'תוכניות', candidate: 'מועמד', candidates: 'מועמדים', 'Candidate community': 'קהילת המועמדים', 'Other candidates will appear here when they join.': 'מועמדים נוספים יופיעו כאן כשיצטרפו.', 'No messages yet. Start the conversation!': 'אין עדיין הודעות. זה הזמן לפתוח את השיחה!', 'No programs yet — add schools in your Analysis tab': 'אין עדיין תוכניות. אפשר להוסיף אוניברסיטאות בלשונית הניתוח', 'Personal chats': 'שיחות אישיות', 'Choose a conversation': 'בחירת שיחה', 'Select a program on the left or message someone from the candidate community.': 'אפשר לבחור תוכנית מהרשימה או לכתוב למישהו מקהילת המועמדים.', Message: 'הודעה', 'Community not available yet': 'הקהילה עוד לא זמינה', 'Set your journey type in Settings to unlock Community.': 'כדי לפתוח את הקהילה צריך לבחור מסלול בהגדרות.', 'Go to Settings →': 'להגדרות ←', 'Private conversation': 'שיחה פרטית', 'Direct message': 'הודעה ישירה', 'Residence not provided': 'לא צוינה מדינה', 'Failed to send message': 'שליחת ההודעה נכשלה',
   // The screens behind the menu.
-  'Your story starts in the chat': 'הסיפור שלך מתחיל בצ\'אט', 'Answer a few questions there. Your CV and essays will then follow one clear story.': 'עונים שם על כמה שאלות, ואז קורות החיים והחיבורים נבנים סביב סיפור אחד ברור.', 'Current password is required.': 'צריך להזין את הסיסמה הנוכחית.', 'Write a message to your strategist...': 'הודעה לאסטרטג שלך…',
+  'Answer a few questions there. Your CV and essays will then follow one clear story.': 'עונים שם על כמה שאלות, ואז קורות החיים והחיבורים נבנים סביב סיפור אחד ברור.', 'Current password is required.': 'צריך להזין את הסיסמה הנוכחית.', 'Write a message to your strategist...': 'הודעה לאסטרטג שלך…',
   'This also changed elsewhere. That version is in Files.': 'זה שונה גם במקום אחר. הגרסה ההיא נמצאת בקבצים.', 'Your essay draft is saved in Files.': 'טיוטת החיבור נשמרה בקבצים.', 'Another tab': 'לשונית אחרת',
   'About you': 'עליך',
   'All files': 'כל הקבצים',
@@ -476,7 +485,6 @@ export const words = {
   'Each school you choose has a room here, with others applying to it.': 'לכל אוניברסיטה שבחרת יש כאן חדר, עם עוד אנשים שמגישים אליה.',
   'Filled in from your chat. What you change here is what your advisor uses.': 'מתמלא מתוך השיחה. היועץ משתמש במה שמשנים כאן.',
   'Full name': 'שם מלא',
-  'Go to the chat': 'לצ\'אט',
   'Has anyone visited the campus?': 'יש כאן מי שביקר בקמפוס?',
   'How are you preparing for the interview?': 'איך מתכוננים לראיון?',
   'Kind of file': 'סוג הקובץ',
@@ -521,7 +529,7 @@ export const words = {
 
   // The school student's pages, the practice test and the quick replies
   "Come back later": "לחזור מאוחר יותר", "Your round is open. Go on": "הסבב שלך פתוח. להמשיך", "Hours a week": "שעות בשבוע", "People reached": "אנשים שהגעת אליהם", "SAT or ACT": "SAT או ACT", "Main activity": "פעילות מרכזית", "Your role": "התפקיד שלך", "Direction": "כיוון", "On your activities": "בפעילויות שלך", "Through your activities": "דרך הפעילויות שלך", "Years of experience": "שנות ניסיון", "As you shared them": "כפי ששיתפת", "Work or research": "עבודה או מחקר", "Your direction": "הכיוון שלך", "Output": "תוצרים", "After the PhD": "אחרי הדוקטורט", "Main research": "המחקר המרכזי",
-  'Practice interview': 'ראיון תרגול', '10 minutes, in the chat': '10 דקות, בצ\'אט', Again: 'שוב', Money: 'כסף',
+  'Practice interview': 'ראיון תרגול', Again: 'שוב', Money: 'כסף',
   "Build your profile": "לבנות את הפרופיל", "keep building your profile": "להמשיך לבנות את הפרופיל", "See schools to explore": "אוניברסיטאות שכדאי לבדוק", "Save schools you like": "לשמור אוניברסיטאות שאהבת", "Choose your schools": "לבחור אוניברסיטאות",
   "Your plan is built from them.": "התוכנית שלך נבנית מתוכן.", "They are matched to you.": "הן מותאמות אליך.", "Your plan is built around them.": "התוכנית שלך נבנית סביבן.", "Your plan, tests and essays open with it.": "איתה נפתחים התוכנית, המבחנים והחיבורים.", "Your essay feedback is waiting.": "המשוב על החיבור שלך מחכה.",
   "Open note": "לפתוח את ההערה", "Begin with the school you like most.": "כדאי להתחיל באוניברסיטה שהכי אהבת.", "Your next open task.": "המשימה הפתוחה הבאה.", "Open my plan": "לפתוח את התוכנית", "Continue": "להמשיך",
@@ -534,7 +542,7 @@ export const words = {
   "Do you need the SAT or ACT?": "צריך SAT או ACT?", "Most students start in grade 11.": "רוב התלמידים מתחילים בכיתה י\"א.", "A practice round shows you what it is like.": "סבב תרגול נותן תחושה איך זה נראה.", "It depends on your schools.": "זה תלוי באוניברסיטאות שלך.", "Ask, or try a short practice round.": "אפשר לשאול, או לנסות סבב תרגול קצר.",
   "Which tests do I need?": "אילו מבחנים צריך?", "Practice round": "סבב תרגול", "See where you could go": "לאן אפשר להגיע", "Let’s find your schools": "בואו נמצא לך אוניברסיטאות", "A few ideas to explore.": "כמה רעיונות לבדוק.",
   "Nothing to decide yet.": "עוד לא צריך להחליט כלום.", "A list matched to you, from ambitious to likely.": "רשימה שמותאמת לך, מהשאפתניות ועד לבטוחות יותר.", "Schools saved.": "האוניברסיטאות נשמרו.", "In progress": "בתהליך", "Nothing to send yet": "אין עדיין מה לשלוח",
-  "Save your schools first.": "קודם שומרים אוניברסיטאות.", "What each one needs will be here.": "כאן יופיע מה כל אחת דורשת.", "Recommender": "ממליץ", "Write, get notes and fix them, beside the chat.": "כותבים, מקבלים הערות ומתקנים, לצד הצ'אט.", "Early action": "Early Action (הגשה מוקדמת לא מחייבת)",
+  "Save your schools first.": "קודם שומרים אוניברסיטאות.", "What each one needs will be here.": "כאן יופיע מה כל אחת דורשת.", "Recommender": "ממליץ", "Early action": "Early Action (הגשה מוקדמת לא מחייבת)",
   "Early decision": "Early Decision (הגשה מוקדמת מחייבת)", "Regular decision": "הגשה רגילה", "You see your score and every answer at the end.": "בסוף רואים את הציון ואת כל התשובות.", "Writing your questions…": "כותבים לך שאלות…", "The test did not load.": "המבחן לא נטען.",
   "Back": "חזרה", "Finish": "סיום", "Finish anyway": "לסיים בכל זאת", "Leave the test": "יציאה מהמבחן", "This is practice, not an official score.": "זה תרגול, לא ציון רשמי.",
   "New round": "סבב חדש", "Back to tests": "חזרה למבחנים", "Your answers": "התשובות שלך", "Right": "נכון", "Wrong": "לא נכון",
@@ -551,7 +559,7 @@ export const words = {
   "You choose": "לבחירתך", "My activities": "הפעילויות שלי", "My tests": "המבחנים שלי", "My essays": "החיבורים שלי", "Explore majors": "לגלות תחומי לימוד",
   "See my schools": "לראות את האוניברסיטאות", "See my plan": "לראות את התוכנית", "Tell you what’s new": "לספר מה חדש", "That’s all for now": "זה הכול לעכשיו", "Show my schools": "להציג את האוניברסיטאות",
   "Add a file": "להוסיף קובץ", "Filter by region": "סינון לפי אזור", "Looks good for now": "בינתיים נראה טוב", "Explain a school": "הסבר על אוניברסיטה", "Want me to explain any of these, or add filters?": "להסביר על אחת מהן, או להוסיף סינון?",
-  "A 10-minute practice interview in chat.": "ראיון תרגול של 10 דקות בצ'אט.", "You get a score and what to fix.": "מקבלים ציון ומה לתקן.", "Start interview": "להתחיל ראיון", "Checking…": "בודק…", "Check again": "לבדוק שוב",
+  "You get a score and what to fix.": "מקבלים ציון ומה לתקן.", "Start interview": "להתחיל ראיון", "Checking…": "בודק…", "Check again": "לבדוק שוב",
   "Your grades are strong": "הציונים שלך חזקים", "Your grades can grow": "יש לאן לשפר את הציונים", "Add your full transcript": "להוסיף גיליון ציונים מלא", "Add your grades": "להוסיף ציונים", "Your interests fit together": "תחומי העניין שלך מתחברים",
   "You have found something you like": "מצאת משהו שאוהבים לעשות", "Try a few subjects": "להתנסות בכמה מקצועות", "You stick with your activities": "יש לך התמדה בפעילויות", "You have tried an activity": "התנסית בפעילות", "Go deeper in one activity": "להעמיק בפעילות אחת",
   "Try a club, sport or project": "להצטרף לחוג, לספורט או לפרויקט", "You start things and finish them": "מה שהתחלת, סיימת", "You take the lead": "יש לך יוזמה", "You lead others": "יש לך ניסיון בהובלת אחרים", "Say what you led, and who": "לספר את מה הובלת ואת מי",
