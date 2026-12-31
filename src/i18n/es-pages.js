@@ -6,6 +6,14 @@ const cap = text => text.charAt(0).toUpperCase() + text.slice(1);
 const low = text => (/^[A-ZÁÉÍÓÚ]{2}/.test(text) ? text : text.charAt(0).toLowerCase() + text.slice(1));
 
 export const words = {
+  'I found no job I could check, but these pages are worth a look.': 'No encontré ningún empleo que pudiera comprobar, pero estas páginas merecen un vistazo.',
+  'Searching job boards, the web and LinkedIn': 'Buscando en portales de empleo, la web y LinkedIn',
+  'Opening job pages to check they are still open': 'Abriendo las ofertas para comprobar que siguen abiertas',
+  'This can take up to 3 minutes.': 'Puede tardar hasta 3 minutos.',
+  'Also on LinkedIn and job sites': 'También en LinkedIn y portales de empleo',
+  'I have not checked these pages. Open one, pick a job, then paste its ad here.': 'No he comprobado estas páginas. Abre una, elige un empleo y pega aquí el anuncio.',
+  'Part of the search did not work, so some jobs may be missing.': 'Parte de la búsqueda no funcionó, así que pueden faltar empleos.',
+  'I no longer have this ad. Open the job and paste its text here.': 'Ya no tengo este anuncio. Abre el empleo y pega aquí su texto.',
   'I stopped.': 'Me detuve.',
   'I stopped looking.': 'Dejé de buscar.',
   'You started a new session.': 'Empezaste una sesión nueva.',
@@ -717,6 +725,8 @@ const reason = (t, area, found, todo) => {
 };
 
 export const patterns = [
+  [/^Closes (.+)$/, (t, g1) => `Cierra el ${t(g1)}`],
+  [/^No exact match for (.+)\. These are close titles\.$/, (t, g1) => `No hay coincidencia exacta con ${g1}. Estos son puestos parecidos.`],
   [/^I am looking for open (.+) jobs\.$/, (t, g1) => `Estoy buscando empleos abiertos de ${g1}.`],
   [/^Find open jobs: (.+)$/, (t, g1) => `Buscar empleos abiertos: ${g1}`],
   [/^Prepare my application: (.+)$/, (t, g1) => `Prepara mi candidatura: ${g1}`],

@@ -20,6 +20,14 @@ const SCHOOLS_IN = ['جامعة واحدة', 'جامعتين', 'جامعات', '
 const NOTES = ['ملاحظة واحدة', 'ملاحظتان', 'ملاحظات', 'ملاحظة'];
 
 export const words = {
+  'I found no job I could check, but these pages are worth a look.': 'لم أجد وظيفة يمكنني التحقق منها، لكن هذه الصفحات تستحق نظرة.',
+  'Searching job boards, the web and LinkedIn': 'البحث في مواقع الوظائف والويب وLinkedIn',
+  'Opening job pages to check they are still open': 'فتح صفحات الوظائف للتأكد من أنها ما زالت شاغرة',
+  'This can take up to 3 minutes.': 'قد يستغرق هذا حتى 3 دقائق.',
+  'Also on LinkedIn and job sites': 'أيضًا على LinkedIn ومواقع الوظائف',
+  'I have not checked these pages. Open one, pick a job, then paste its ad here.': 'لم أتحقق من هذه الصفحات. افتح إحداها واختر وظيفة ثم الصق إعلانها هنا.',
+  'Part of the search did not work, so some jobs may be missing.': 'لم ينجح جزء من البحث، لذلك قد تنقص بعض الوظائف.',
+  'I no longer have this ad. Open the job and paste its text here.': 'لم يعد هذا الإعلان لديّ. افتح الوظيفة والصق نصها هنا.',
   'I stopped.': 'توقفت.',
   'I stopped looking.': 'توقفت عن البحث.',
   'You started a new session.': 'بدأت جلسة جديدة.',
@@ -811,6 +819,8 @@ const reason = (t, area, found, todo) => {
 };
 
 export const patterns = [
+  [/^Closes (.+)$/, (t, g1) => `يُغلق في ${t(g1)}`],
+  [/^No exact match for (.+)\. These are close titles\.$/, (t, g1) => `لا يوجد تطابق تام مع ${g1}. هذه مسميات قريبة.`],
   [/^I am looking for open (.+) jobs\.$/, (t, g1) => `أبحث عن وظائف شاغرة: ${g1}.`],
   [/^Find open jobs: (.+)$/, (t, g1) => `ابحث عن وظائف شاغرة: ${g1}`],
   [/^Prepare my application: (.+)$/, (t, g1) => `حضّر طلبي: ${g1}`],

@@ -42,30 +42,54 @@ function Roles({ data, busy, onFind, onNone, onStudy }) {
   );
 }
 
+const words = text => ` ${String(text || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
+
 function Jobs({ data, hidden, busy, onPrepare, onNo, onPaste }) {
   const items = data.items.filter(job => !hidden(job.key));
+  const links = data.links || [];
+  const near = items.length > 0 && !items.some(job => words(job.title).includes(words(data.role)));
   return (
     <section className="pj-career" aria-label="Open jobs">
-      <h2>{`Open jobs, checked ${formatDue(new Date(data.at).toISOString().slice(0, 10))}`}</h2>
-      {!items.length && <p>You said no to all of these. Try another role, or paste a job ad you like.</p>}
-      <ul>
-        {items.map(job => (
-          <li key={job.key}>
-            <h3 translate="no" dir="auto">{job.title}</h3>
-            <p className="pj-where" translate="no" dir="auto">{[job.company, job.place].filter(Boolean).join(' · ')}</p>
-            {job.posted && <p className="pj-quiet-text">{`Posted ${formatDue(job.posted)}`}</p>}
-            <p dir="auto">{job.why}</p>
-            <q dir="auto" translate="no">{job.quote}</q>
-            {job.missing && <p className="pj-gap"><b>Not in your CV</b> <span dir="auto" translate="no">{job.missing}</span></p>}
-            <div className="pj-row">
-              <button type="button" className="pj-btn pj-primary" disabled={busy} onClick={() => onPrepare(job)}>Prepare application</button>
-              <Out className="pj-link" href={job.url}>Open job</Out>
-              <button type="button" className="pj-link" onClick={() => onNo(job.key)}>Not for me</button>
-            </div>
-          </li>
-        ))}
-      </ul>
-      <div className="pj-row"><Out className="pj-link" href={linkedInSearch(data.role, data.place)}>Search on LinkedIn</Out><button type="button" className="pj-link" onClick={onPaste}>Paste a job ad</button></div>
+      {data.items.length > 0 && <>
+        <h2>{`Open jobs, checked ${formatDue(new Date(data.at).toISOString().slice(0, 10))}`}</h2>
+        {near && <p>{`No exact match for ${data.role}. These are close titles.`}</p>}
+        {!items.length && <p>You said no to all of these. Try another role, or paste a job ad you like.</p>}
+        <ul>
+          {items.map(job => (
+            <li key={job.key}>
+              <h3 translate="no" dir="auto">{job.title}</h3>
+              <p className="pj-where" translate="no" dir="auto">{[job.company, job.place].filter(Boolean).join(' · ')}</p>
+              {(job.posted || job.closes || job.site) && (
+                <p className="pj-quiet-text">
+                  {job.posted && <span>{`Posted ${formatDue(job.posted)}`}</span>}
+                  {job.closes && <span>{`Closes ${formatDue(job.closes)}`}</span>}
+                  {job.site && <span translate="no" dir="ltr">{job.site}</span>}
+                </p>
+              )}
+              <p dir="auto">{job.why}</p>
+              <q dir="auto" translate="no">{job.quote}</q>
+              {job.missing && <p className="pj-gap"><b>Not in your CV</b> <span dir="auto" translate="no">{job.missing}</span></p>}
+              <div className="pj-row">
+                <button type="button" className="pj-btn pj-primary" disabled={busy} onClick={() => onPrepare(job)}>Prepare application</button>
+                <Out className="pj-link" href={job.url}>Open job</Out>
+                <button type="button" className="pj-link" onClick={() => onNo(job.key)}>Not for me</button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </>}
+      {links.length > 0 && <>
+        <h2>Also on LinkedIn and job sites</h2>
+        <p>I have not checked these pages. Open one, pick a job, then paste its ad here.</p>
+        <ul className="pj-also">
+          {links.map(link => <li key={link.url}><Out className="pj-link" href={link.url}><span translate="no" dir="auto">{link.title}</span></Out><small translate="no" dir="ltr">{link.site}</small></li>)}
+        </ul>
+      </>}
+      {data.partial && <p className="pj-quiet-text">Part of the search did not work, so some jobs may be missing.</p>}
+      <div className="pj-row">
+        <button type="button" className={data.items.length ? 'pj-link' : 'pj-btn pj-primary'} onClick={onPaste}>Paste a job ad</button>
+        <Out className="pj-link" href={linkedInSearch(data.role, data.place)}>Search on LinkedIn</Out>
+      </div>
     </section>
   );
 }

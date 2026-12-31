@@ -270,3 +270,9 @@ body:has(.pjb) .pp-toast { top:84px !important; bottom:auto !important; border-r
 .pjb .pj-upload .pj-tip { display:block; margin-top:4px; font-size:15px; }
 .pjb .pj-dash-jobs { display:grid; gap:8px; margin-top:12px; } .pjb .pj-dash-jobs .pj-row-card { background:var(--fill); }
 .pjb .pj-facts.pj-career > ul > li:nth-child(n) { background:#fff; }
+
+/* Pages found but not read: a plain list, so they do not look like checked jobs. */
+.pjb .pj-career > ul + h2 { margin-top:26px; }
+.pjb .pj-career > .pj-also { gap:0; } .pjb .pj-career > .pj-also > li:nth-child(n) { background:none; border-radius:0; padding:12px 8px; gap:2px; border-bottom:1px solid var(--line, #dcdce3); }
+.pjb .pj-also .pj-link { min-height:0; padding:0; justify-self:start; text-align:start; }
+.pjb .pj-career .pj-quiet-text > span + span::before { content:' · '; }

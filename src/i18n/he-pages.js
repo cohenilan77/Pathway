@@ -12,6 +12,14 @@ export const n = (count, one, many, two) => {
 export const pre = (letter, text) => (/^[א-ת]/.test(text) ? `${letter}${text}` : `${letter}-${text}`);
 
 export const words = {
+  'I found no job I could check, but these pages are worth a look.': 'לא מצאתי משרה שיכולתי לבדוק, אבל כדאי להציץ בדפים האלה.',
+  'Searching job boards, the web and LinkedIn': 'מחפש באתרי משרות, ברשת וב-LinkedIn',
+  'Opening job pages to check they are still open': 'פותח דפי משרות כדי לבדוק שהן עדיין פתוחות',
+  'This can take up to 3 minutes.': 'זה יכול לקחת עד 3 דקות.',
+  'Also on LinkedIn and job sites': 'גם ב-LinkedIn ובאתרי משרות',
+  'I have not checked these pages. Open one, pick a job, then paste its ad here.': 'לא בדקתי את הדפים האלה. אפשר לפתוח דף, לבחור משרה ולהדביק כאן את המודעה.',
+  'Part of the search did not work, so some jobs may be missing.': 'חלק מהחיפוש לא עבד, ולכן ייתכן שחסרות משרות.',
+  'I no longer have this ad. Open the job and paste its text here.': 'המודעה כבר לא שמורה אצלי. אפשר לפתוח את המשרה ולהדביק כאן את הטקסט.',
   'I stopped.': 'עצרתי.',
   'I stopped looking.': 'הפסקתי לחפש.',
   'You started a new session.': 'התחלת שיחה חדשה.',
@@ -727,6 +735,8 @@ const minutes = count => n(count, 'דקה אחת', 'דקות', 'שתי דקות'
 const wordCount = count => n(count, 'מילה אחת', 'מילים', 'שתי מילים');
 
 export const patterns = [
+  [/^Closes (.+)$/, (t, g1) => `נסגר ב-${t(g1)}`],
+  [/^No exact match for (.+)\. These are close titles\.$/, (t, g1) => `אין התאמה מדויקת ל-${g1}. אלה תפקידים קרובים.`],
   [/^I am looking for open (.+) jobs\.$/, (t, g1) => `אני מחפש משרות פתוחות: ${g1}.`],
   [/^Find open jobs: (.+)$/, (t, g1) => `חיפוש משרות פתוחות: ${g1}`],
   [/^Prepare my application: (.+)$/, (t, g1) => `להכין מועמדות: ${g1}`],

@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 
 const DOING = {
   roles: ['Choosing three roles', 'Reading your background', 'Matching it to real job titles'],
-  jobs: ['Looking for open jobs', 'Searching employers’ own job pages', 'Checking that each job is still open'],
+  jobs: ['Looking for open jobs', 'Searching job boards, the web and LinkedIn', 'Opening job pages to check they are still open'],
   prepare: ['Preparing your application', 'Reading the job ad', 'Writing only from your CV'],
   lines: ['Reading your CV', 'Finding the line that holds you back'],
   answer: ['Writing your new line'],
@@ -27,7 +27,7 @@ export function AssistWait({ work, onRetry, onStop, onPlans, onClose, children }
       <section className="pj-work" data-latest aria-label={title}>
         <p className="pj-work-title"><b role="status">{title}</b>{seconds >= 10 && <span aria-hidden="true">{`${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`}</span>}</p>
         {rows.length > 0 && <ul>{rows.map(row => <li key={row}><i className="pj-ring" aria-hidden="true" /><span>{row}</span></li>)}</ul>}
-        <p className="pj-quiet-text">{['jobs', 'facts'].includes(work.action) ? 'This can take a minute or two.' : 'This can take up to a minute.'}</p>
+        <p className="pj-quiet-text">{work.action === 'jobs' ? 'This can take up to 3 minutes.' : work.action === 'facts' ? 'This can take a minute or two.' : 'This can take up to a minute.'}</p>
         <button type="button" className="pj-link" onClick={onStop}>Stop</button>
       </section>
     );

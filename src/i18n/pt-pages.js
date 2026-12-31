@@ -8,6 +8,14 @@ const low = text => (/^[A-ZÁÂÃÉÊÍÓÔÕÚÇ]{2}/.test(text) ? text : text.
 export const schoolYear = grade => ({ 10: '1º ano do ensino médio', 11: '2º ano do ensino médio', 12: '3º ano do ensino médio' }[grade] || `${grade}º ano`);
 
 export const words = {
+  'I found no job I could check, but these pages are worth a look.': 'Não encontrei nenhuma vaga que pudesse verificar, mas vale a pena ver estas páginas.',
+  'Searching job boards, the web and LinkedIn': 'Buscando em sites de vagas, na web e no LinkedIn',
+  'Opening job pages to check they are still open': 'Abrindo as vagas para verificar se continuam abertas',
+  'This can take up to 3 minutes.': 'Pode levar até 3 minutos.',
+  'Also on LinkedIn and job sites': 'Também no LinkedIn e em sites de vagas',
+  'I have not checked these pages. Open one, pick a job, then paste its ad here.': 'Não verifiquei estas páginas. Abra uma, escolha uma vaga e cole o anúncio aqui.',
+  'Part of the search did not work, so some jobs may be missing.': 'Parte da busca não funcionou, então podem faltar vagas.',
+  'I no longer have this ad. Open the job and paste its text here.': 'Não tenho mais este anúncio. Abra a vaga e cole o texto aqui.',
   'I stopped.': 'Parei.',
   'I stopped looking.': 'Parei de procurar.',
   'You started a new session.': 'Você começou uma nova sessão.',
@@ -719,6 +727,8 @@ const reason = (t, area, found, todo) => {
 };
 
 export const patterns = [
+  [/^Closes (.+)$/, (t, g1) => `Encerra em ${t(g1)}`],
+  [/^No exact match for (.+)\. These are close titles\.$/, (t, g1) => `Nenhuma correspondência exata para ${g1}. Estes são cargos parecidos.`],
   [/^I am looking for open (.+) jobs\.$/, (t, g1) => `Estou procurando vagas de ${g1}.`],
   [/^Find open jobs: (.+)$/, (t, g1) => `Encontrar vagas: ${g1}`],
   [/^Prepare my application: (.+)$/, (t, g1) => `Prepare minha candidatura: ${g1}`],

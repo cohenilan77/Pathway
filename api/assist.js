@@ -6,6 +6,7 @@ import { traced } from '../lib/ai-call.js';
 import { useOne } from '../lib/assist/limits.js';
 import { background, findJobs, prepareApplication, suggestRoles } from '../lib/assist/career.js';
 import { openJob, readJobKey } from '../lib/assist/boards.js';
+import { savedAd } from '../lib/assist/web-jobs.js';
 import { answeredLine, weakLines } from '../lib/assist/lines.js';
 import { cachedFacts, lookUpFacts } from '../lib/assist/facts.js';
 import { clip } from '../lib/assist/text.js';
@@ -32,7 +33,7 @@ const USED = {
 };
 
 // One use, handed back when nothing came of it.
-async function counted(kind, user, run) {
+async function counted(kind, user, run, free = () => false) {
   const use = await useOne(kind, user);
   if (!use.ok) {
     if (use.reason !== 'plan') throw refusal(503, 'This is not available right now. Please try again later.');
@@ -40,7 +41,7 @@ async function counted(kind, user, run) {
   }
   try {
     const result = await run();
-    if (!result) await use.release();
+    if (!result || free(result)) await use.release();
     return result;
   } catch (error) {
     await use.release();
@@ -69,11 +70,11 @@ const actions = {
     const place = clip(saved.profile?.careerPlace, 80);
     if (!role || !place) throw refusal(400, 'Choose a job title first.');
     const skip = Object.entries(saved.planner || {}).filter(([key, value]) => key.startsWith('job-no:') && value).map(([key]) => key.slice(7));
-    const items = await counted('jobs', user, async () => {
-      const found = await findJobs({ user, own: background(saved), role, place, skip, language });
-      return found.length ? found : null;
-    });
-    return items && { [JOBS]: { at, role, place, items } };
+    const found = await counted('jobs', user, async () => {
+      const all = await findJobs({ user, own: background(saved), role, place, skip, language });
+      return all.items.length || all.links.length ? all : null;
+    }, all => !all.items.length); // Links alone are not counted as a search.
+    return found && { [JOBS]: { at, role, place, ...found } };
   },
 
   async prepare({ user, saved, body, language, at }) {
@@ -85,7 +86,9 @@ const actions = {
     if (pasted && pasted.length < 200) throw refusal(400, 'Paste the whole job ad, with what they ask for.');
     let job = { text: pasted };
     if (listed) {
-      job = await openJob(readJobKey(listed.key, listed.url));
+      const web = listed.key.startsWith('web:');
+      job = web ? await savedAd(listed.key) : await openJob(readJobKey(listed.key, listed.url));
+      if (!job && web) throw refusal(410, 'I no longer have this ad. Open the job and paste its text here.', 'closed');
       if (!job) throw refusal(410, 'This job has just closed. Choose another one.', 'closed');
     }
     const made = await counted('prepare', user, () => prepareApplication({ user, own, job, name: clip(saved.profile?.name || user.name, 80), language }));

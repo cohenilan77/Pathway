@@ -8,6 +8,14 @@ const low = text => (/^[A-ZÀÂÇÉÈÊÎÔÛ]{2}/.test(text) ? text : text.char
 const at = exam => (/^[AEIOU]/i.test(exam) ? `à l’${exam}` : `au ${exam}`);
 
 export const words = {
+  'I found no job I could check, but these pages are worth a look.': 'Je n’ai trouvé aucune offre que je puisse vérifier, mais ces pages méritent un coup d’œil.',
+  'Searching job boards, the web and LinkedIn': 'Recherche sur les sites d’emploi, le web et LinkedIn',
+  'Opening job pages to check they are still open': 'Ouverture des offres pour vérifier qu’elles sont encore ouvertes',
+  'This can take up to 3 minutes.': 'Cela peut prendre jusqu’à 3 minutes.',
+  'Also on LinkedIn and job sites': 'Aussi sur LinkedIn et les sites d’emploi',
+  'I have not checked these pages. Open one, pick a job, then paste its ad here.': 'Je n’ai pas vérifié ces pages. Ouvrez-en une, choisissez un poste, puis collez l’annonce ici.',
+  'Part of the search did not work, so some jobs may be missing.': 'Une partie de la recherche n’a pas fonctionné, il peut donc manquer des offres.',
+  'I no longer have this ad. Open the job and paste its text here.': 'Je n’ai plus cette annonce. Ouvrez l’offre et collez son texte ici.',
   'I stopped.': 'Je me suis arrêté.',
   'I stopped looking.': 'J’ai arrêté de chercher.',
   'You started a new session.': 'Vous avez commencé une nouvelle session.',
@@ -722,6 +730,8 @@ const reason = (t, area, found, todo) => {
 };
 
 export const patterns = [
+  [/^Closes (.+)$/, (t, g1) => `Clôture le ${t(g1)}`],
+  [/^No exact match for (.+)\. These are close titles\.$/, (t, g1) => `Aucune correspondance exacte pour ${g1}. Voici des postes proches.`],
   [/^I am looking for open (.+) jobs\.$/, (t, g1) => `Je cherche des offres de ${g1}.`],
   [/^Find open jobs: (.+)$/, (t, g1) => `Trouver des offres : ${g1}`],
   [/^Prepare my application: (.+)$/, (t, g1) => `Préparez ma candidature : ${g1}`],

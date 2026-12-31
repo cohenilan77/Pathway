@@ -3,6 +3,14 @@
 // practice test questions stay in English, because the real test is in English.
 
 export const words = {
+  'I found no job I could check, but these pages are worth a look.': '我没有找到能核实的职位，但这些页面值得一看。',
+  'Searching job boards, the web and LinkedIn': '正在搜索招聘网站、全网和 LinkedIn',
+  'Opening job pages to check they are still open': '正在打开职位页面，确认仍在招聘',
+  'This can take up to 3 minutes.': '最多可能需要 3 分钟。',
+  'Also on LinkedIn and job sites': 'LinkedIn 和招聘网站上还有',
+  'I have not checked these pages. Open one, pick a job, then paste its ad here.': '我没有核实这些页面。请打开一个，选择职位，然后把招聘信息粘贴到这里。',
+  'Part of the search did not work, so some jobs may be missing.': '部分搜索未成功，可能会遗漏一些职位。',
+  'I no longer have this ad. Open the job and paste its text here.': '我已没有这则招聘信息。请打开职位并把内容粘贴到这里。',
   'I stopped.': '我已停止。',
   'I stopped looking.': '我已停止搜索。',
   'You started a new session.': '你已开始新的会话。',
@@ -713,6 +721,8 @@ const reason = (t, area, found, todo) => {
 };
 
 export const patterns = [
+  [/^Closes (.+)$/, (t, g1) => `截止于 ${t(g1)}`],
+  [/^No exact match for (.+)\. These are close titles\.$/, (t, g1) => `没有与 ${g1} 完全匹配的职位。以下是相近的职位。`],
   [/^I am looking for open (.+) jobs\.$/, (t, g1) => `我正在查找在招职位：${g1}。`],
   [/^Find open jobs: (.+)$/, (t, g1) => `查找在招职位：${g1}`],
   [/^Prepare my application: (.+)$/, (t, g1) => `准备我的申请：${g1}`],
