@@ -73,7 +73,10 @@ const actions = {
     const found = await counted('jobs', user, async () => {
       const all = await findJobs({ user, own: background(saved), role, place, skip, language });
       return all.items.length || all.links.length ? all : null;
-    }, all => !all.items.length); // Links alone are not counted as a search.
+    }, all => !all.items.length || !!all.partial); // Links alone, or half a search, are not counted.
+    // Jobs found earlier for the same role stay when this search has only links.
+    const before = saved.planner?.[JOBS];
+    if (found && !found.items.length && before?.items?.length && before.role === role && before.place === place) return { [JOBS]: { ...before, links: found.links, partial: found.partial, at, checked: before.checked || before.at } };
     return found && { [JOBS]: { at, role, place, ...found } };
   },
 

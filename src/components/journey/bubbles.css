@@ -201,7 +201,10 @@ html:not([lang^="en"]) .pjb .pj-side li button { gap:12px; }
   .pjb .pj-dock-head h2 { flex:1; } .pj-dock-status[data-calm], .pj-dock-status:empty { position:absolute; }
   .pj-dock-head { gap:9px; padding:0 4px 11px; } .pjb .pj-dock-head h2 { font-size:21px; } .pj-pill { font-size:13px; padding:5px 11px; } .pj .pj-x { width:44px; height:44px; }
   .pj .pj-row-card { min-height:56px; padding:8px 15px; border-radius:22px; gap:12px; } .pj-row-card > span > b { font-size:16px; line-height:20px; } .pj-row-card > span > small { font-size:14px; line-height:18px; } .pj-row-card > i { width:28px; height:28px; } .pj-dock-body { gap:6px; }
-  .pjb .pj-dock .pj-essay-draft { padding:18px 20px; border-radius:24px; }
+  .pjb .pj-dock .pj-essay-draft { padding:18px 20px 0; border-radius:24px; }
+  /* The essay's buttons stay in reach while the draft scrolls. */
+  .pjb:has(.pj-essay-draft) .pj-main { grid-template-rows:auto minmax(0,1.6fr) minmax(0,1fr); }
+  .pjb .pj-dock .pj-essay-draft > .pp-tools { position:sticky; bottom:0; z-index:1; margin-inline:-20px; padding:10px 20px 14px; border-radius:0 0 24px 24px; background:#fff; }
 }
 @media (max-width:860px) {
   .pj.pjb { font-size:16px; }
@@ -275,4 +278,3 @@ body:has(.pjb) .pp-toast { top:84px !important; bottom:auto !important; border-r
 .pjb .pj-career > ul + h2 { margin-top:26px; }
 .pjb .pj-career > .pj-also { gap:0; } .pjb .pj-career > .pj-also > li:nth-child(n) { background:none; border-radius:0; padding:12px 8px; gap:2px; border-bottom:1px solid var(--line, #dcdce3); }
 .pjb .pj-also .pj-link { min-height:0; padding:0; justify-self:start; text-align:start; }
-.pjb .pj-career .pj-quiet-text > span + span::before { content:' · '; }

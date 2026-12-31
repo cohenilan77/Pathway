@@ -12,7 +12,7 @@ export default function LiveChatHub(props) {
       </div>
       {props.plan !== 'ai_strategy' && (
         <div className="pw-livechat-packages" style={{ padding: '18px 28px 28px', borderTop: '1px solid #dbe4f7', flexShrink: 0 }}>
-          <PlanCards plan={props.plan} setShowContactModal={props.setShowContactModal} planRequest={props.planRequest} instantPlans={props.instantPlans} />
+          <PlanCards profile={props.profile} plan={props.plan} setShowContactModal={props.setShowContactModal} planRequest={props.planRequest} instantPlans={props.instantPlans} />
         </div>
       )}
     </div>

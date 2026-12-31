@@ -309,4 +309,4 @@ async function handleSession(req, res) {
   res.status(405).json({ error: 'Method not allowed' });
 }
 
-export default traced('session', handler, { kind: 'translate', callMs: 30_000, budgetMs: 40_000 });
+export default traced('session', handler, { kind: 'translate', callMs: 90_000, budgetMs: 100_000 });

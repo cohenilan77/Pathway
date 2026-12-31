@@ -6,7 +6,7 @@ import { JOBS, LINES, NO_JOBS, ROLES, STOPPED, STOPPED_JOBS, appKey, application
 const LIMIT_MS = 195_000;
 const SAID = {
   roles: () => 'These three roles fit your background. Pick one and I will look for open jobs.',
-  jobs: data => (!data.items.length ? 'I found no job I could check, but these pages are worth a look.' : data.items.length === 1 ? 'I found 1 open job. It was open when I checked just now.' : `I found ${data.items.length} open jobs. Each one was open when I checked just now.`),
+  jobs: data => (data.checked ? 'I found nothing new I could check. Your earlier jobs are still here.' : !data.items.length ? 'I found no job I could check, but these pages are worth a look.' : data.items.length === 1 ? 'I found 1 open job. It was open when I checked just now.' : `I found ${data.items.length} open jobs. Each one was open when I checked just now.`),
   app: () => 'Your application is ready. Check every word, then send it yourself.',
 };
 

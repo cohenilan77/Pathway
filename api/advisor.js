@@ -858,8 +858,9 @@ async function handler(req, res) {
     if (candidateId && effectiveState.profile) {
       await updateCandidateProfile(candidateId, effectiveState.profile).catch(() => {});
     }
-    const question = await askBeforeSchoolList(effectiveState, message, candidateId)
-      || await continueIntake(effectiveState, message, candidateId);
+    // The search button on the Scholarships page is not an answer in the chat.
+    const question = body.payload?.searchScholarships !== true && (await askBeforeSchoolList(effectiveState, message, candidateId)
+      || await continueIntake(effectiveState, message, candidateId));
     if (question) {
       await persistStatePatch(candidateId, question, req.body);
       return res.status(200).json(question);

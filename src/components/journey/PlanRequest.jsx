@@ -5,7 +5,7 @@ import PaymentCard from '../platform/PaymentCard.jsx';
 import { requestLine } from '../../../lib/next-step.js';
 import { sendPlanRequest } from '../../../lib/send-plan-request.js';
 
-export default function PlanRequest({ schools, mba, undergrad, request, token, name, email, program, missingDates, onSent, onDates, onCompare, onLater, startOpen, onChoose }) {
+export default function PlanRequest({ schools, mba, undergrad, early, request, token, name, email, program, missingDates, onSent, onDates, onCompare, onLater, startOpen, onChoose }) {
   const [step, setStep] = useState(startOpen ? 'confirm' : 'offer');
   const sending = useRef(false);
 
@@ -44,7 +44,7 @@ export default function PlanRequest({ schools, mba, undergrad, request, token, n
       if (!chosen) setStep('failed');
     };
     return (
-      <PaymentCard schools={[]} mba={mba} undergrad={undergrad} footer={(
+      <PaymentCard schools={[]} mba={mba} undergrad={undergrad} early={early} footer={(
         <>
           <p className="pp-note">It opens at once. Nothing is charged now. Our team contacts you about payment.</p>
           {step === 'failed' && <p className="pj-failed" role="alert">The plan was not changed. Try again.</p>}
@@ -59,7 +59,7 @@ export default function PlanRequest({ schools, mba, undergrad, request, token, n
   }
   const offer = step === 'offer';
   return (
-    <PaymentCard schools={[]} mba={mba} undergrad={undergrad} footer={(
+    <PaymentCard schools={[]} mba={mba} undergrad={undergrad} early={early} footer={(
       <>
         {!offer && <p>{`We’ll send this with ${email}.`}</p>}
         <p className="pp-note">Sending a request does not charge you.</p>

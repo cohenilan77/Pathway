@@ -44,14 +44,14 @@ function Roles({ data, busy, onFind, onNone, onStudy }) {
 
 const words = text => ` ${String(text || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
 
-function Jobs({ data, hidden, busy, onPrepare, onNo, onPaste }) {
+function Jobs({ data, hidden, busy, onPrepare, onNo, onPaste, onFind }) {
   const items = data.items.filter(job => !hidden(job.key));
   const links = data.links || [];
   const near = items.length > 0 && !items.some(job => words(job.title).includes(words(data.role)));
   return (
     <section className="pj-career" aria-label="Open jobs">
       {data.items.length > 0 && <>
-        <h2>{`Open jobs, checked ${formatDue(new Date(data.at).toISOString().slice(0, 10))}`}</h2>
+        <h2>{`Open jobs, checked ${formatDue(new Date(data.checked || data.at).toISOString().slice(0, 10))}`}</h2>
         {near && <p>{`No exact match for ${data.role}. These are close titles.`}</p>}
         {!items.length && <p>You said no to all of these. Try another role, or paste a job ad you like.</p>}
         <ul>
@@ -87,6 +87,7 @@ function Jobs({ data, hidden, busy, onPrepare, onNo, onPaste }) {
       </>}
       {data.partial && <p className="pj-quiet-text">Part of the search did not work, so some jobs may be missing.</p>}
       <div className="pj-row">
+        {data.partial && <button type="button" className="pj-link" disabled={busy} onClick={() => onFind(data.role)}>Try again</button>}
         <button type="button" className={data.items.length ? 'pj-link' : 'pj-btn pj-primary'} onClick={onPaste}>Paste a job ad</button>
         <Out className="pj-link" href={linkedInSearch(data.role, data.place)}>Search on LinkedIn</Out>
       </div>
@@ -141,6 +142,6 @@ export function PasteAd({ busy, onSend, onClose }) {
 export default function CareerCard({ card, assist, on }) {
   const busy = assist.work?.status === 'running';
   if (card.kind === 'roles') return <Roles data={card.data} busy={busy} onFind={on.find} onNone={on.none} onStudy={on.study} />;
-  if (card.kind === 'jobs') return <Jobs data={card.data} busy={busy} hidden={on.hidden} onPrepare={on.prepare} onNo={on.no} onPaste={on.paste} />;
+  if (card.kind === 'jobs') return <Jobs data={card.data} busy={busy} hidden={on.hidden} onPrepare={on.prepare} onNo={on.no} onPaste={on.paste} onFind={on.find} />;
   return <Application data={card.data} onApplied={() => on.applied(card.data)} onRemind={yes => on.remind(card.data, yes)} />;
 }

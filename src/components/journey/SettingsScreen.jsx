@@ -6,7 +6,7 @@ import { OkIcon } from '../platform/icons.jsx';
 
 const Field = ({ label, ...input }) => <label className="pj-field"><span>{label}</span><input {...input} /></label>;
 
-export default function SettingsScreen({ categories, category, onCategory, plan, planRequest, instantPlans, setShowContactModal, form, setForm, details, setDetails, email, saving, onSave, onUnlock, passwords, setPasswords, savingPassword, onPassword, onNew, onSignOut, mustConfirm, extras }) {
+export default function SettingsScreen({ categories, category, onCategory, plan, planRequest, instantPlans, setShowContactModal, form, setForm, details, setDetails, email, saving, onSave, onUnlock, passwords, setPasswords, savingPassword, onPassword, onNew, onSignOut, mustConfirm, extras, profile }) {
   const typed = (set, key) => event => set(prev => ({ ...prev, [key]: event.target.value }));
   const about = (
     <section className="pj-panel" aria-labelledby="pj-about">
@@ -33,7 +33,7 @@ export default function SettingsScreen({ categories, category, onCategory, plan,
   }
   return (
     <div className="pj-page pj-settings">
-      <section aria-labelledby="pj-plans"><h2 id="pj-plans">Plans</h2><PlanCards plan={plan} setShowContactModal={setShowContactModal} planRequest={planRequest} instantPlans={instantPlans} /></section>
+      <section aria-labelledby="pj-plans"><h2 id="pj-plans">Plans</h2><PlanCards profile={profile} plan={plan} setShowContactModal={setShowContactModal} planRequest={planRequest} instantPlans={instantPlans} /></section>
       <section aria-labelledby="pj-kind">
         <h2 id="pj-kind">What are you applying for?</h2>
         <div className="pj-kinds" role="group" aria-labelledby="pj-kind">

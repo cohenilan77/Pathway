@@ -10,6 +10,7 @@ import { noteFreeResult } from '../../lib/plans.js';
 import { saveTurnReply } from '../../lib/turn-reply.js';
 import { normalizeUndergradAdvisorOutput } from '../../lib/undergrad/advisor-output.js';
 import { isUndergradProfile, recomputeUndergradScores } from '../../lib/undergrad/recompute-scores.js';
+import { LANGUAGES } from '../../src/constants.js';
 import { publicMessage } from '../../lib/user-error.js';
 
 // Only the profile facts this turn changed, so an older page never puts its own back.
@@ -85,7 +86,7 @@ export default async function handler(req, res) {
 
   try {
     const agent = new MainAgent();
-    const work = () => agent.handle(candidateId, message || '', { conversationHistory, extra });
+    const work = () => agent.handle(candidateId, message || '', { conversationHistory, extra: { ...extra, language: LANGUAGES.includes(extra?.language) ? extra.language : undefined } });
     const student = extra?.profile?.category === 'Undergraduate';
     const file = student && isCvText(message);
     // A slow or failed read of a file still ends in the questions it leaves open.
@@ -94,7 +95,7 @@ export default async function handler(req, res) {
       const saved = response.result?.statePatch || {};
       const turn = afterStudentFile(message, { ...extra.profile, ...saved.profile }, { programs: extra.programs, chosenSchools: extra.chosenSchools });
       response.result = { ...response.result, text: turn.reply, statePatch: { ...saved, ...turn.statePatch } };
-    } else if (student && response.result?.text) {
+    } else if (student && response.agent !== 'interview' && response.result?.text) {
       const before = conversationHistory.at(-1)?.role === 'user' ? conversationHistory.slice(0, -1) : conversationHistory;
       response.result.text = withOpenQuestion(response.result.text, message, before, extra.profile);
     }

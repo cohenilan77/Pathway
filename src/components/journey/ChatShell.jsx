@@ -263,7 +263,7 @@ export default function ChatShell(props) {
   const payment = !offer || putOff ? null
     : !planRequest && profile?.paymentDismissed === chat.length
       ? <div className="pj-later"><p className="pp-note">Your work is saved.</p><button type="button" className="pj-link" onClick={openPlan}>See the AI plan</button></div>
-      : <PlanRequest key={askPlan} startOpen={askPlan > 0} undergrad={undergrad} schools={chosenSchools || []} mba={String(profile?.degree || '').toUpperCase() === 'MBA'} request={planRequest}
+      : <PlanRequest key={askPlan} startOpen={askPlan > 0} undergrad={undergrad} early={early} schools={chosenSchools || []} mba={String(profile?.degree || '').toUpperCase() === 'MBA'} request={planRequest}
           token={authToken} name={profile?.name || authUser?.name} email={authUser?.email || profile?.email} program={profile?.degree}
           missingDates={early ? 0 : (chosenSchools || []).filter(school => !dates[school]).length} onChoose={props.instantPlans ? props.choosePlan : undefined} onSent={setPlanRequest} onDates={addDates} onCompare={() => onNav('settings')}
           onLater={() => setProfile(prev => ({ ...(prev || {}), paymentDismissed: chat.length }))} />;

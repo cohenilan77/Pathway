@@ -122,3 +122,11 @@ test('the chat shows a turn in two parts, and both are in every language', async
   }
   assert.deepEqual([...new Set(missing)], []);
 });
+
+test('the questions the story starts with are known in every language', async () => {
+  const { NARRATIVE_QUESTIONS, PHD_RESEARCH_QUESTIONS } = await import('../../lib/selection-continuity.js');
+  for (const code of ['es', 'he', 'fr', 'pt', 'ar', 'zh']) {
+    const say = translator((await import(`./${code}.js`)).default);
+    for (const question of [...(NARRATIVE_QUESTIONS || []), ...PHD_RESEARCH_QUESTIONS, "Your targets are locked in. Now let's shape your Narrative & Strategy."]) assert.ok(say(question), `${code}: ${question}`);
+  }
+});

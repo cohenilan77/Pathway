@@ -398,6 +398,9 @@ const PLAN_CHOSEN = {
   ai: 'AI is your plan. Your story, essays and Community are open.',
   ai_strategy: 'AI + Strategy is your plan. Everything is open, including Live Chat.',
 };
+// Grades 9 and 10 have no story or essays yet.
+const planChosen = (plan, profile) => (plan === 'ai' && profile?.category === 'Undergraduate' && undergradGradeNumber(profile) !== null && undergradGradeNumber(profile) <= 10
+  ? 'AI is your plan. Your practice tests and Community are open.' : PLAN_CHOSEN[plan]);
 
 function loadPlan() {
   try {
@@ -691,7 +694,8 @@ export default function App() {
     setAuthState(prev => {
       if (prev?.token !== token || !prev.user || prev.user.plan === nextPlan) return prev;
       const next = { ...prev, user: { ...prev.user, plan: nextPlan } };
-      localStorage.setItem('pathway_auth', JSON.stringify(next));
+      // Another tab may have signed in to a different account since.
+      if (loadAuth()?.token === token) localStorage.setItem('pathway_auth', JSON.stringify(next));
       return next;
     });
   }, []);
@@ -754,7 +758,10 @@ export default function App() {
         setInstantPlans(!!instant);
         setStrategist(assigned || '');
         if (user) {
-          setAuth({ token: auth.token, user });
+          // Another tab may have signed in to a different account since.
+          const stored = loadAuth();
+          if (!stored || stored.token === auth.token) setAuth({ token: auth.token, user });
+          else setAuthState({ token: auth.token, user });
           setPlanState(user.plan || 'free');
           localStorage.setItem('pathway_plan', user.plan || 'free');
         }
@@ -1625,6 +1632,7 @@ export default function App() {
                 programs: normalizeProgramList(programs, { profile }) || programs,
                 chosenSchools,
                 stage,
+                language,
                 systemContext,
                 ...requestExtras,
               },
@@ -2463,13 +2471,13 @@ export default function App() {
       if (!res.ok || !body.plan) throw new Error(body.error || '');
       planChosenAt.current = Date.now();
       followPlan(auth.token, body.plan, null);
-      showToast(PLAN_CHOSEN[body.plan]);
+      showToast(planChosen(body.plan, profile));
       return true;
     } catch (error) {
       showToast(error.message && !/fetch|network|load failed/i.test(error.message) ? error.message : 'The plan was not changed. Please try again.');
       return false;
     } finally { choosing.current = false; }
-  }, [auth?.token, followPlan, showToast, plan, language]);
+  }, [auth?.token, followPlan, showToast, plan, language, profile]);
   // Every plan button comes through here: a plan is chosen or asked for, and
   // anything else opens the contact window.
   const contactOrChoose = useCallback((target) => {

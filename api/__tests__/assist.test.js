@@ -33,6 +33,9 @@ globalThis.fetch = async (url, options) => {
   return Response.json({ id: 7, title: 'Sales Director', company_name: 'Acme', absolute_url: 'https://job-boards.greenhouse.io/acme/jobs/7', location: { name: 'London' }, content: AD, first_published: '2026-12-20T00:00:00Z' });
 };
 const { default: handler } = await import('../assist.js');
+// The count for all accounts together is kept between runs on this computer.
+const { getStore } = await import('../../lib/store.js');
+for (const kind of ['jobs', 'facts']) await getStore().del(`assist-day:${kind}:${new Date().toISOString().slice(0, 10)}`);
 
 const cvText = 'Test Candidate\nHead of sales, Northwind\n• Led a team of 8 and grew sales in Europe\n• Closed deals with banks';
 const profile = { category: 'Personal Development', careerWant: 'A step up', careerPlace: 'UK' };
@@ -128,6 +131,25 @@ test('one search that fails leaves the others, and all three failing is said so'
   assert.equal((await call(user, { action: 'jobs', role: 'ESG Sales' })).status, 502);
   reply = () => none;
   assert.match((await call(user, { action: 'jobs', role: 'ESG Sales' })).body.nothing, /no open job/);
+});
+
+test('half a search keeps the free search, and a later one with only links keeps the jobs found', async (t) => {
+  const user = await person(t, israel);
+  const url = 'https://greenco.example.com/careers/12';
+  reply = body => ({ boards: { status: 500 }, web: webReply(url), linkedin: none, match })[kindOf(body)];
+  const first = (await call(user, { action: 'jobs', role: 'ESG Sales', askedAt: 5 })).body.planner['career:jobs'];
+  assert.equal(first.items.length, 1);
+  assert.equal(first.partial, true);
+  reply = body => ({ boards: none, web: none, linkedin: linkedInReply })[kindOf(body)];
+  const next = (await call(user, { action: 'jobs', role: 'ESG Sales', askedAt: 9 })).body.planner['career:jobs'];
+  assert.deepEqual([next.items.length, next.links.length, next.at, next.checked], [1, 1, 9, 5]);
+});
+
+test('open jobs that could not be matched are said to be missing', async (t) => {
+  const user = await person(t, israel);
+  reply = body => ({ boards: none, web: webReply('https://greenco.example.com/careers/12'), linkedin: linkedInReply, match: { status: 500 } })[kindOf(body)];
+  const saved = (await call(user, { action: 'jobs', role: 'ESG Sales' })).body.planner['career:jobs'];
+  assert.deepEqual([saved.items.length, saved.links.length, saved.partial], [0, 1, true]);
 });
 
 test('an application claims nothing that is not in the CV, and works from a pasted ad', async (t) => {

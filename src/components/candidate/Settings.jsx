@@ -161,7 +161,7 @@ export default function Settings({ profile, plan, instantPlans, setShowContactMo
 
   if (newLook) {
     return (
-      <SettingsScreen categories={CATEGORIES} category={profile?.category} onCategory={handleSetCategory}
+      <SettingsScreen profile={profile} categories={CATEGORIES} category={profile?.category} onCategory={handleSetCategory}
         plan={plan} planRequest={planRequest} instantPlans={instantPlans} setShowContactModal={setShowContactModal}
         form={form} setForm={setForm} details={details} setDetails={setDetails} email={details.email || authUser?.email || ''} saving={savingDetails} onSave={handleSave} onUnlock={handleUnlock}
         passwords={passwordForm} setPasswords={setPasswordForm} savingPassword={savingPassword} onPassword={handleChangePassword}
@@ -204,7 +204,7 @@ export default function Settings({ profile, plan, instantPlans, setShowContactMo
         <div style={{ background: '#f2f6ff', border: '1px solid #dbe4f7', borderRadius: 20, padding: 28, marginBottom: 18, boxShadow: '0 18px 40px rgba(30,45,90,.06)', ...lockedCardStyle }}>
           {requiresOAuthDetails && <LockOverlay />}
           <h3 style={{ fontSize: 18, fontWeight: 800, color: '#111a33', margin: '0 0 6px', letterSpacing: '-.3px' }}>Plans</h3>
-          <PlanCards plan={plan} setShowContactModal={setShowContactModal} planRequest={planRequest} instantPlans={instantPlans} />
+          <PlanCards profile={profile} plan={plan} setShowContactModal={setShowContactModal} planRequest={planRequest} instantPlans={instantPlans} />
         </div>
 
         {/* Journey / Category */}

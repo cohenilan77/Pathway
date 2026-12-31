@@ -6,8 +6,8 @@ import { planCardState, requestLine, waitingRequest } from '../../../lib/next-st
 
 // Plan comparison used in Settings and the Live Chat page. Plans are switched
 // on by an admin, so choosing one opens a request rather than changing it.
-export default function PlanCards({ plan, setShowContactModal, planRequest, instantPlans }) {
-  if (useNewLook()) return <PlanPicker plan={plan} choose={setShowContactModal} planRequest={planRequest} instantPlans={instantPlans} />;
+export default function PlanCards({ plan, setShowContactModal, planRequest, instantPlans, profile }) {
+  if (useNewLook()) return <PlanPicker plan={plan} choose={setShowContactModal} planRequest={planRequest} instantPlans={instantPlans} profile={profile} />;
   return (
     <>
       <p style={{ fontSize: 13, color: '#5a6a8f', lineHeight: 1.5, margin: '0 0 18px' }}>
