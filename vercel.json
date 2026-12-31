@@ -8,6 +8,7 @@
     },
     "api/parse-file.js": { "maxDuration": 120 },
     "api/essay-review.js": { "maxDuration": 120 },
+    "api/assist.js": { "maxDuration": 200 },
     "api/advisor.js": {
       "maxDuration": 280
     },

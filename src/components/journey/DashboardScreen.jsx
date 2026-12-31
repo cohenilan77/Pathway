@@ -21,7 +21,7 @@ function partsOf(profile, scores) {
   return getCandidateKpiDisplayItems(scores, profile).map(({ key, label, value }) => ({ key, label: PART_NAMES[key] || label, value: number(value) }));
 }
 
-export default function DashboardScreen({ goal, take, onChat, profile, scores, schools = [], names = {}, onSchool }) {
+export default function DashboardScreen({ goal, take, onChat, profile, scores, schools = [], names = {}, onSchool, applications = [], onApplication, lines }) {
   if (!goal) return null;
   const started = !!profile?.category;
   const overall = number(scores?.overall);
@@ -48,6 +48,18 @@ export default function DashboardScreen({ goal, take, onChat, profile, scores, s
               ))}
             </ol>
           </section>
+          {applications.length > 0 && (
+            <section className="pj-dash-card" aria-label="My applications">
+              <h2>My applications</h2>
+              <ul className="pj-dash-jobs">
+                {applications.map(app => (
+                  <li key={app.key}><button type="button" className="pj-row-card" data-done={app.applied ? true : undefined} onClick={() => onApplication(app)}>
+                    <span><b translate="no" dir="auto">{app.title || app.company || '…'}</b><small translate="no" dir="auto">{app.title ? app.company : ''}</small></span><small>{app.applied ? 'Applied' : 'To send'}</small>
+                  </button></li>
+                ))}
+              </ul>
+            </section>
+          )}
           {schools.length > 0 && (
             <section className="pj-dash-card" aria-label="Your schools">
               <h2>Your schools</h2>
@@ -81,13 +93,14 @@ export default function DashboardScreen({ goal, take, onChat, profile, scores, s
               <p><span>How strong your profile is now, out of 100.</span>{profile.category !== 'Personal Development' && <> <span>It is not your chance of getting in.</span></>}</p>
             </div>
             <ul className="pj-dash-parts">
-              {parts.map(part => (
+              {parts.filter(part => part.key !== 'narrative' || profile.category !== 'Personal Development').map(part => (
                 <li key={part.key} data-none={part.value == null || undefined}>
                   <span>{part.label}</span><small>{part.value ?? 'Not added yet'}</small>
                   <i aria-hidden="true"><u style={{ width: `${part.value ?? 0}%` }} /></i>
                 </li>
               ))}
             </ul>
+            {lines}
           </>}
         </section>
       )}

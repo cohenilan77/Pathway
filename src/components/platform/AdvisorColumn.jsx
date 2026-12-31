@@ -37,8 +37,8 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
   const chooseFile = () => fileRef.current?.click();
   useEffect(() => {
     const body = bodyRef.current;
-    if (body && work) body.scrollTop = body.scrollHeight;
-  }, [work?.status, work?.kind]);
+    if (body && (work || journey?.assistStatus)) body.scrollTop = body.scrollHeight;
+  }, [work?.status, work?.kind, journey?.assistKey]);
   // The box grows with what is typed, up to about five lines.
   useEffect(() => {
     const field = inputRef.current;
@@ -165,9 +165,11 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
   const resultAt = journey ? place('result', card ? 'result' : '', resultPlace(visibleChat)) : null;
   const listAt = journey ? place('list', listShows ? view.listKey : '', listPlace(visibleChat)) : null;
   const paymentAt = journey ? place('payment', view.payment && !planLast ? `${view.payment.key}-${!!view.payment.props.request}` : '', null) : null;
+  // A result that comes with a question stands above it, so the question is last.
+  const above = index => card && resultAt === index && index !== asksSchools && index === lastIndex && !!parseOptions(visibleChat[index].text);
   const cardsAt = index => (
     <>
-      {card && resultAt === index && index !== asksSchools && <div className="pj-slot">{card}</div>}
+      {card && resultAt === index && !above(index) && index !== asksSchools && <div className="pj-slot">{card}</div>}
       {listShows && listAt === index && list}
       {view.payment && !planLast && paymentAt === index && view.payment}
     </>
@@ -185,7 +187,7 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
   const lastIdeas = journey && last?.role === 'ai' ? replyIdeas(splitQuestion(lastShown).question, { undergrad: view.isUndergrad }) : [];
   // The story card has its own buttons.
   const storyLast = !!journey && last?.role === 'ai' && !!journey.storyCard(last);
-  const next = journey && !storyLast && !busy && !work && !activeReminder && !view.failedTurn && last?.role === 'ai'
+  const next = journey && !storyLast && !busy && !work && !journey.assistStatus && !journey.cardOpen?.(last) && !activeReminder && !view.failedTurn && last?.role === 'ai'
     && !parseOptions(lastShown) && !answering && !lastIdeas.length && !payOpen && !offered && !listOpen
     && !view.showNarrativeCTA && !view.showProgramRecovery ? journey.nextAction : null;
 
@@ -202,6 +204,8 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
           if (journey && index === asksSchools && card) return slot(card);
           const essay = journey && message.sourceMessageId?.startsWith('essay-') ? journey.essayCard(message) : null;
           if (essay) return slot(essay);
+          const career = journey?.careerCard?.(message);
+          if (career) return slot(<>{latest && <div className="pp-say"><p className="pp-ask">{message.text}</p></div>}{career}</>);
           const story = journey && message.role === 'ai' ? journey.storyCard(message) : null;
           if (story) return slot(story);
           if (index === savedAt) return slot(list);
@@ -209,6 +213,7 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
           return (
             <React.Fragment key={index}>
               {!journey && index === asksSchools && card}
+              {journey && above(index) && <div className="pj-slot">{card}</div>}
               {message.role === 'user'
                 ? <div className="pp-you" dir="auto" data-latest={latest || undefined}>{journey ? plain(shownFromStudent(message.text, journey.fileName)) : plain(openingLine(message))}</div>
                 : (
@@ -248,6 +253,7 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
           <div className="pp-acts"><button type="button" onClick={on.schools}>{`Choose from your school list (${view.programCount})`}</button></div>
         )}
         {journey?.essayStatus}
+        {journey?.assistStatus}
         {journey
           ? <WorkCard work={work} onRetry={file => (file instanceof Blob ? journey.attach(file) : journey.retry())} onPaste={on.cv} onRestart={journey.restart} onQuestions={journey.askQuestions} onChoose={chooseFile} onRest={() => on.send('Please finish your last answer.')} onSignIn={journey.signIn} onContact={journey.contact} />
           : <ToolStatusLine busy={busy} message={visibleChat.filter(m => m.role === 'user').slice(-1)[0]?.text} />}

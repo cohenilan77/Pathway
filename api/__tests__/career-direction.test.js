@@ -38,18 +38,17 @@ test('a CV ends in a result for someone exploring, with no schools and no model 
   const saved = await getUserData(user.id);
   assert.ok(analysisSummary({ scores: saved.scores, profile: saved.profile, cvText: cv, chat: [] }), body.message);
   assert.match(body.message, /analysis is ready/i);
-  assert.doesNotMatch(body.message, /school|\?/i);
+  assert.doesNotMatch(body.message, /school/i);
+  assert.match(body.message, /What do you want next\?/);
 });
 
 test('the goal and the next step suit someone exploring', () => {
   const saved = { profile, scores: { professional: 70, overall: 70 }, cvText: cv };
   const goal = goalState(saved);
-  assert.equal(goal.title, 'Goal: find your career direction');
-  assert.ok(!goal.steps.some(step => /school|essay|apply/i.test(step.label)), goal.steps.map(step => step.label).join());
-  assert.equal(nextStep({ ...saved, plan: 'free' }).id, 'request');
-  const paid = nextStep({ ...saved, plan: 'ai' });
-  assert.equal(paid.id, 'explore');
-  assert.ok(paid.message);
+  assert.equal(goal.title, 'Goal: your next job');
+  assert.ok(!goal.steps.some(step => /school|essay/i.test(step.label)), goal.steps.map(step => step.label).join());
+  assert.equal(nextStep({ ...saved, plan: 'free' }).id, 'want');
+  assert.ok(nextStep({ ...saved, plan: 'ai' }).ask);
 });
 
 test('a model that writes scores itself does not add a school question', async (t) => {

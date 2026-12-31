@@ -245,3 +245,28 @@ body:has(.pjb) .pp-toast { top:84px !important; bottom:auto !important; border-r
 
 /* While schools are being picked, saving them is the one thing to do. */
 .pjb .pp-log:has(.pj-list[data-editing]) .pj-next { display:none; }
+
+/* Roles, open jobs, applications, CV lines and school facts. */
+.pjb .pj-career { margin-top:14px; font-size:16px; line-height:1.45; }
+.pjb .pj-career > h2 { font-size:23px; line-height:28px; font-weight:700; padding-inline:8px; }
+.pjb .pj-career > :is(p, .pj-row) { padding-inline:8px; }
+.pjb .pj-career > ul { display:grid; gap:10px; margin-top:12px; }
+.pjb .pj-career > ul > li { border-radius:30px; padding:20px 22px; background:var(--fill); display:grid; gap:8px; }
+.pjb .pj-career > ul > li:nth-child(4n+1) { background:var(--lilac); } .pjb .pj-career > ul > li:nth-child(4n+2) { background:var(--lime); }
+.pjb .pj-career > ul > li:nth-child(4n+3) { background:var(--sky); }
+.pjb .pj-career h3 { font:700 19px/24px var(--head); color:var(--ink); overflow-wrap:anywhere; }
+.pjb .pj-career p { overflow-wrap:anywhere; } .pjb .pj-career :is(p, small, .pj-link, .pj-quiet-text) { color:var(--ink); }
+.pjb :is(.pj-career, .pj-lines) q { display:block; border-inline-start:3px solid var(--ink); padding-inline-start:12px; font-size:15px; line-height:1.4; overflow-wrap:anywhere; }
+.pjb .pj-career .pj-where { font-weight:600; } .pjb .pj-career .pj-where + .pj-quiet-text { margin:0; } .pjb .pj-letter { white-space:pre-line; }
+.pjb .pj-career .pj-row { margin-top:4px; } .pjb :is(.pj-career, .pj-lines) a.pj-btn { display:inline-flex; align-items:center; text-decoration:none; } .pjb a.pj-link { display:inline-flex; align-items:center; }
+.pjb .pj-swap { display:grid; gap:6px; justify-items:start; } .pjb .pj-swap + .pj-swap { margin-top:10px; }
+.pjb .pj-swap > p, .pjb .pj-better { background:#fff; border-radius:20px; padding:12px 16px; }
+.pjb .pj-paste { display:grid; gap:8px; padding-inline:8px; margin-top:8px; }
+.pjb .pj-paste textarea { width:100%; border:0; border-radius:22px; padding:14px 18px; background:#fff; box-shadow:inset 0 0 0 2px var(--ink); font:inherit; font-size:16px; color:var(--ink); resize:vertical; }
+.pjb .pj-lines { margin-top:12px; display:grid; gap:10px; justify-items:start; } .pjb .pj-lines > .pj-work { width:100%; }
+.pjb .pj-cvfix { width:100%; border-radius:30px; padding:20px 22px; background:var(--lilac); display:grid; gap:8px; } .pjb .pj-cvfix .pj-paste { padding-inline:0; }
+.pjb .pj-stand .pj-cvfix .pj-row { padding-inline:0; }
+.pjb .pj-facts .pj-fact + .pj-fact { margin-top:10px; } .pjb .pj-facts small { font-size:14px; }
+.pjb .pj-upload .pj-tip { display:block; margin-top:4px; font-size:15px; }
+.pjb .pj-dash-jobs { display:grid; gap:8px; margin-top:12px; } .pjb .pj-dash-jobs .pj-row-card { background:var(--fill); }
+.pjb .pj-facts.pj-career > ul > li:nth-child(n) { background:#fff; }

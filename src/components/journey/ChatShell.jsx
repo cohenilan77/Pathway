@@ -23,6 +23,12 @@ import { answerNote, essayNotes, withDone, isDecline } from '../../../lib/essay-
 import { shortNames } from '../../../lib/platform-view.js';
 import { degreeInfo } from '../../../lib/degrees.js';
 import ResultCard from './ResultCard.jsx';
+import CareerCard, { PasteAd, followUpAt } from './CareerCards.jsx';
+import { AssistWait } from './AssistWait.jsx';
+import CvLines from './CvLines.jsx';
+import { useAssist } from './useAssist.js';
+import { JOBS, STUDY_INSTEAD, TITLE_QUESTION, appKey, applications, linkedInSearch, noKey } from '../../../lib/career-path.js';
+import { addReminder } from '../../../lib/reminders.js';
 import { LockIcon } from '../platform/icons.jsx';
 import { emptySearches } from '../../../lib/exclusions.js';
 import { analysisSummary, isExploring } from '../../../lib/analysis-summary.js';
@@ -103,6 +109,47 @@ export default function ChatShell(props) {
   const showList = () => document.querySelector('.pj-list')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   const schools = () => (programs?.length ? showList() : send(undergrad ? UNDERGRAD_LIST_REQUEST : 'Recommend my portfolio'));
 
+  // Jobs, applications, CV lines and school facts.
+  const looking = isExploring(profile);
+  const assist = useAssist({ token: authToken, language, planner, savePlanner: props.savePlanner, refreshSession: props.refreshSession, chat, setChat, loading: sessionLoading, career: looking });
+  const [pasting, setPasting] = useState(false);
+  const keep = changes => props.savePlanner(changes).catch(problem => props.showToast(problem.message));
+  const talk = (said, reply) => setChat(prev => [...prev, ...(said ? [{ role: 'user', channel: 'web', text: said }] : []), ...(reply ? [{ role: 'ai', channel: 'web', text: reply }] : [])]);
+  const lastRole = planner?.[JOBS]?.role || [...(chat || [])].reverse().map(message => /^I am looking for open (.+) jobs\.$/.exec(message.text || '')?.[1]).find(Boolean) || '';
+  const findJobs = (role) => { assist.clear(); talk(`Find open jobs: ${role}`, `I am looking for open ${role} jobs.`); };
+  const careerOn = {
+    find: findJobs,
+    none: () => { if (assist.work?.status !== 'running') assist.clear(); setPasting(false); talk('None of these', TITLE_QUESTION); focusInput(); },
+    study: () => { assist.clear(); send(STUDY_INSTEAD); },
+    hidden: key => !!planner?.[noKey(key)],
+    no: key => keep({ [noKey(key)]: 1 }),
+    paste: () => { assist.clear(); setPasting(true); },
+    prepare: (job) => {
+      const made = planner?.[appKey(job.key)];
+      if (made) { assist.show('app', made.at); return; }
+      talk(`Prepare my application: ${job.title}, ${job.company}`);
+      assist.run('prepare', { key: job.key });
+    },
+    applied: app => keep({ [appKey(app.key)]: { ...app, applied: Date.now() } }),
+    remind: (app, yes) => {
+      if (yes) props.setReminders(items => addReminder(items, { title: `Follow up with ${app.company || 'the employer'}${app.title ? ` about ${app.title}` : ''}`, kind: 'task', ref: `job:${app.key}`, dueAt: followUpAt(Date.now()) }));
+      keep({ [appKey(app.key)]: { ...app, remind: !!yes } });
+    },
+  };
+  const careerActions = looking ? {
+    'Search on LinkedIn': () => window.open(linkedInSearch(lastRole, profile?.careerPlace), '_blank', 'noopener'),
+    'Try another role': () => { careerOn.none(); }, 'Paste a job ad': careerOn.paste,
+    'Try again': () => (lastRole ? findJobs(lastRole) : careerOn.none()),
+  } : {};
+  const careerCard = (message) => { const card = looking ? assist.cardOf(message) : null; return card ? <CareerCard card={card} assist={assist} on={careerOn} /> : null; };
+  const assistStatus = pasting
+    ? <PasteAd busy={assist.work?.status === 'running'} onClose={() => setPasting(false)} onSend={(ad) => { setPasting(false); talk('Prepare my application from this job ad'); assist.run('prepare', { ad }); }} />
+    : ['roles', 'jobs', 'prepare'].includes(assist.work?.action) && !(assist.work.action === 'jobs' && assist.work.status === 'nothing')
+      ? <AssistWait work={assist.work} onRetry={assist.retry} onStop={assist.stop} onPlans={() => { assist.clear(); go('settings'); }}>
+          {assist.work.action !== 'roles' && <button type="button" className="pj-link" onClick={careerOn.paste}>Paste a job ad</button>}
+          {assist.work.action === 'jobs' && lastRole && <a className="pj-link" href={linkedInSearch(lastRole, profile?.careerPlace)} target="_blank" rel="noopener noreferrer">Search on LinkedIn</a>}
+        </AssistWait> : null;
+
   // The one next action, done the way the rest of the product does it.
   const take = (step) => {
     setSteps(false);
@@ -114,6 +161,7 @@ export default function ChatShell(props) {
     if (!onAdvisor && (step.story || step.message || step.cv || step.ask || step.panel || interview || ['advisor', 'schools', 'plan'].includes(step.tab))) setCandTab('advisor');
     // A plan is only turned on from a card that shows its price.
     if (step.request) { openPlan(); return; }
+    if (step.card) { if (!onAdvisor) setCandTab('advisor'); assist.show(...step.card); return; }
     if (step.ask) { setChat(prev => (prev.filter(message => message.role === 'ai').at(-1)?.text === step.ask ? prev : [...prev, { role: 'ai', channel: 'web', text: step.ask }])); focusInput(); return; }
     if (step.panel) { setSheet(null); if (BUBBLES) setPanel(step.panel); else showList(); return; }
     if (interview) {
@@ -195,8 +243,9 @@ export default function ChatShell(props) {
   const summary = undergrad ? null : analysisSummary({ scores, scoreDetails: insights?.scoreDetails, profile, cvText, chat, plan: currentPlan });
   // While the list is being built, or has just failed, that card has the only button.
   const listBusy = (work && isSchoolListRequest(work.text || '')) || lastAi?.includes(PROGRAM_GENERATION_FAILURE_REPLY);
+  const cvLines = BUBBLES && !undergrad && String(cvText || '').trim() ? <CvLines assist={assist} planner={planner} savePlanner={props.savePlanner} onPlans={() => { assist.clear(); openPlan(); }} /> : null;
   const renderResult = () => (summary && !chosenSchools?.length ? (
-    <ResultCard summary={summary} cvText={cvText} notice={hasPack(language) ? null : profile?.notice}
+    <ResultCard summary={summary} cvText={cvText} lines={cvLines} notice={hasPack(language) ? null : profile?.notice}
       onSchools={programs?.length || listBusy || isExploring(profile) || emptySearches(chat, profile) ? null : schools}
       onHave={programs?.length || isExploring(profile) ? null : () => send('I have schools in mind')}
       onWrong={() => { setInput(correctionText(language)); focusInput(); }} />
@@ -350,7 +399,9 @@ export default function ChatShell(props) {
     return true;
   };
   const journey = {
-    composeNote, takeAnswer,
+    composeNote, takeAnswer, careerCard, assistStatus, assistKey: `${pasting}${assist.work?.action || ''}${assist.work?.status || ''}`,
+    // An application already sent leaves nothing to do on its card.
+    cardOpen: (message) => { const card = looking ? assist.cardOf(message) : null; return !!card && (!card.data.applied || card.data.remind === undefined); },
     storyCard,
     hasResult: !!summary || (undergrad && !!programs?.length), planText, schoolsHere: isPlanLocked('universities'), page, open: key => onNav(key), saveStatus: props.saveStatus, fileName: props.cvFile?.name, loading: sessionLoading, work, goal, nextAction, take, renderResult, askQuestions, attach: attachCv, stop: stopWork, retry: retryWork, restart: restartWork,
     progressOpen, closeProgress: () => setProgress(false), signIn: onSignOut, contact: () => setShowContactModal(true), openEssays, essaysLocked: locked, essayCard, essayStatus,
@@ -524,18 +575,18 @@ export default function ChatShell(props) {
             )}
             <ErrorBoundary resetKey={candTab}>
               <Advisor {...props} column journey={journey} payment={payment} savedAnswers={savedAnswers} history={pastText}
-                actions={{ 'Upload my CV': () => document.querySelector('.pj input[type=file]')?.click() }} firstVisit={!!profile?.firstVisit && !scores} />
+                actions={{ 'Upload my CV': () => document.querySelector('.pj input[type=file]')?.click(), ...careerActions }} firstVisit={!!profile?.firstVisit && !scores} />
             </ErrorBoundary>
           </main>
         ) : <main className="pj-screen"><EssaySheetContext.Provider value={openEssays}><JourneyContext.Provider value={{ goal, take, colours: Object.fromEntries(bubbles.map(item => [item.school, item.colour])), names: bubbleNames }}>{BUBBLES && candTab === 'dashboard'
-          ? <ErrorBoundary resetKey={candTab}><DashboardScreen goal={goal} take={take} onChat={() => go('advisor')} profile={profile} scores={scores} schools={bubbles} names={bubbleNames} onSchool={openSchool} /></ErrorBoundary>
+          ? <ErrorBoundary resetKey={candTab}><DashboardScreen goal={goal} take={take} onChat={() => go('advisor')} profile={profile} scores={scores} schools={bubbles} names={bubbleNames} onSchool={openSchool} lines={cvLines} applications={looking ? applications(planner) : []} onApplication={app => { setCandTab('advisor'); assist.show('app', app.at); }} /></ErrorBoundary>
           : children}</JourneyContext.Provider></EssaySheetContext.Provider></main>}
         {panelItem && !sheet && (
           <SchoolPanel profile={profile} item={panelItem} name={bubbleNames[panelItem.school]} fileName={props.cvFile?.name} locked={locked} planner={planner} savePlanner={props.savePlanner}
             reminders={props.reminders} setReminders={props.setReminders} showToast={props.showToast} onClose={closePanel}
             onCv={() => document.querySelector('.pj input[type=file]')?.click()} onEssay={() => openEssays(panelItem.school)}
             onTest={() => { setPanel(null); onNav('testing'); }} onPlan={() => inChat(openPlan)} onStory={() => { if (storyMessage) inChat(() => document.querySelector('.pj-story')?.scrollIntoView({ behavior: 'smooth', block: 'start' })); else { startStory(); inChat(focusInput); } }}
-            onChange={changeSchools} />
+            onChange={changeSchools} assist={early ? null : assist} onQuestion={(school, question) => { openEssays(school); setTimeout(() => props.setEssayQuestion([question.text, question.words].filter(Boolean).join(' ')), 0); }} />
         )}
         {sheet && <EssaySheet {...props} dock={BUBBLES} colour={colour} dockName={bubbleNames[essaySchool] || essaySchool} dockDays={essayItem && !essayItem.sent && essayItem.days >= 0 ? essayItem.days : null}
           onAnswer={BUBBLES ? askNote : undefined} onBack={BUBBLES && essayItem ? () => { setSheet(null); setPanel(essaySchool); } : undefined} locked={locked} onClose={closeEssays} onPlan={() => { setSheet(null); openPlan(); }} />}

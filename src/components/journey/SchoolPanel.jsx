@@ -8,12 +8,13 @@ import { formatDue } from '../../../lib/platform-view.js';
 import { Due } from '../platform/SchoolsScreen.jsx';
 import { OkIcon } from '../platform/icons.jsx';
 import SchoolReply from './SchoolReply.jsx';
+import SchoolFacts from './SchoolFacts.jsx';
 import { replyChange } from '../../../lib/school-reply.js';
 import { intoView } from '../../lib/intoView.js';
 
 const day = value => String(formatDue(value) || '').replace(/ \d{4}$/, '');
 
-export default function SchoolPanel({ profile, item, name, fileName, locked, planner, savePlanner, reminders, setReminders, showToast, onCv, onTest, onStory, onEssay, onPlan, onClose, onChange }) {
+export default function SchoolPanel({ profile, item, name, fileName, locked, planner, savePlanner, reminders, setReminders, showToast, onCv, onTest, onStory, onEssay, onPlan, onClose, onChange, assist, onQuestion }) {
   const closeRef = useRef(null);
   useEffect(() => { closeRef.current?.focus({ preventScroll: true }); }, [item.school]);
   const { school } = item;
@@ -57,6 +58,8 @@ export default function SchoolPanel({ profile, item, name, fileName, locked, pla
           <span><b>Due date</b><small>{item.date ? 'Check it on the school’s site' : 'It is on the school’s site'}</small></span>
           <div className="pj-date"><Due key={school} row={{ name: school, due: item.date }} name={name} reminder={dateReminder(reminders, school)} onSave={saveDate} onRemoveReminder={id => setReminders(items => removeReminder(items, id))} /></div>
         </div>
+        {assist && <SchoolFacts key={school} school={school} assist={assist} planner={planner} date={item.date} sent={item.sent} locked={locked} onPlans={onPlan}
+          onUseDate={value => saveDate(school, value, item.date).catch(problem => showToast(problem.message || 'Not saved. Try again.'))} onUseQuestion={question => onQuestion(school, question)} />}
         {item.parts.map((part) => {
           const row = rows[part.id];
           return (

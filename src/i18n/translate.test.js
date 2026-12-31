@@ -15,6 +15,7 @@ import { asksStoryChange, changeStoryText, storyReadyMessage } from '../../lib/s
 import { LABELS } from '../../lib/reply-ideas.js';
 import { reminderChoices } from '../../lib/reminders.js';
 import { newSessionText } from '../lib/new-session.js';
+import { NO_JOBS, PLACE_QUESTION, ROLES_START, STUDY_INSTEAD, TITLE_QUESTION } from '../../lib/career-path.js';
 
 const t = translator(es);
 
@@ -28,7 +29,7 @@ test('the wording the app itself writes on the Advisor screen is in the Spanish 
     ...Object.values(PROFILE_QUESTIONS).map(item => `${FILE_READ} ${item.question}`), ...Object.values(UNDERGRAD_QUESTIONS).flatMap(item => [`${STUDENT_FILE_READ} ${item.question}`, `${STUDENT_FILE_THIN} ${item.question}`]),
     COMPLETE_PROFILE, PROFILE_KEPT, lead(PROFILE_READY), STUDENT_FILE_FULL,
     ...NARRATIVE_QUESTIONS, ...getPlan('ai').features, lead(PLAN_UPGRADE_MESSAGE),
-    lead(ANALYSIS_READY_QUESTION), ANALYSIS_UPDATED_MESSAGE, EXPLORE_READY_MESSAGE,
+    lead(ANALYSIS_READY_QUESTION), ANALYSIS_UPDATED_MESSAGE, ...[EXPLORE_READY_MESSAGE, PLACE_QUESTION, NO_JOBS].flatMap(text => { const [asked, options] = text.split(' → '); return [asked, ...options.split(' | ')]; }), TITLE_QUESTION, ROLES_START, STUDY_INSTEAD, 'I am looking for open Sales Director jobs.',
     storyReadyMessage(1), storyReadyMessage(3), storyOpening([], { degree: 'MBA' }), firstPaidMessage('ai', { degree: 'MBA', postMbaGoal: 'Consulting' }), firstPaidMessage('ai_strategy', { degree: 'MBA' }),
     requestLine({ createdAt: now }), newSessionText(true), newSessionText(false),
     ...[1, 4].flatMap(day => reminderChoices(now + day * 86400000).map(choice => choice.label)),

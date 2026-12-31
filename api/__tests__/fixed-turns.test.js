@@ -69,26 +69,19 @@ test('a change after the result keeps the list and marks it out of date', async 
   }
 });
 
-test('a direction is picked, tried and turned into a degree plan', async (t) => {
-  const p = await person(t, { ...scored, profile: { category: 'Personal Development', degree: 'Personal Development', goalStep: 5, currentRole: 'Analyst' },
+test('someone with an earlier direction is asked where, then gets roles', async (t) => {
+  const p = await person(t, { ...scored, profile: { category: 'Personal Development', degree: 'Personal Development', currentRole: 'Analyst' },
     chat: [{ role: 'user', text: 'Help me explore career directions' }, { role: 'ai', text: 'Two ideas for you. → Product design | Data work | Show me more' }] });
-  assert.match(nextStep({ ...p.state, chat: p.chat, plan: 'ai' }).ask ?? '', /\? → Product design \| Data work$/);
-  assert.match(await p.say('Product design'), /Try one small thing in Product design/);
+  assert.match(await p.say('Product design'), /Where do you want to work\?/);
   assert.equal((await p.saved()).profile.careerDirection, 'Product design');
-  p.ask(nextStep({ ...p.state, chat: p.chat, plan: 'ai' }).ask);
-  const chosen = await p.say('Yes, I liked it');
-  assert.match(chosen, /^You chose Product design\./);
-  assert.match(await p.say('Plan a degree for it'), /Which degree are you targeting/);
-  assert.equal(await p.say('MSc'), "Done, we'll work on your MSc.");
-  const { profile } = await p.saved();
-  assert.deepEqual([profile.category, profile.degree, profile.postMbaGoal, profile.currentRole], ['Graduate', 'MSc', 'Product design', 'Analyst']);
-  assert.match(goalState({ profile }).title, /^Goal: MSc/);
+  assert.match(await p.say('Tel Aviv'), /three roles/);
+  assert.equal((await p.saved()).profile.careerPlace, 'Tel Aviv');
 });
 
-test('a typed first pick is saved and nothing else is asked', async (t) => {
-  const p = await person(t, { ...scored, profile: { category: 'Personal Development' } });
-  p.ask('Which direction do you want to try first?');
-  assert.equal(await p.say('Teaching'), 'Good. Try one small thing in Teaching, then tell me how it went.');
+test('studying instead is always open to someone looking for a job', async (t) => {
+  const p = await person(t, { ...scored, profile: { category: 'Personal Development', degree: 'Personal Development', currentRole: 'Analyst' }, chat: [{ role: 'ai', text: 'What do you want next? → A similar job | A step up' }] });
+  assert.match(await p.say('I want to study instead'), /degree/i);
+  assert.equal((await p.saved()).profile.category, 'Graduate');
 });
 
 test('a typed answer completes the lines about work', async (t) => {

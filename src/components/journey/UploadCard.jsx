@@ -10,6 +10,7 @@ export default function UploadCard({ onChoose, onFile, onNoCv, disabled }) {
       <div>
         <b>Add your CV</b>
         <span>PDF or Word<span className="pj-desk">. Drop it here, or choose it.</span></span>
+        <span className="pj-tip">From LinkedIn: open your profile, tap More, then Save to PDF.</span>
       </div>
       <button type="button" className="pj-btn pj-primary" onClick={onChoose} disabled={disabled}>Choose file</button>
       <button type="button" className="pj-link" onClick={onNoCv} disabled={disabled}>I don’t have a CV</button>

@@ -2,7 +2,7 @@
 import React from 'react';
 import { mainInsight, ownStrengths } from './resultFacts.js';
 
-export default function ResultCard({ summary, cvText, notice, onSchools, onHave, onWrong }) {
+export default function ResultCard({ summary, cvText, notice, lines, onSchools, onHave, onWrong }) {
   const strong = ownStrengths(summary, cvText);
   const insight = mainInsight(notice, strong, summary.weak);
   return (
@@ -30,6 +30,7 @@ export default function ResultCard({ summary, cvText, notice, onSchools, onHave,
             </div>
           )}
         </div>
+        {lines}
         <p className="pj-caveat">{summary.caveat}</p>
         {onSchools && !/school/i.test(`${insight?.headline} ${insight?.detail}`) && <p className="pj-why">Schools come first: which gap matters most depends on where you apply.</p>}
         <div className="pj-row pj-act">
