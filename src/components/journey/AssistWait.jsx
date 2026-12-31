@@ -11,7 +11,7 @@ const DOING = {
 };
 const FAILED = { jobs: 'The job search did not finish.', prepare: 'I could not prepare it.', roles: 'I could not suggest roles just now.', lines: 'I could not read it just now.', answer: 'I could not write it just now.', facts: 'I could not check now.' };
 
-export function AssistWait({ work, onRetry, onStop, onPlans, children }) {
+export function AssistWait({ work, onRetry, onStop, onPlans, onClose, children }) {
   const [now, setNow] = useState(Date.now());
   const running = work?.status === 'running';
   useEffect(() => {
@@ -41,6 +41,7 @@ export function AssistWait({ work, onRetry, onStop, onPlans, children }) {
         {plan ? <button type="button" className="pj-btn pj-primary" onClick={onPlans}>See plans</button>
           : work.status !== 'refused' && <button type="button" className="pj-btn pj-primary" onClick={onRetry}>Try again</button>}
         {children}
+        {onClose && <button type="button" className="pj-link" onClick={onClose}>Close</button>}
       </div>
     </section>
   );

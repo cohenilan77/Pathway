@@ -50,7 +50,9 @@ async function counted(kind, user, run) {
 
 const actions = {
   async roles({ user, saved, body, language, at }) {
-    const { careerWant: want, careerPlace: place } = saved.profile || {};
+    const { careerWant, careerDirection, careerPlace: place } = saved.profile || {};
+    // A direction saved before this path began says what they want.
+    const want = careerWant || (careerDirection ? `A job in ${careerDirection}` : '');
     if (!want || !place) throw refusal(400, 'Say what you want next and where first.');
     const own = background(saved);
     if (!own.cv && !own.answers) throw refusal(400, 'Add your CV first.');
@@ -146,8 +148,10 @@ async function handler(req, res) {
     const language = LANGUAGES.includes(body.language) ? body.language : undefined;
     const planner = await run({ user, saved, body, language, at });
     if (!planner) return res.status(200).json({ nothing: NOTHING[body.action] });
-    await keepPlanner(user.id, planner).catch(error => console.error('[assist] not kept:', error.message));
-    return res.status(200).json({ planner });
+    const kept = await keepPlanner(user.id, planner, saved.sessionId).catch((error) => { console.error('[assist] not kept:', error.message); return planner; });
+    // A new session began in the meantime: this belongs to the one before it.
+    if (!kept) return res.status(409).json({ error: 'You started a new session.', refused: 'replaced' });
+    return res.status(200).json({ planner: kept });
   } catch (error) {
     if (error.status && error.refused !== undefined) return res.status(error.status).json({ error: error.message, refused: error.refused });
     if (error.status && error.status < 500 && !error.headers && !error.error) return res.status(error.status).json({ error: error.message });

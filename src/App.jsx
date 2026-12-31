@@ -35,6 +35,7 @@ import {
   cvStageOpen,
 } from '../lib/candidate-stage-flow.js';
 import { fixedReply } from '../lib/fixed-turns.js';
+import { linkedInSearch, startsWork } from '../lib/career-path.js';
 import { processUndergradInput, runScheduledNagger } from '../lib/undergrad/engine.js';
 import { normalizeUndergradAdvisorOutput } from '../lib/undergrad/advisor-output.js';
 import { normalizeReminders } from '../lib/reminders.js';
@@ -1243,7 +1244,9 @@ export default function App() {
     if (!cvTurn && !correcting && !exclusion) {
       const fixed = fixedReply(raw_t, chat, { profile, programs, scores, cvText, chosenSchools, planner, essays, essayText, essaySchool, essayReviews, narrative, narrativeText, strategy, interviews, plan });
       if (fixed) {
-        answerLocally(fixed.reply, fixed.patch);
+        // The cards that find jobs are in the new journey only.
+        const begins = !JOURNEY_V2 && startsWork(fixed.reply);
+        answerLocally(begins ? `Look here, then tell me which job you like and I will help you apply: ${linkedInSearch(begins.role || fixed.patch?.careerWant || profile?.careerWant || '', fixed.patch?.careerPlace || profile?.careerPlace)}` : fixed.reply, fixed.patch);
         if (fixed.statePatch?.scores) {
           setScores(fixed.statePatch.scores);
           setOverride(fixed.statePatch.scores.overall ?? null);

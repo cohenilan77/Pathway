@@ -6,6 +6,9 @@ const cap = text => text.charAt(0).toUpperCase() + text.slice(1);
 const low = text => (/^[A-ZÁÉÍÓÚ]{2}/.test(text) ? text : text.charAt(0).toLowerCase() + text.slice(1));
 
 export const words = {
+  'I stopped.': 'Me detuve.',
+  'I stopped looking.': 'Dejé de buscar.',
+  'You started a new session.': 'Empezaste una sesión nueva.',
   'Choose a role': 'Elige un puesto',
   'Find open jobs': 'Buscar empleos abiertos',
   'Find more open jobs': 'Buscar más empleos abiertos',

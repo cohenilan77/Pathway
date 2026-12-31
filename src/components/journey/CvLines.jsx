@@ -33,7 +33,7 @@ export default function CvLines({ assist, planner, savePlanner, onPlans }) {
           )}
         </div>
       ))}
-      {mine ? <AssistWait work={mine} onRetry={assist.retry} onStop={assist.stop} onPlans={onPlans} />
+      {mine ? <AssistWait work={mine} onRetry={assist.retry} onStop={assist.stop} onClose={assist.clear} onPlans={onPlans} />
         : <button type="button" className={items.length ? 'pj-link' : 'pj-btn'} disabled={busy} onClick={() => assist.run('lines')}>{items.length ? 'Fix another line' : 'Fix my weakest CV line'}</button>}
     </div>
   );

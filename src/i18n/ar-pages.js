@@ -20,6 +20,9 @@ const SCHOOLS_IN = ['جامعة واحدة', 'جامعتين', 'جامعات', '
 const NOTES = ['ملاحظة واحدة', 'ملاحظتان', 'ملاحظات', 'ملاحظة'];
 
 export const words = {
+  'I stopped.': 'توقفت.',
+  'I stopped looking.': 'توقفت عن البحث.',
+  'You started a new session.': 'بدأت جلسة جديدة.',
   'Choose a role': 'اختر وظيفة',
   'Find open jobs': 'ابحث عن وظائف شاغرة',
   'Find more open jobs': 'ابحث عن وظائف أخرى',

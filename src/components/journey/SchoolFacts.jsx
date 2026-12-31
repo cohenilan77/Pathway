@@ -13,7 +13,8 @@ export default function SchoolFacts({ school, assist, planner, date, sent, locke
   const facts = planner?.[factsKey(school)];
   const mine = assist.work?.action === 'facts' && assist.work.body?.school === school ? assist.work : null;
   const get = () => assist.run('facts', { school });
-  if (mine) return <AssistWait work={mine} onRetry={get} onStop={assist.stop} onPlans={onPlans} />;
+  const wait = mine && <AssistWait work={mine} onRetry={get} onStop={assist.stop} onClose={assist.clear} onPlans={onPlans} />;
+  if (wait && !facts) return wait;
   if (!facts) return <button type="button" className="pj-btn" disabled={assist.work?.status === 'running'} onClick={get}>Get this school’s facts</button>;
   const none = <p className="pj-quiet-text">Not found. Check the school’s page.</p>;
   const old = facts.checkedAt && Date.now() - facts.checkedAt > 30 * 86400000;
@@ -48,7 +49,8 @@ export default function SchoolFacts({ school, assist, planner, date, sent, locke
         <li><h3>Tests</h3>{facts.tests.length ? facts.tests.map(item => <div key={item.text} className="pj-fact"><p dir="auto" translate="no">{item.text}</p><Page url={item.url} /></div>) : none}</li>
         <li><h3>Fee</h3>{facts.fee.length ? facts.fee.map(item => <div key={item.text} className="pj-fact"><p dir="auto" translate="no">{item.text}</p><Page url={item.url} /></div>) : none}</li>
       </ul>
-      {old && <button type="button" className="pj-link" onClick={get}>Check again</button>}
+      {wait}
+      {old && !wait && <button type="button" className="pj-link" onClick={get}>Check again</button>}
     </section>
   );
 }

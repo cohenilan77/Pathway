@@ -3,6 +3,9 @@
 // practice test questions stay in English, because the real test is in English.
 
 export const words = {
+  'I stopped.': '我已停止。',
+  'I stopped looking.': '我已停止搜索。',
+  'You started a new session.': '你已开始新的会话。',
   'Choose a role': '选择职位',
   'Find open jobs': '查找在招职位',
   'Find more open jobs': '查找更多在招职位',

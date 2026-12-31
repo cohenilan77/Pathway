@@ -8,6 +8,9 @@ const low = text => (/^[A-ZÁÂÃÉÊÍÓÔÕÚÇ]{2}/.test(text) ? text : text.
 export const schoolYear = grade => ({ 10: '1º ano do ensino médio', 11: '2º ano do ensino médio', 12: '3º ano do ensino médio' }[grade] || `${grade}º ano`);
 
 export const words = {
+  'I stopped.': 'Parei.',
+  'I stopped looking.': 'Parei de procurar.',
+  'You started a new session.': 'Você começou uma nova sessão.',
   'Choose a role': 'Escolher um cargo',
   'Find open jobs': 'Encontrar vagas abertas',
   'Find more open jobs': 'Encontrar mais vagas',

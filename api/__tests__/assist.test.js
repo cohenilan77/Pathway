@@ -129,7 +129,7 @@ test('school facts come from an opened official page and are read once for every
   const data = { profile: { category: 'Graduate', degree: 'MBA' }, chosenSchools: [school] };
   const user = await person(t, data);
   let runs = 0;
-  reply = () => { runs += 1; return [{ type: 'web_fetch_tool_result', tool_use_id: 'f', content: { type: 'web_fetch_result', url: 'https://www.tuck.dartmouth.edu/a', content: { type: 'document', title: 'Tuck', source: { type: 'text', data: 'Round 1: January 5, 2027' } } } },
+  reply = () => { runs += 1; return [{ type: 'web_fetch_tool_result', tool_use_id: 'f', content: { type: 'web_fetch_result', url: 'https://www.tuck.dartmouth.edu/a', content: { type: 'document', title: school, source: { type: 'text', data: 'Round 1: January 5, 2027' } } } },
     { type: 'text', text: JSON.stringify({ deadlines: [{ label: 'Round 1', date: '2027-01-05', quote: 'Round 1: January 5, 2027' }], fee: [{ quote: '$900' }] }) }]; };
   const { body } = await call(user, { action: 'facts', school });
   assert.equal(body.planner[`facts:${school}`].deadlines[0].date, '2027-01-05');
@@ -137,6 +137,37 @@ test('school facts come from an opened official page and are read once for every
   assert.ok((await call(await person(t, data), { action: 'facts', school })).body.planner);
   assert.equal(runs, 1);
   assert.equal((await call(user, { action: 'facts', school: 'Not chosen' })).status, 400);
+});
+
+test('someone with an earlier direction gets roles', async (t) => {
+  const user = await person(t, { profile: { category: 'Personal Development', careerDirection: 'Product management', careerPlace: 'UK' } });
+  reply = () => ({ roles: [{ title: 'Product Manager', quote: 'Closed deals with banks', why: 'x' }] });
+  assert.equal((await call(user, { action: 'roles' })).status, 200);
+});
+
+test('a skill only the ad mentions is taken out of the note', async (t) => {
+  const user = await person(t);
+  reply = () => ({ title: 'Sales Director', note: 'I led a team of 8. I speak fluent Spanish.', lines: [], questions: [] });
+  const { body } = await call(user, { action: 'prepare', ad: `Sales Director. ${AD} ${AD}`, askedAt: 7 });
+  assert.equal(body.planner['job-app:pasted:7'].note, 'I led a team of 8.');
+});
+
+test('work from before a new session is not written into it, and "Not true" is kept', async (t) => {
+  const user = await person(t, { sessionId: 'one' });
+  const { keepPlanner } = await import('../../lib/keep-review.js');
+  assert.equal(await keepPlanner(user.id, { 'career:roles': { at: 1 } }, 'two'), null);
+  assert.equal((await getUserData(user.id)).planner?.['career:roles'], undefined);
+  await keepPlanner(user.id, { 'cv-lines': { at: 1, items: [], no: ['A'] } }, 'one');
+  assert.deepEqual((await keepPlanner(user.id, { 'cv-lines': { at: 2, items: [], no: ['B'] } }, 'one'))['cv-lines'].no, ['B', 'A']);
+});
+
+test('one person cannot use up the searches of everyone', async () => {
+  const { useOne } = await import('../../lib/assist/limits.js');
+  const user = { id: `tries-${Date.now()}`, plan: 'ai' };
+  for (let i = 0; i < 10; i += 1) { const use = await useOne('jobs', user); assert.ok(use.ok); await use.release(); }
+  assert.equal((await useOne('jobs', user)).reason, 'busy');
+  const staff = { id: `staff-${Date.now()}`, role: 'admin' };
+  for (let i = 0; i < 3; i += 1) assert.ok((await useOne('jobs', staff)).ok);
 });
 
 test('an unknown action and a signed-out caller are refused', async (t) => {

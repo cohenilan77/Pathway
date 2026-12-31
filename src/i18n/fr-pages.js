@@ -8,6 +8,9 @@ const low = text => (/^[A-ZÀÂÇÉÈÊÎÔÛ]{2}/.test(text) ? text : text.char
 const at = exam => (/^[AEIOU]/i.test(exam) ? `à l’${exam}` : `au ${exam}`);
 
 export const words = {
+  'I stopped.': 'Je me suis arrêté.',
+  'I stopped looking.': 'J’ai arrêté de chercher.',
+  'You started a new session.': 'Vous avez commencé une nouvelle session.',
   'Choose a role': 'Choisir un poste',
   'Find open jobs': 'Trouver des offres',
   'Find more open jobs': 'Trouver d’autres offres',

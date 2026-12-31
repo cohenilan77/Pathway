@@ -12,6 +12,9 @@ export const n = (count, one, many, two) => {
 export const pre = (letter, text) => (/^[א-ת]/.test(text) ? `${letter}${text}` : `${letter}-${text}`);
 
 export const words = {
+  'I stopped.': 'עצרתי.',
+  'I stopped looking.': 'הפסקתי לחפש.',
+  'You started a new session.': 'התחלת שיחה חדשה.',
   'Choose a role': 'בחירת תפקיד',
   'Find open jobs': 'חיפוש משרות פתוחות',
   'Find more open jobs': 'חיפוש משרות נוספות',

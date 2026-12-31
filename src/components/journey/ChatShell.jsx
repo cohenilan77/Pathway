@@ -27,7 +27,7 @@ import CareerCard, { PasteAd, followUpAt } from './CareerCards.jsx';
 import { AssistWait } from './AssistWait.jsx';
 import CvLines from './CvLines.jsx';
 import { useAssist } from './useAssist.js';
-import { JOBS, STUDY_INSTEAD, TITLE_QUESTION, appKey, applications, linkedInSearch, noKey } from '../../../lib/career-path.js';
+import { JOBS, ROLES_START, STUDY_INSTEAD, TITLE_QUESTION, appKey, applications, linkedInSearch, noKey } from '../../../lib/career-path.js';
 import { addReminder } from '../../../lib/reminders.js';
 import { LockIcon } from '../platform/icons.jsx';
 import { emptySearches } from '../../../lib/exclusions.js';
@@ -111,7 +111,7 @@ export default function ChatShell(props) {
 
   // Jobs, applications, CV lines and school facts.
   const looking = isExploring(profile);
-  const assist = useAssist({ token: authToken, language, planner, savePlanner: props.savePlanner, refreshSession: props.refreshSession, chat, setChat, loading: sessionLoading, career: looking });
+  const assist = useAssist({ token: authToken, sessionId: props.sessionId, profile, language, planner, savePlanner: props.savePlanner, refreshSession: props.refreshSession, chat, setChat, loading: sessionLoading, career: looking });
   const [pasting, setPasting] = useState(false);
   const keep = changes => props.savePlanner(changes).catch(problem => props.showToast(problem.message));
   const talk = (said, reply) => setChat(prev => [...prev, ...(said ? [{ role: 'user', channel: 'web', text: said }] : []), ...(reply ? [{ role: 'ai', channel: 'web', text: reply }] : [])]);
@@ -119,7 +119,7 @@ export default function ChatShell(props) {
   const findJobs = (role) => { assist.clear(); talk(`Find open jobs: ${role}`, `I am looking for open ${role} jobs.`); };
   const careerOn = {
     find: findJobs,
-    none: () => { if (assist.work?.status !== 'running') assist.clear(); setPasting(false); talk('None of these', TITLE_QUESTION); focusInput(); },
+    none: () => { assist.clear(); setPasting(false); talk('None of these', TITLE_QUESTION); focusInput(); },
     study: () => { assist.clear(); send(STUDY_INSTEAD); },
     hidden: key => !!planner?.[noKey(key)],
     no: key => keep({ [noKey(key)]: 1 }),
@@ -145,7 +145,7 @@ export default function ChatShell(props) {
   const assistStatus = pasting
     ? <PasteAd busy={assist.work?.status === 'running'} onClose={() => setPasting(false)} onSend={(ad) => { setPasting(false); talk('Prepare my application from this job ad'); assist.run('prepare', { ad }); }} />
     : ['roles', 'jobs', 'prepare'].includes(assist.work?.action) && !(assist.work.action === 'jobs' && assist.work.status === 'nothing')
-      ? <AssistWait work={assist.work} onRetry={assist.retry} onStop={assist.stop} onPlans={() => { assist.clear(); go('settings'); }}>
+      ? <AssistWait work={assist.work} onRetry={assist.retry} onStop={assist.stop} onClose={assist.clear} onPlans={() => { assist.clear(); go('settings'); }}>
           {assist.work.action !== 'roles' && <button type="button" className="pj-link" onClick={careerOn.paste}>Paste a job ad</button>}
           {assist.work.action === 'jobs' && lastRole && <a className="pj-link" href={linkedInSearch(lastRole, profile?.careerPlace)} target="_blank" rel="noopener noreferrer">Search on LinkedIn</a>}
         </AssistWait> : null;
@@ -162,6 +162,7 @@ export default function ChatShell(props) {
     // A plan is only turned on from a card that shows its price.
     if (step.request) { openPlan(); return; }
     if (step.card) { if (!onAdvisor) setCandTab('advisor'); assist.show(...step.card); return; }
+    if (step.ask === ROLES_START && lastAi?.trim() === ROLES_START) { assist.run('roles'); return; }
     if (step.ask) { setChat(prev => (prev.filter(message => message.role === 'ai').at(-1)?.text === step.ask ? prev : [...prev, { role: 'ai', channel: 'web', text: step.ask }])); focusInput(); return; }
     if (step.panel) { setSheet(null); if (BUBBLES) setPanel(step.panel); else showList(); return; }
     if (interview) {
