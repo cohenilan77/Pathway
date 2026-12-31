@@ -11,7 +11,7 @@ import { saveTurnReply } from '../../lib/turn-reply.js';
 import { dropLateWork } from '../../lib/clear-session.js';
 import { normalizeUndergradAdvisorOutput } from '../../lib/undergrad/advisor-output.js';
 import { isUndergradProfile, recomputeUndergradScores } from '../../lib/undergrad/recompute-scores.js';
-import { LANGUAGES } from '../../src/constants.js';
+import { inLanguage, knownLanguage } from '../../lib/reply-language.js';
 import { publicMessage } from '../../lib/user-error.js';
 
 // Only the profile facts this turn changed, so an older page never puts its own back.
@@ -40,7 +40,7 @@ async function readWithin(work, ms) {
 
 export default async function orchestrate(req, res) {
   try {
-    return await handler(req, res);
+    return await inLanguage(req.body?.extra?.language, () => handler(req, res));
   } finally {
     await dropLateWork(req.turnUser, req.body?.conversationId)
       .catch(error => console.error('[agents/orchestrate] late work was not cleared:', error.message));
@@ -97,7 +97,7 @@ async function handler(req, res) {
 
   try {
     const agent = new MainAgent();
-    const work = () => agent.handle(candidateId, message || '', { conversationHistory, extra: { ...extra, language: LANGUAGES.includes(extra?.language) ? extra.language : undefined } });
+    const work = () => agent.handle(candidateId, message || '', { conversationHistory, extra: { ...extra, language: knownLanguage(extra?.language) } });
     const student = extra?.profile?.category === 'Undergraduate';
     const file = student && isCvText(message);
     // A slow or failed read of a file still ends in the questions it leaves open.

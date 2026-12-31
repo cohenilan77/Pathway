@@ -174,7 +174,7 @@ const patterns = [
   [/^(\d+) days?$/, (t, count) => `${count} 天`],
   [/^(an?) (GMAT|GRE|LSAT|MCAT|SAT|ACT|IELTS|TOEFL) score( and a confirmed recommender)?(\.?)$/, (t, a, test, who, end) => `${test} 成绩${who ? '和一位确认的推荐人' : ''}${end ? '。' : ''}`],
   [/^My schools: (.+)\.$/, (t, names) => `我的学校：${names}。`],
-  [/^(?:Start here: )tell me in a few lines about the moment that made you want (.+)\.$/, (t, what) => `从这里开始：用几句话告诉我，是哪个时刻让你想要${{ "an Executive MBA": "读 Executive MBA", "an LLM": "读 LLM", "to study law": "学法律", "a master's": "读硕士", "a public policy master's": "读公共政策硕士", "to study medicine": "学医", "a PhD": "读博士", 'an MBA': '读 MBA', 'this degree': '读这个学位', consulting: '做咨询', 'product or tech': '做产品或科技', 'finance or investing': '做金融或投资', 'your own company': '自己创业' }[what] || what}。`],
+  [/^(?:Start here: )tell me in a few lines about the moment that made you want ([^.]+)\.$/, (t, what) => `从这里开始：用几句话告诉我，是哪个时刻让你想要${{ "an Executive MBA": "读 Executive MBA", "an LLM": "读 LLM", "to study law": "学法律", "a master's": "读硕士", "a public policy master's": "读公共政策硕士", "to study medicine": "学医", "a PhD": "读博士", 'an MBA': '读 MBA', 'this degree': '读这个学位', consulting: '做咨询', 'product or tech': '做产品或科技', 'finance or investing': '做金融或投资', 'your own company': '自己创业' }[what] || what}。`],
   [/^Let's write your (MBA|application) story\.$/, (t, kind) => (kind === 'MBA' ? '我们来写你的 MBA 故事。' : '我们来写你的申请故事。')],
   [/^You told me: (“.+”)$/, (t, said) => `你跟我说过：${said}`],
   [/^Your story is updated \(version (\d+)\)\.$/, (t, version) => `你的故事已更新（第 ${version} 版）。`],

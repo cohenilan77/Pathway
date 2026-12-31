@@ -263,7 +263,7 @@ function resolveConfig(overrides) {
 
 export function buildSystemPrompt(config, language, kpiPromptSummary = '', verifiedScoringSection = '', stageContext = '') {
   const languageInstruction = language && language !== 'English'
-    ? `\n\nRESPOND IN ${language.toUpperCase()}: Write your entire visible reply in ${language}. Keep all structured data block tags and JSON field names in English exactly as specified below — only the conversational text and any JSON string values (e.g. strengths, weaknesses, notes) should be in ${language}.`
+    ? `\n\nRESPOND IN ${language.toUpperCase()}: Write your entire visible reply in ${language}. Keep all structured data block tags and JSON field names in English exactly as specified below — only the conversational text, the options after →, and any JSON string values (e.g. strengths, weaknesses, notes) should be in ${language}. Write in ${language} even where earlier messages are in another language. An option whose exact wording is given to you in these instructions stays in English exactly as given: the app shows it in ${language}. Use "?" as the question mark and 0-9 for numbers.`
     : '';
   const stageInstruction = stageContext
     ? `\n\n==STUDENT JOURNEY STAGE==\n${stageContext}\n\nUse this stage context to ask stage-appropriate questions and nudge the student toward natural progression through their journey. Each stage has specific goals and questions.`

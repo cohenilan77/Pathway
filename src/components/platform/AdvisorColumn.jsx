@@ -14,6 +14,7 @@ import { PROGRAM_GENERATION_FAILURE_REPLY } from '../../../lib/program-validatio
 import { isCvQuestion, workField } from '../../../lib/first-visit.js';
 import { LABELS, onlyFiller, replyIdeas, shortLabel, withoutEmoji } from '../../../lib/reply-ideas.js';
 import { UNDERGRAD_LIST_REQUEST } from '../../../lib/next-step.js';
+import { spokenLanguage } from '../../i18n/chat-language.js';
 import WorkCard from '../journey/WorkCard.jsx';
 import UploadCard from '../journey/UploadCard.jsx';
 import { TOP, listPlace, placeCard, resultPlace } from '../../../lib/chat-places.js';
@@ -205,9 +206,9 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
           const essay = journey && message.sourceMessageId?.startsWith('essay-') ? journey.essayCard(message) : null;
           if (essay) return slot(essay);
           const career = journey?.careerCard?.(message);
-          if (career) return slot(<>{latest && <div className="pp-say"><p className="pp-ask">{message.text}</p></div>}{career}</>);
+          if (career) return slot(<>{latest && <div className="pp-say" data-said={spokenLanguage(message.text)}><p className="pp-ask">{message.text}</p></div>}{career}</>);
           const story = journey && message.role === 'ai' ? journey.storyCard(message) : null;
-          if (story) return slot(story);
+          if (story) return slot(<div data-said={spokenLanguage(message.text)}>{story}</div>);
           if (index === savedAt) return slot(list);
           const milestone = view.milestones.find(item => item.anchor === index + 1);
           return (
@@ -217,7 +218,7 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
               {message.role === 'user'
                 ? <div className="pp-you" dir="auto" data-latest={latest || undefined}>{journey ? plain(shownFromStudent(message.text, journey.fileName)) : plain(openingLine(message))}</div>
                 : (
-                  <div className="pp-say" data-latest={latest || undefined}>
+                  <div className="pp-say" data-said={spokenLanguage(message.text)} data-latest={latest || undefined}>
                     {latest && !activeReminder
                       ? question(message, parsed)
                       : <div dir="auto">{renderFormattedText(once(view.history(parsed ? parsed.mainText : message.text)))}</div>}
@@ -288,7 +289,7 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
       {journey?.loading
         ? <p className="pp-saved" role="status">Loading your account…</p>
         : <p className="pp-saved">{!journey || journey.saveStatus === 'saved' ? 'Saved to your account.' : journey.saveStatus === 'saving' ? 'Saving…' : 'Not saved yet. Trying again.'} Your Pathway team can read this chat.</p>}
-      <p className="pp-vh" aria-live="polite">{busy ? '' : activeReminder ? `Reminder due: ${activeReminder.title}` : spoken(once(parseOptions(view.latestAiText)?.mainText || view.latestAiText || ''))}</p>
+      <p className="pp-vh" aria-live="polite" data-said={busy || activeReminder ? undefined : spokenLanguage(view.latestAiText)}>{busy ? '' : activeReminder ? `Reminder due: ${activeReminder.title}` : spoken(once(parseOptions(view.latestAiText)?.mainText || view.latestAiText || ''))}</p>
     </div>
   );
 }

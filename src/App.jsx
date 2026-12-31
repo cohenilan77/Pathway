@@ -53,6 +53,7 @@ import { followChoice } from '../lib/planner.js';
 import { CV_OPTION, CV_QUESTION, firstWorkQuestion, isCvQuestion, isOpeningQuestion, nextWorkQuestion, noCvStep, onNoCvPath, openingChoice, openingQuestion, saysNoCv, workField } from '../lib/first-visit.js';
 import { workAnswer } from '../lib/candidate-facts.js';
 import { refusalOf } from './lib/refusal.js';
+import { forgetSaid } from './i18n/chat-language.js';
 import { freeIsUsed, keepUnfinished, NEW_SESSION, readUnfinished } from './lib/new-session.js';
 import NewSessionDialog from './components/NewSessionDialog.jsx';
 import { ANALYSIS_READY_QUESTION } from '../lib/analysis-summary.js';
@@ -1118,6 +1119,7 @@ export default function App() {
         keepalive: true,
       }).catch(() => {});
     }
+    forgetSaid();
     if (auth?.user?.id) sessionStorage.removeItem(`pathway_return_welcome_${auth.user.id}`);
     sessionStorage.removeItem('pathway_admin_secret');
     sessionStorage.setItem('pathway_signed_out', '1');
@@ -1175,6 +1177,7 @@ export default function App() {
     setInsights(null); setEssayReviews({}); setPlanner({}); setNarrative(null); setNarrativeText(null); setNarrativeTextUpdatedAt(null); setNarrativeCoaching(null); setStrategy(null); setUndergrad(null); setReminders([]); setOverride(0);
     // What this browser still holds of the old session: unsent words and running work.
     ['pathway_unsent', 'pathway_ended', 'pathway_assist', `pj_settings_${auth?.user?.id}`].forEach(key => sessionStorage.removeItem(key));
+    forgetSaid();
     // Every screen starts again, with nothing left open in it.
     setSessionsStarted(count => count + 1);
     const status = auth?.token ? await sessionSaver.reset(auth.token, { sessionId: nextSessionId }) : 'saved';

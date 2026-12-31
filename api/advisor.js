@@ -1,3 +1,4 @@
+import { inLanguage } from '../lib/reply-language.js';
 import { allowedPrograms, emptySearches, excludedFrom, honourExclusions } from '../lib/exclusions.js';
 import { asksForPlaces, placesKey } from '../lib/school-places.js';
 import { rememberSearch, searchedBefore, searchedMessage } from '../lib/places-search.js';
@@ -1031,7 +1032,7 @@ const marked = async (req, res) => {
   const send = res.json.bind(res);
   let answer;
   res.json = (body) => { answer = body; return res; };
-  const result = await handler(req, res);
+  const result = await inLanguage(req.body?.language, () => handler(req, res));
   await dropLateWork(req.turnUser, req.body?.conversationId).catch((error) => console.error('[advisor] late work was not cleared:', error.message));
   if (answer === undefined) return result;
   if (requestContext()?.cutOff && answer?.metadata) answer = { ...answer, metadata: { ...answer.metadata, cutOff: true } };

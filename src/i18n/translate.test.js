@@ -138,3 +138,9 @@ test('the "New session" question is in every language', async () => {
     for (const text of Object.values(NEW_SESSION)) assert.ok(translate(text), `${code}: ${text}`);
   }
 });
+
+test('the first step after a plan is opened is known with the sentence that follows it', () => {
+  const said = t(firstPaidMessage('ai_strategy', { degree: 'MBA', postMbaGoal: 'Consulting' }));
+  assert.ok(said);
+  assert.doesNotMatch(said, /assigning|consulting/);
+});

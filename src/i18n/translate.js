@@ -14,6 +14,8 @@ const PACKS = {
   French: () => import('./fr.js'),
   Portuguese: () => import('./pt.js'),
 };
+// English needs no list, but an earlier message may be in another language.
+export const ENGLISH = { code: 'en', words: {} };
 export const hasPack = language => !!PACKS[language];
 
 const ATTRIBUTES = ['aria-label', 'placeholder', 'title'];
@@ -82,8 +84,9 @@ export function translator({ code, words, patterns = [], stop = '.', gap = ' ' }
 }
 
 // Translates what is under `root` now and whatever is drawn there later. The
-// returned function puts the English back.
-export function translatePage(pack, root = document.body) {
+// returned function puts the English back. `rest` speaks for text that is not in
+// the list (chat-language.js).
+export function translatePage(pack, root = document.body, rest = null) {
   const translate = translator(pack);
   const texts = new Map();
   const attributes = new Map();
@@ -91,7 +94,7 @@ export function translatePage(pack, root = document.body) {
   const doText = (node) => {
     if (texts.get(node)?.to === node.nodeValue || !node.parentElement || node.parentElement.closest(LEFT_ALONE)) return;
     const from = node.nodeValue;
-    const to = translate(from);
+    const to = translate(from) ?? rest?.say(from, node.parentElement);
     if (to == null || to === from) { texts.delete(node); return; }
     texts.set(node, { from, to });
     node.nodeValue = to;
@@ -136,6 +139,7 @@ export function translatePage(pack, root = document.body) {
   html.lang = pack.code;
   html.dir = pack.dir || 'ltr';
   doTree(root);
+  rest?.onArrival(() => root.querySelectorAll('[data-said], .pp-you').forEach(doTree));
   observer.observe(root, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRIBUTES });
 
   return () => {

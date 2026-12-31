@@ -62,7 +62,7 @@ export default function ChatShell(props) {
   const { candTab, navItems, isPlanLocked, onNav, currentPlan, name, initials, greeting, title, children, onHelp, onSignOut,
     send, setInput, chat, setChat, profile, setProfile, scores, programs, chosenSchools, cvText, insights, sessionLoading, busy,
     work, setWork, attachCv, stopWork, retryWork, restartWork, essayWork, reviewInChat, stopReview, essayReviews, essays, essayText, essaySchool, selectEssaySchool, startStory, setShowContactModal, setCandTab, planRequest, setPlanRequest, authUser, authToken, planner, language, setLanguage, resetSession } = props;
-  usePageLanguage(language);
+  usePageLanguage(language, { userId: authUser?.id, token: authToken, conversationId: props.sessionId });
   const [drawer, setDrawer] = useState(false);
   const [workRows, setWorkRows] = useState(null); // null: open when the page is inside it
   const [menu, setMenu] = useState(false);
