@@ -361,7 +361,7 @@ export default function AdvisorConversational({
       : showHistory ? Math.max(0, (focusRef.current?.offsetTop || 0) - 12) : 0;
     // The button just pressed is gone. Keep keyboard users at the new question.
     if (!busy && document.activeElement === document.body && visibleChat.length > 1) focusRef.current?.focus({ preventScroll: true });
-  }, [visibleChat.length, busy, showHistory]);
+  }, [visibleChat.length, busy, showHistory, !!result, !!journey?.loading, hasPrograms]);
   // The column's line about the screen beside it sits under the last message.
   useEffect(() => {
     const body = bodyRef.current;
@@ -544,6 +544,14 @@ export default function AdvisorConversational({
   const activeReminder = !busy && endState === 'idle' ? (opened || (!input.trim() ? due.find(item => !setAside.has(item.id)) : null)) : null;
   useEffect(() => { if (openReminderId) setView('chat'); }, [openReminderId]);
   const closeReminder = (id) => { setAside.add(id); setOpenReminderId?.(null); refresh(n => n + 1); };
+  // Writing something else sets a reminder aside, so it never sits under newer
+  // messages. It stays in the bell.
+  const shownReminder = useRef(null);
+  if (activeReminder) shownReminder.current = activeReminder.id;
+  useEffect(() => {
+    if (column && lastMessage?.role === 'user' && shownReminder.current) closeReminder(shownReminder.current);
+    shownReminder.current = null;
+  }, [visibleChat.length]);
   const finishReminder = (item) => {
     setReminders(list => completeReminder(list, item.id));
     setOpenReminderId?.(null);
@@ -666,7 +674,7 @@ export default function AdvisorConversational({
     return (
       <>
         <AdvisorColumn
-          view={{ visibleChat, lastIndex, milestones, markNotes, activeReminder, showNarrativeCTA, showProgramRecovery, showChips, chips, busy, input, cvText, failedTurn, reminderStep, showEndForNow, isUndergrad, category: profile?.category, firstName, resumedQuestion, reminders, now, hasPrograms, isConfirmed, programCount: normalizedPrograms.length, latestAiText, hint, savedAnswers, history, payment, result: journey ? journey.renderResult() : result, firstVisit, waiting: isOpenQuestion(lastMessage) && (!scores || isIntakeQuestion(lastMessage.text)), journey }}
+          view={{ visibleChat, lastIndex, milestones, markNotes, activeReminder, showNarrativeCTA, showProgramRecovery, showChips, chips, busy, input, cvText, failedTurn, reminderStep, showEndForNow, isUndergrad, category: profile?.category, firstName, resumedQuestion, reminders, now, hasPrograms, isConfirmed, programCount: normalizedPrograms.length, listKey: normalizedPrograms.map(program => program.name).join('|'), latestAiText, hint, savedAnswers, history, payment, result: journey ? journey.renderResult() : result, firstVisit, waiting: isOpenQuestion(lastMessage) && (!scores || isIntakeQuestion(lastMessage.text)), journey }}
           on={{ hint: onHint, option: handleInlineOption, reply, send, retry: retryLastTurn, setInput, setReminderStep, setReminders, endChat: handleEndChat, cv: () => setShowCvModal(true), narrative: () => setShowNarrativeModal(true), schools: () => setCandTab('schools'), finishReminder, answerReminder, closeReminder, moveReminder: id => { setReminders(list => moveReminder(list, id, tomorrowMorning())); setOpenReminderId?.(null); } }}
           parts={{ NumberAnswer, ToolStatusLine, programList, schoolCard, openingLine, isAction: option => ACTION_OPTION.test(option), isUnsure: option => UNSURE_OPTION.test(option) }}
           bodyRef={bodyRef}

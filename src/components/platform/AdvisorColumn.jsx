@@ -16,6 +16,7 @@ import { LABELS, onlyFiller, replyIdeas, shortLabel, withoutEmoji } from '../../
 import { UNDERGRAD_LIST_REQUEST } from '../../../lib/next-step.js';
 import WorkCard from '../journey/WorkCard.jsx';
 import UploadCard from '../journey/UploadCard.jsx';
+import { TOP, listPlace, placeCard, resultPlace } from '../../../lib/chat-places.js';
 
 // Sent and matched as they are; shown in plainer words.
 const CONFIRMED = 'I confirm these target schools: ';
@@ -146,14 +147,37 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
 
   const card = view.result && (journey ? view.result : <div className="pp-phone-only">{view.result}</div>);
   const asksSchools = visibleChat.reduce((found, message, index) => (message.role === 'ai' && message.text.includes('Do you want me to recommend') ? index : found), -1);
+  // Every card keeps its place with the message that brought it.
+  const places = useRef({ result: {}, list: {}, payment: {} });
+  const place = (name, key, known) => {
+    places.current[name] = placeCard(places.current[name], { key, known, last: lastIndex, ready: !journey?.loading });
+    return places.current[name].at;
+  };
 
   // The school card stands where the list was saved, or at the end while choosing.
   const list = journey && view.hasPrograms ? schoolCard() : null;
   const savedAt = list && view.isConfirmed ? visibleChat.reduce((found, message, index) => (message.role === 'user' && message.text.startsWith(CONFIRMED) ? index : found), -1) : -1;
 
+  // A student's saved schools have a page of their own.
+  const listShows = !!list && savedAt < 0 && !(view.isUndergrad && view.isConfirmed && !journey?.schoolsHere);
+  // The plan card stands in the plan message; without one it has its own place.
+  const planLast = last?.role === 'ai' && last.text.includes(planText);
+  const resultAt = journey ? place('result', card ? 'result' : '', resultPlace(visibleChat)) : null;
+  const listAt = journey ? place('list', listShows ? view.listKey : '', listPlace(visibleChat)) : null;
+  const paymentAt = journey ? place('payment', view.payment && !planLast ? `${view.payment.key}-${!!view.payment.props.request}` : '', null) : null;
+  const cardsAt = index => (
+    <>
+      {card && resultAt === index && index !== asksSchools && <div className="pj-slot">{card}</div>}
+      {listShows && listAt === index && list}
+      {view.payment && !planLast && paymentAt === index && view.payment}
+    </>
+  );
+
   // After every advisor turn there is one thing to do next towards the goal.
-  const offered = journey && asksSchools >= 0 && !!view.result;
-  const listOpen = journey && view.hasPrograms && !view.isConfirmed;
+  // A card further up has been passed, so its button no longer stands in for it.
+  const offered = journey && asksSchools >= 0 && asksSchools === lastIndex && !!view.result;
+  const listOpen = listShows && !view.isConfirmed && listAt === lastIndex;
+  const payOpen = !!view.payment && (planLast || paymentAt === lastIndex);
   // Only what is on screen counts: a list message is shown shortened.
   const lastShown = last?.role === 'ai' ? (listShown ? shownFromAdvisor(last.text) : last.text) : '';
   const answering = /[?]/.test(lastShown) && (waiting || !!workField(lastShown));
@@ -162,25 +186,25 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
   // The story card has its own buttons.
   const storyLast = !!journey && last?.role === 'ai' && !!journey.storyCard(last);
   const next = journey && !storyLast && !busy && !work && !activeReminder && !view.failedTurn && last?.role === 'ai'
-    && !parseOptions(lastShown) && !answering && !lastIdeas.length && !view.payment && !offered && !listOpen
+    && !parseOptions(lastShown) && !answering && !lastIdeas.length && !payOpen && !offered && !listOpen
     && !view.showNarrativeCTA && !view.showProgramRecovery ? journey.nextAction : null;
 
   return (
     <div className="pp-chat">
       <div className="pp-log" {...(journey?.loading ? { inert: '' } : {})} ref={bodyRef} tabIndex={0} role="region" aria-label="Conversation with your AI advisor">
         {!visibleChat.length && !busy && <p>Ask a question, or add your CV to start.</p>}
+        {journey && cardsAt(TOP)}
         {visibleChat.map((message, index) => {
           const parsed = message.role === 'ai' ? parseOptions(message.text) : null;
           const latest = index === lastIndex;
           // The card carries this question and its two answers itself, so they are said once.
-          if (journey && index === asksSchools) {
-            if (card) return <div className="pj-slot" key={index} data-latest={latest || undefined}>{card}</div>;
-          }
+          const slot = content => <React.Fragment key={index}><div className="pj-slot" data-latest={latest || undefined}>{content}</div>{cardsAt(index)}</React.Fragment>;
+          if (journey && index === asksSchools && card) return slot(card);
           const essay = journey && message.sourceMessageId?.startsWith('essay-') ? journey.essayCard(message) : null;
-          if (essay) return <div className="pj-slot" key={index} data-latest={latest || undefined}>{essay}</div>;
+          if (essay) return slot(essay);
           const story = journey && message.role === 'ai' ? journey.storyCard(message) : null;
-          if (story) return <div className="pj-slot" key={index} data-latest={latest || undefined}>{story}</div>;
-          if (index === savedAt) return <div className="pj-slot" key={index}>{list}</div>;
+          if (story) return slot(story);
+          if (index === savedAt) return slot(list);
           const milestone = view.milestones.find(item => item.anchor === index + 1);
           return (
             <React.Fragment key={index}>
@@ -196,6 +220,7 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
                 )}
               {milestone && <p className="pp-mile">{milestone.text}</p>}
               {view.markNotes.filter(note => note.anchor === index + 1).map(note => <p className="pp-say" key={note.id}>{note.text}</p>)}
+              {journey && cardsAt(index)}
             </React.Fragment>
           );
         })}
@@ -219,10 +244,6 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
         {!activeReminder && view.showProgramRecovery && (
           <div className="pp-acts"><button type="button" disabled={busy} onClick={() => on.send(journey && view.isUndergrad ? UNDERGRAD_LIST_REQUEST : 'Generate my complete school list now. I cannot see any schools in Chat or Analysis.')}>{journey ? 'Show my schools' : 'Generate my school list'}</button></div>
         )}
-        {/* A student's saved schools have a page of their own. */}
-        {savedAt < 0 && !(view.isUndergrad && view.isConfirmed && !journey?.schoolsHere) && list}
-        {/* The plan card stands in the plan message; without one it comes last. */}
-        {journey && view.payment && !visibleChat.some((message, index) => index === lastIndex && message.role === 'ai' && message.text.includes(planText)) && view.payment}
         {!journey && !activeReminder && !hint && view.hasPrograms && !view.isConfirmed && !busy && (
           <div className="pp-acts"><button type="button" onClick={on.schools}>{`Choose from your school list (${view.programCount})`}</button></div>
         )}
@@ -236,7 +257,7 @@ export default function AdvisorColumn({ view, on, parts, bodyRef, inputRef }) {
             {view.chips.map(chip => <button type="button" key={chip.label} onClick={() => (chip.upload ? on.cv() : on.send(chip.msg))}>{chip.label}</button>)}
           </div>
         )}
-        {asksSchools < 0 && card}
+        {!journey && asksSchools < 0 && card}
         {hint && <ScreenHint hint={hint} onAction={on.hint} />}
       </div>
       {journey && <input ref={fileRef} className="pp-vh" type="file" accept=".pdf,.docx,.txt,.rtf" tabIndex={-1} aria-label="Your CV file" onChange={event => { const file = event.target.files[0]; event.target.value = ''; journey.attach(file); }} />}

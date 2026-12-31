@@ -208,7 +208,9 @@ export default function ChatShell(props) {
   const paywall = lastAi?.includes(planText);
   const offer = !sessionLoading && currentPlan === 'free' && (chosenSchools?.length || undergrad) && (paywall || planRequest || askPlan);
   const dates = schoolDates(planner);
-  const payment = !offer ? null
+  // Put off once, it stays put off until it is asked for again.
+  const putOff = !planRequest && !paywall && profile?.paymentDismissed != null && profile.paymentDismissed !== chat.length;
+  const payment = !offer || putOff ? null
     : !planRequest && profile?.paymentDismissed === chat.length
       ? <div className="pj-later"><p className="pp-note">Your work is saved.</p><button type="button" className="pj-link" onClick={openPlan}>See the AI plan</button></div>
       : <PlanRequest key={askPlan} startOpen={askPlan > 0} undergrad={undergrad} schools={chosenSchools || []} mba={String(profile?.degree || '').toUpperCase() === 'MBA'} request={planRequest}
