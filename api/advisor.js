@@ -4,10 +4,11 @@ import { asksForPlaces, placesKey } from '../lib/school-places.js';
 import { rememberSearch, searchedBefore, searchedMessage } from '../lib/places-search.js';
 import { statedPlaces } from '../lib/exclusions.js';
 import { mbaList } from '../lib/catalog/mba-list.js';
+import { FIELD_QUESTION, programList } from '../lib/catalog/program-list.js';
 import { lastAsked, changesList, savedLine, statedWishes, withReadBack } from '../lib/stated-wishes.js';
 import { essayPlacement } from '../lib/essay-drafts.js';
 import { overDailyLimit, requireAiAccess } from '../lib/ai-access.js';
-import { statedExclusions } from '../lib/intake-reading.js';
+import { isNonAnswer, statedExclusions } from '../lib/intake-reading.js';
 import { getUsageSettings } from '../lib/usage.js';
 import chatHandler from './chat.js';
 import { requestContext, traced } from '../lib/ai-call.js';
@@ -610,23 +611,51 @@ async function askBeforeSchoolList(state, message, candidateId) {
   });
 }
 
-// A full-time MBA list comes from the checked data at once, held to what the
-// person asked for. Elsewhere, and for other degrees, the AI still builds it.
+// A graduate list comes from the one school file at once, held to what the person
+// asked for. Only for places the file does not reach does the AI still build it.
+// What the person already said in the chat and the profile does not hold yet, so
+// a list never ignores it or asks for it again. `skipped`: asked, not answered.
+function knownForList(state) {
+  const profile = { ...(state.profile || {}) };
+  const facts = buildCandidateFacts({ cvExtraction: state.profileSources?.fileText || state.cvExtraction || {}, profileSources: state.profileSources || {}, messages: state.messages || [], profile, scores: state.scores || {}, candidateType: profile.category || profile.degree });
+  for (const field of ['targetCountries', 'destination', 'excludedCountries']) if (!profile[field]?.length && facts[field]?.length) profile[field] = facts[field];
+  let skipped = false;
+  const messages = state.messages || [];
+  messages.forEach((item, at) => {
+    if (item?.role === 'user' || !/\b(?:what|which) (?:research )?(?:field|subject)\b/i.test(String(item?.text || '')) || messages[at + 1]?.role !== 'user') return;
+    const answer = String(messages[at + 1].text || '').trim();
+    if (isNonAnswer(answer) || isSchoolListRequest(answer) || isCvText(answer)) skipped = true;
+    else if (!profile.specialism && !profile.researchField && answer.length < 160 && !answer.includes('?')) profile[profile.category === 'Postgraduate / Doctoral' ? 'researchField' : 'specialism'] = answer;
+  });
+  // What would firm up a list built from less than everything.
+  const complete = facts.selectedCandidateType === 'MBA' && (facts.hasStrongProfileBaseline || facts.profileCompleteness?.evidenceCount >= 3);
+  return { profile, skipped, missing: complete ? [] : facts.profileCompleteness?.missingFields || [] };
+}
+
 async function listFromCatalog(state, message, candidateId, request) {
-  if (state.programs?.length || !isSchoolListRequest(message, lastSaid(state.messages))) return null;
-  const profile = state.profile || {};
-  const list = mbaList(profile);
+  // The answer to the one question a list may need first.
+  const answer = !state.programs?.length && !isUndergradProfile(state.profile) && lastSaid(state.messages)?.includes(FIELD_QUESTION) && message.length < 120 && !message.includes('?') ? message.trim() : '';
+  if (state.programs?.length || (!answer && !isSchoolListRequest(message, lastSaid(state.messages)))) return null;
+  const { profile: known, skipped, missing } = knownForList(state);
+  const profile = { ...known, ...(answer && !isNonAnswer(answer) ? { specialism: answer } : {}) };
+  let list = mbaList(profile) || programList(profile);
+  if (list?.ask) {
+    // Asked once: after that the advisor takes over.
+    if (answer || skipped || (state.messages || []).some(item => item?.role !== 'user' && String(item?.text || '').includes(FIELD_QUESTION))) return null;
+    list = { programs: [], message: FIELD_QUESTION };
+  }
   if (!list) return null;
+  const made = list.programs.length ? { listOutdated: false, listProvisional: missing } : {};
   let response = makeAdvisorResponse({
     architecture: 'hybrid', agent: 'AdvisorAgent', raw: list.message,
-    statePatch: { profile: { ...profile, ...(list.programs.length ? { listOutdated: false } : {}) }, ...(list.programs.length ? { programs: list.programs } : {}) },
+    statePatch: { profile: { ...profile, ...made }, ...(list.programs.length ? { programs: list.programs } : {}) },
     metadata: { catalogList: true, finalAgent: 'SchoolCatalog' },
   });
   // Scores are worked out first when there are none yet.
   if (!Object.keys(state.scores || {}).length) {
     const scored = await finalizeKpiResponse(makeAdvisorResponse({ architecture: 'hybrid', agent: 'AdvisorAgent', raw: '', statePatch: { profile } }), state, candidateId);
-    const { scores, strengths, weaknesses, tasks } = scored.statePatch || {};
-    if (scores) response = { ...response, statePatch: { ...response.statePatch, profile: { ...scored.statePatch.profile, listOutdated: false }, scores, strengths, weaknesses, tasks } };
+    const { scores, strengths, weaknesses, tasks, insights } = scored.statePatch || {};
+    if (scores) response = { ...response, statePatch: { ...response.statePatch, profile: { ...scored.statePatch.profile, ...made }, scores, strengths, weaknesses, tasks, insights } };
   }
   await persistStatePatch(candidateId, response, request);
   await Promise.allSettled([

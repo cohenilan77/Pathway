@@ -11,8 +11,11 @@
     "api/essay-review.js": { "maxDuration": 120 },
     "api/assist.js": { "maxDuration": 200 },
     "api/advisor.js": {
-      "maxDuration": 280
+      "maxDuration": 280,
+      "includeFiles": "data/catalog.json"
     },
+    "api/agents/orchestrate.js": { "includeFiles": "data/catalog.json" },
+    "api/summarize.js": { "includeFiles": "data/catalog.json" },
     "api/chat.js": {
       "maxDuration": 280
     },

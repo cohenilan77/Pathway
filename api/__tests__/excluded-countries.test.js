@@ -4,10 +4,12 @@ import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createManagedUser, createSessionToken, deleteUser, getUserData, setUserData } from '../../lib/db.js';
 import { diffSession, mergeSession } from '../../lib/session-merge.js';
+import { FIELD_QUESTION } from '../../lib/catalog/program-list.js';
+import { placeOf } from '../../lib/exclusions.js';
 
 // Stand-in AI that ignores the exclusion and lists US schools. Nothing leaves
 // the machine.
-const school = (name, location) => ({ name, location, tier: 'possible', fit: 60, programGroup: 'MPP', studyFormat: 'full-time', durationYears: 2 });
+const school = (name, location) => ({ name, location, tier: 'possible', fit: 60, programGroup: 'MSc', studyFormat: 'full-time', durationYears: 2 });
 const US = [['Harvard Business School', 'Cambridge, MA'], ['Wharton', 'Philadelphia, PA'], ['Stanford GSB', 'Stanford, CA'], ['Chicago Booth', 'Chicago, IL'], ['Kellogg', 'Evanston, Illinois'], ['Columbia Business School', 'New York, NY, USA'], ['MIT Sloan', 'Cambridge, Massachusetts, United States']].map(([n, l]) => school(n, l));
 const ELSEWHERE = [['INSEAD', 'Fontainebleau, France / Singapore'], ['London Business School', 'London, UK'], ['IE Business School', 'Madrid, Spain'], ['IESE', 'Barcelona'], ['HEC Paris', 'Jouy-en-Josas, France'], ['Rotman', 'Toronto, ON'], ['IMD', 'Lausanne, Switzerland'], ['SDA Bocconi', 'Milan, Italy'], ['CEIBS', 'Shanghai, China']].map(([n, l]) => school(n, l));
 const UNPLACED = school('Somewhere School', '');
@@ -29,14 +31,15 @@ process.env.ANTHROPIC_API_KEY = 'test-placeholder';
 const { default: advisor } = await import('../advisor.js');
 
 const WHERE = 'Where do you want to study? → USA | UK | Europe | Open to anywhere';
-const base = { category: 'Graduate', degree: 'MPP', postMbaGoal: 'Product or tech', workYears: 6, gpa: 3.6, gmat: 700, academic: 'GPA 3.6', currentRole: 'Product manager', leadershipEvidence: ['Led a team of 8'], achievementsImpact: ['Grew revenue 30%'], careerProgression: ['Analyst to manager'], schoolChoice: 'recommendations' };
+const base = { category: 'Graduate', degree: 'MSc', postMbaGoal: 'Product or tech', workYears: 6, gpa: 3.6, gmat: 700, academic: 'GPA 3.6', currentRole: 'Product manager', leadershipEvidence: ['Led a team of 8'], achievementsImpact: ['Grew revenue 30%'], careerProgression: ['Analyst to manager'], schoolChoice: 'recommendations' };
 const scores = { overall: 70, gpa: 70, gmat: 70, professional: 70, leadership: 70 };
 
 async function candidate(t, profile = base) {
   const user = await createManagedUser({ name: 'Where Person', email: `where-${Date.now()}-${Math.random().toString(36).slice(2)}@example.test`, password: 'password123', plan: 'ai', allowUnassigned: true });
   t.after(() => deleteUser(user.id));
   await setUserData(user.id, { profile, scores });
-  const messages = [];
+  // No subject was given when asked, so these lists come from the model.
+  const messages = profile.specialism ? [] : [{ role: 'ai', text: FIELD_QUESTION }, { role: 'user', text: 'Skip' }];
   const say = async (message, after) => {
     if (after) messages.push({ role: 'ai', text: after });
     messages.push({ role: 'user', text: message });
@@ -75,6 +78,16 @@ test('"anywhere but the US" holds whatever the model lists', async (t) => {
   assert.equal(lifted.saved.profile.destination, 'Global');
   const again = await say('Recommend schools for me');
   assert.ok(inTheUS(again.saved.programs.map((item) => item.name)).length > 0);
+});
+
+test('a list from the school file holds an exclusion too, with no model call', async (t) => {
+  const { say } = await candidate(t, { ...base, degree: 'MPP', specialism: 'Public policy' });
+  await say('Anywhere but the US', WHERE);
+  prompts = [];
+  const { saved } = await say('Recommend schools for me');
+  assert.ok(saved.programs.length >= 6);
+  assert.ok(saved.programs.every((item) => placeOf(item, ['USA']) === 'outside'), JSON.stringify(saved.programs.map((item) => item.location)));
+  assert.ok(!prompts.some((prompt) => prompt.includes('EXCLUDED COUNTRIES')));
 });
 
 test('too few schools outside the excluded country is said plainly', async (t) => {

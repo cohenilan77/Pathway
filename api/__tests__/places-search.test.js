@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { createManagedUser, createSessionToken, deleteUser, getUserData, setUserData, updateManagedUser } from '../../lib/db.js';
 import { listForPlaces } from '../../lib/school-places.js';
 
-// Stand-in AI whose new list has no school in the UK either.
+// Stand-in AI whose new list has no school in Canada either.
 let calls = 0;
 const found = Array.from({ length: 10 }, (_, i) => ({ name: `New School ${i}`, tier: 'possible', fit: 70, location: 'Boston, USA', programGroup: 'MPP' }));
 const ai = createServer((req, res) => {
@@ -22,11 +22,12 @@ process.env.ANTHROPIC_API_KEY = 'test-placeholder';
 const { default: advisor } = await import('../advisor.js');
 
 const programs = Array.from({ length: 10 }, (_, i) => ({ name: `School ${i}`, tier: 'possible', fit: 70, location: 'New York, USA', programGroup: 'MPP' }));
-const profile = { category: 'Graduate', degree: 'MPP', destination: 'UK', targetGeography: 'UK', postMbaGoal: 'Consulting', workYears: 5, currentRole: 'Product manager' };
+// Canada: not in the school file, so the advisor searches.
+const profile = { category: 'Graduate', degree: 'MPP', destination: 'Canada', targetGeography: 'Canada', postMbaGoal: 'Consulting', workYears: 5, currentRole: 'Product manager' };
 const cvText = `Here is my CV/background:
 Product manager at Northwind Payments since 2020. Led a team of 6 and grew monthly volume by 40%.
 BSc Economics, University of Leeds, 2019. GPA 3.6/4.0. GMAT 710.
-My goal after the MBA is consulting. I want to study in the UK. My manager will recommend me.`;
+My goal after the MBA is consulting. I want to study in Canada. My manager will recommend me.`;
 const scores = { academic: 70, professional: 70, testScore: 70, overall: 70 };
 
 async function person(t, plan) {
@@ -38,7 +39,7 @@ async function person(t, plan) {
 }
 
 async function search(token, state) {
-  const message = listForPlaces(['UK']);
+  const message = listForPlaces(['Canada']);
   let out;
   const res = { setHeader() {}, status() { return this; }, json(value) { out = value; return this; } };
   await advisor({ method: 'POST', headers: { authorization: `Bearer ${token}` }, query: {}, body: {
@@ -61,7 +62,7 @@ for (const plan of [null, 'ai']) {
     for (const list of [stored.programs, programs]) {
       await setUserData(user.id, { ...stored, programs: list });
       const again = await search(token, { profile: stored.profile, programs: list, scores });
-      assert.match(again.raw, /already searched for schools in the UK/i);
+      assert.match(again.raw, /already searched for schools in Canada/i);
     }
     assert.equal(calls, 0);
   });

@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { createManagedUser, createSessionToken, deleteUser, getUserData, setUserData } from '../../lib/db.js';
 import { PROFILE_QUESTIONS } from '../../lib/profile-questions.js';
 import { analysisSummary } from '../../lib/analysis-summary.js';
+import { FIELD_QUESTION } from '../../lib/catalog/program-list.js';
 
 // Stand-in AI: a school list for a request for one, a question otherwise.
 const rows = ['Cambridge PhD Computational Biology', 'Oxford DPhil Biochemistry', 'Imperial College PhD Bioinformatics', 'UCL PhD Structural Biology', 'Edinburgh PhD Informatics', 'Manchester PhD Biological Sciences']
@@ -52,8 +53,11 @@ const doctoral = [['Research field — what field or specialization will your Ph
 
 test('a PhD candidate who asks for schools gets the list, marked provisional, and a result', async (t) => {
   const { body, saved } = await ask(t, 'PhD', 'Postgraduate / Doctoral', doctoral);
-  assert.equal(body.statePatch?.programs?.length, 6, body.message);
-  assert.equal(saved.programs?.length, 6);
+  assert.ok(body.statePatch?.programs?.length >= 6, body.message);
+  // The field and the country they gave are used, and not asked for again.
+  assert.ok(saved.programs.every(item => item.location.endsWith('UK') && item.programGroup === 'PhD'));
+  assert.ok(saved.programs.some(item => /biolog/i.test(item.program)), JSON.stringify(saved.programs.map(item => item.program)));
+  assert.equal(saved.profile.researchField, 'Computational biology');
   assert.ok(analysisSummary({ scores: saved.scores, profile: saved.profile, cvText: cv, chat: saved.chat }), 'there is a result card');
   assert.ok(saved.profile.listProvisional?.length, 'it says what would firm the list up');
   assert.doesNotMatch(body.message, /Build my school list now/);
@@ -61,7 +65,8 @@ test('a PhD candidate who asks for schools gets the list, marked provisional, an
 
 test('another master’s candidate gets the list too', async (t) => {
   const { body } = await ask(t, 'MSc Data Science', 'Graduate', [['What do you want to do right after the program?', 'Data science'], ['Where do you want to study?', 'UK']]);
-  assert.equal(body.statePatch?.programs?.length, 6, body.message);
+  assert.ok(body.statePatch?.programs?.length >= 6, body.message);
+  assert.ok(body.statePatch.programs.every(item => item.location.endsWith('UK') && /data/i.test(item.program)));
 });
 
 test('the last research question ends in a result card', async (t) => {
@@ -91,4 +96,17 @@ test('a list asked for before the research questions gets the first of them, not
   const { body } = await ask(t, 'PhD', 'Postgraduate / Doctoral', []);
   assert.doesNotMatch(body.message, /Build my school list now|did not finish/);
   assert.match(body.message, /What field/i);
+});
+
+test('a subject that was never given is asked for once, and the answer makes the list', async (t) => {
+  const { body, saved } = await ask(t, 'MSc', 'Graduate', [['Where do you want to study?', 'UK']]);
+  assert.equal(body.message, FIELD_QUESTION);
+  assert.equal(saved.programs?.length || 0, 0);
+  const { body: next } = await ask(t, 'MSc', 'Graduate', [['Where do you want to study?', 'UK'], ['Should I recommend schools?', 'Recommend my portfolio'], [FIELD_QUESTION, 'Robotics']]);
+  assert.ok(next.statePatch.programs.length >= 6);
+  assert.ok(next.statePatch.programs.some(item => /robot/i.test(item.program)));
+  calls = 0;
+  const { body: skipped } = await ask(t, 'MSc', 'Graduate', [['Where do you want to study?', 'UK'], ['Should I recommend schools?', 'Recommend my portfolio'], [FIELD_QUESTION, 'Not sure yet']]);
+  assert.notEqual(skipped.message, FIELD_QUESTION);
+  assert.ok(calls > 0);
 });

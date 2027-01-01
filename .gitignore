@@ -4,3 +4,4 @@ dist/
 .claude/
 .data/
 .vercel/
+.catalog-cache/
