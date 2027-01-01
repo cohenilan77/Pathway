@@ -94,9 +94,9 @@ const fixedNow = new Date('2026-01-01T00:00:00Z');
 {
   const names = CANDIDATE_KPI_SCHEMAS.MBA.kpis.map(([, label]) => label);
   assert.deepEqual(names, [
-    'Professional Experience', 'Leadership', 'Academic', 'Testing',
-    'Career Progression', 'Achievements / Impact',
-    'Recommenders', 'International Exposure', 'Community / Extracurricular',
+    'Academic', 'Testing', 'Professional Experience', 'Recommenders',
+    'Leadership', 'Achievements / Impact', 'Career Progression',
+    'International Exposure', 'Community / Extracurricular',
   ]);
   // Essays and goals come after the schools are chosen, never into the match.
   assert.ok(!names.some(name => /narrative|why mba|goal/i.test(name)));
