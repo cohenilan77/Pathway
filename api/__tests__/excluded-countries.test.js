@@ -7,7 +7,7 @@ import { diffSession, mergeSession } from '../../lib/session-merge.js';
 
 // Stand-in AI that ignores the exclusion and lists US schools. Nothing leaves
 // the machine.
-const school = (name, location) => ({ name, location, tier: 'possible', fit: 60, programGroup: 'MBA', studyFormat: 'full-time', durationYears: 2 });
+const school = (name, location) => ({ name, location, tier: 'possible', fit: 60, programGroup: 'MPP', studyFormat: 'full-time', durationYears: 2 });
 const US = [['Harvard Business School', 'Cambridge, MA'], ['Wharton', 'Philadelphia, PA'], ['Stanford GSB', 'Stanford, CA'], ['Chicago Booth', 'Chicago, IL'], ['Kellogg', 'Evanston, Illinois'], ['Columbia Business School', 'New York, NY, USA'], ['MIT Sloan', 'Cambridge, Massachusetts, United States']].map(([n, l]) => school(n, l));
 const ELSEWHERE = [['INSEAD', 'Fontainebleau, France / Singapore'], ['London Business School', 'London, UK'], ['IE Business School', 'Madrid, Spain'], ['IESE', 'Barcelona'], ['HEC Paris', 'Jouy-en-Josas, France'], ['Rotman', 'Toronto, ON'], ['IMD', 'Lausanne, Switzerland'], ['SDA Bocconi', 'Milan, Italy'], ['CEIBS', 'Shanghai, China']].map(([n, l]) => school(n, l));
 const UNPLACED = school('Somewhere School', '');
@@ -29,7 +29,7 @@ process.env.ANTHROPIC_API_KEY = 'test-placeholder';
 const { default: advisor } = await import('../advisor.js');
 
 const WHERE = 'Where do you want to study? → USA | UK | Europe | Open to anywhere';
-const base = { category: 'Graduate', degree: 'MBA', postMbaGoal: 'Product or tech', workYears: 6, gpa: 3.6, gmat: 700, academic: 'GPA 3.6', currentRole: 'Product manager', leadershipEvidence: ['Led a team of 8'], achievementsImpact: ['Grew revenue 30%'], careerProgression: ['Analyst to manager'], schoolChoice: 'recommendations' };
+const base = { category: 'Graduate', degree: 'MPP', postMbaGoal: 'Product or tech', workYears: 6, gpa: 3.6, gmat: 700, academic: 'GPA 3.6', currentRole: 'Product manager', leadershipEvidence: ['Led a team of 8'], achievementsImpact: ['Grew revenue 30%'], careerProgression: ['Analyst to manager'], schoolChoice: 'recommendations' };
 const scores = { overall: 70, gpa: 70, gmat: 70, professional: 70, leadership: 70 };
 
 async function candidate(t, profile = base) {

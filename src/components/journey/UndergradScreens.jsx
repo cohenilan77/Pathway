@@ -50,8 +50,8 @@ function TaskRow({ task, now, onToggle }) {
   );
 }
 
-function Level({ profile, chosenSchools }) {
-  const level = levelSummary({ profile, chosenSchools });
+function Level({ profile, chosenSchools, programs }) {
+  const level = levelSummary({ profile, chosenSchools, programs });
   return (
     <section className="pj-ug-next" data-colour="sky">
       <h2>Where you stand</h2>
@@ -94,7 +94,7 @@ function Plan(props) {
 
   return (
     <>
-      {grade >= 10 && <Level profile={profile} chosenSchools={chosenSchools} />}
+      {grade >= 10 && <Level profile={profile} chosenSchools={chosenSchools} programs={programs} />}
       {next && next.id !== 'task' && (
         <section className="pj-ug-next" data-colour="lilac">
           <span>Next</span>

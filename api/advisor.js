@@ -3,7 +3,8 @@ import { allowedPrograms, emptySearches, excludedFrom, honourExclusions } from '
 import { asksForPlaces, placesKey } from '../lib/school-places.js';
 import { rememberSearch, searchedBefore, searchedMessage } from '../lib/places-search.js';
 import { statedPlaces } from '../lib/exclusions.js';
-import { lastAsked, movesPlaces, savedLine, statedWishes, withReadBack } from '../lib/stated-wishes.js';
+import { mbaList } from '../lib/catalog/mba-list.js';
+import { lastAsked, changesList, savedLine, statedWishes, withReadBack } from '../lib/stated-wishes.js';
 import { essayPlacement } from '../lib/essay-drafts.js';
 import { overDailyLimit, requireAiAccess } from '../lib/ai-access.js';
 import { statedExclusions } from '../lib/intake-reading.js';
@@ -293,7 +294,7 @@ async function finalizeKpiResponse(response, candidateState, candidateId, { scor
   // Where, how long and how much, kept and read back even when something else was asked.
   const wishes = isCvText(latestUserText) ? null : statedWishes(latestUserText, candidateState?.profile, lastAiText);
   if (wishes) {
-    if (candidateState?.programs?.length && movesPlaces(wishes, candidateState.profile)) persistedProfile.listOutdated = true;
+    if (candidateState?.programs?.length && changesList(wishes, candidateState.profile)) persistedProfile.listOutdated = true;
     Object.assign(persistedProfile, wishes.patch);
   }
   const readBack = [savedLine(wishes), correction && gapField(lastAiText) ? GOAL_SAVED : ''].filter(Boolean).map(line => `${line} `).join('');
@@ -526,7 +527,7 @@ const rebuildsList = (state, message) => !!(state?.programs?.length
   && ((state.profile?.listOutdated && wantsNewList(message)) || asksForPlaces(message, state.programs, state.profile)));
 const forTurn = (state, message) => (rebuildsList(state, message) ? { ...state, programs: [] } : state);
 const LIMIT_NO_SEARCH = 'You have reached your usage limit for this period, so I cannot search for schools again now. Your list is unchanged.';
-const LIMIT_KEEPS_LIST = 'You have reached your usage limit for this period, so I cannot build a new school list now. Your earlier list was made before you changed your countries.';
+const LIMIT_KEEPS_LIST = 'You have reached your usage limit for this period, so I cannot build a new school list now. Your earlier list was made before you changed what you want.';
 
 // `conversationId` is the session the turn belongs to. A turn from a session
 // that "New session" has since replaced is answered but not saved.
@@ -607,6 +608,32 @@ async function askBeforeSchoolList(state, message, candidateId) {
     architecture: 'hybrid', agent: 'AdvisorAgent', raw: question,
     statePatch: check.statePatch, metadata: check.metadata,
   });
+}
+
+// A full-time MBA list comes from the checked data at once, held to what the
+// person asked for. Elsewhere, and for other degrees, the AI still builds it.
+async function listFromCatalog(state, message, candidateId, request) {
+  if (state.programs?.length || !isSchoolListRequest(message, lastSaid(state.messages))) return null;
+  const profile = state.profile || {};
+  const list = mbaList(profile);
+  if (!list) return null;
+  let response = makeAdvisorResponse({
+    architecture: 'hybrid', agent: 'AdvisorAgent', raw: list.message,
+    statePatch: { profile: { ...profile, ...(list.programs.length ? { listOutdated: false } : {}) }, ...(list.programs.length ? { programs: list.programs } : {}) },
+    metadata: { catalogList: true, finalAgent: 'SchoolCatalog' },
+  });
+  // Scores are worked out first when there are none yet.
+  if (!Object.keys(state.scores || {}).length) {
+    const scored = await finalizeKpiResponse(makeAdvisorResponse({ architecture: 'hybrid', agent: 'AdvisorAgent', raw: '', statePatch: { profile } }), state, candidateId);
+    const { scores, strengths, weaknesses, tasks } = scored.statePatch || {};
+    if (scores) response = { ...response, statePatch: { ...response.statePatch, profile: { ...scored.statePatch.profile, listOutdated: false }, scores, strengths, weaknesses, tasks } };
+  }
+  await persistStatePatch(candidateId, response, request);
+  await Promise.allSettled([
+    appendMessage(candidateId, { senderId: candidateId, senderRole: 'candidate', channel: 'advisor', text: message }),
+    appendMessage(candidateId, { senderId: 'ai', senderRole: 'ai', text: response.message }),
+  ]);
+  return response;
 }
 
 // The questions after a CV need no AI call: the answer is read directly, and the
@@ -880,6 +907,8 @@ async function handler(req, res) {
       await persistStatePatch(candidateId, question, req.body);
       return res.status(200).json(question);
     }
+    const listed = body.payload?.searchScholarships !== true && await listFromCatalog(effectiveState, message, candidateId, req.body);
+    if (listed) return res.status(200).json(listed);
     const result = await coordinator.execute({
       candidateId: candidateId || 'anonymous', message, action: body.action, payload: body.payload,
       conversationHistory: body.messages || [], candidateState: effectiveState,

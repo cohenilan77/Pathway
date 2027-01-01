@@ -6,7 +6,7 @@ import { listForPlaces } from '../../lib/school-places.js';
 
 // Stand-in AI whose new list has no school in the UK either.
 let calls = 0;
-const found = Array.from({ length: 10 }, (_, i) => ({ name: `New School ${i}`, tier: 'possible', fit: 70, location: 'Boston, USA', programGroup: 'MBA' }));
+const found = Array.from({ length: 10 }, (_, i) => ({ name: `New School ${i}`, tier: 'possible', fit: 70, location: 'Boston, USA', programGroup: 'MPP' }));
 const ai = createServer((req, res) => {
   req.resume();
   req.on('end', () => {
@@ -21,8 +21,8 @@ process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${ai.address().port}`;
 process.env.ANTHROPIC_API_KEY = 'test-placeholder';
 const { default: advisor } = await import('../advisor.js');
 
-const programs = Array.from({ length: 10 }, (_, i) => ({ name: `School ${i}`, tier: 'possible', fit: 70, location: 'New York, USA', programGroup: 'MBA' }));
-const profile = { category: 'Graduate', degree: 'MBA', destination: 'UK', targetGeography: 'UK', postMbaGoal: 'Consulting', workYears: 5, currentRole: 'Product manager' };
+const programs = Array.from({ length: 10 }, (_, i) => ({ name: `School ${i}`, tier: 'possible', fit: 70, location: 'New York, USA', programGroup: 'MPP' }));
+const profile = { category: 'Graduate', degree: 'MPP', destination: 'UK', targetGeography: 'UK', postMbaGoal: 'Consulting', workYears: 5, currentRole: 'Product manager' };
 const cvText = `Here is my CV/background:
 Product manager at Northwind Payments since 2020. Led a team of 6 and grew monthly volume by 40%.
 BSc Economics, University of Leeds, 2019. GPA 3.6/4.0. GMAT 710.

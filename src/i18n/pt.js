@@ -2,6 +2,7 @@
 // cards, Progress and bell. The other screens are in pt-pages.js.
 import { patterns as pagePatterns, schoolYear, words as pageWords } from './pt-pages.js';
 import { pt as wishes } from './wishes.js';
+import { pt as catalog } from './catalog.js';
 
 const MONTHS = { January: 'janeiro', February: 'fevereiro', March: 'março', April: 'abril', May: 'maio', June: 'junho', July: 'julho', August: 'agosto', September: 'setembro', October: 'outubro', November: 'novembro', December: 'dezembro',
   Jan: 'jan', Feb: 'fev', Mar: 'mar', Apr: 'abr', Jun: 'jun', Jul: 'jul', Aug: 'ago', Sep: 'set', Sept: 'set', Oct: 'out', Nov: 'nov', Dec: 'dez',
@@ -193,4 +194,4 @@ const patterns = [
   [/^([^:]{2,30}): (.+)\. Change in chat$/, (t, what, value) => `${t(what)}: ${t(value)}. Mudar no chat`],
 ];
 
-export default { code: 'pt', words: { ...wishes.words, ...pageWords, ...words }, patterns: [...wishes.patterns, ...patterns, ...pagePatterns] };
+export default { code: 'pt', words: { ...catalog.words, ...wishes.words, ...pageWords, ...words }, patterns: [...catalog.patterns, ...wishes.patterns, ...patterns, ...pagePatterns] };

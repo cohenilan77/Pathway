@@ -2,6 +2,7 @@
 // Progress and bell. The other screens are in he-pages.js.
 import { n, pre, patterns as pagePatterns, words as pageWords } from './he-pages.js';
 import { he as wishes } from './wishes.js';
+import { he as catalog } from './catalog.js';
 
 const MONTHS = { January: 'ינואר', February: 'פברואר', March: 'מרץ', April: 'אפריל', May: 'מאי', June: 'יוני', July: 'יולי', August: 'אוגוסט', September: 'ספטמבר', October: 'אוקטובר', November: 'נובמבר', December: 'דצמבר',
   Jan: 'ינו\'', Feb: 'פבר\'', Mar: 'מרץ', Apr: 'אפר\'', Jun: 'יוני', Jul: 'יולי', Aug: 'אוג\'', Sep: 'ספט\'', Sept: 'ספט\'', Oct: 'אוק\'', Nov: 'נוב\'', Dec: 'דצמ\'',
@@ -191,4 +192,4 @@ const patterns = [
   [/^([^:]{2,30}): (.+)\. Change in chat$/, (t, what, value) => `${t(what)}: ${t(value)}. לשנות בצ'אט`],
 ];
 
-export default { code: 'he', dir: 'rtl', words: { ...wishes.words, ...pageWords, ...words }, patterns: [...wishes.patterns, ...patterns, ...pagePatterns] };
+export default { code: 'he', dir: 'rtl', words: { ...catalog.words, ...wishes.words, ...pageWords, ...words }, patterns: [...catalog.patterns, ...wishes.patterns, ...patterns, ...pagePatterns] };

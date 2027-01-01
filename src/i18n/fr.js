@@ -2,6 +2,7 @@
 // Progress and bell. The other screens are in fr-pages.js.
 import { patterns as pagePatterns, words as pageWords } from './fr-pages.js';
 import { fr as wishes } from './wishes.js';
+import { fr as catalog } from './catalog.js';
 
 const MONTHS = { January: 'janvier', February: 'février', March: 'mars', April: 'avril', May: 'mai', June: 'juin', July: 'juillet', August: 'août', September: 'septembre', October: 'octobre', November: 'novembre', December: 'décembre',
   Jan: 'janv.', Feb: 'févr.', Mar: 'mars', Apr: 'avr.', Jun: 'juin', Jul: 'juil.', Aug: 'août', Sep: 'sept.', Sept: 'sept.', Oct: 'oct.', Nov: 'nov.', Dec: 'déc.',
@@ -207,4 +208,4 @@ const spacedPatterns = all => all.map(([pattern, write]) => [pattern, (...found)
   return said == null ? said : spaced(said);
 }]);
 
-export default { code: 'fr', words: spacedWords({ ...wishes.words, ...pageWords, ...words }), patterns: spacedPatterns([...wishes.patterns, ...patterns, ...pagePatterns]) };
+export default { code: 'fr', words: spacedWords({ ...catalog.words, ...wishes.words, ...pageWords, ...words }), patterns: spacedPatterns([...catalog.patterns, ...wishes.patterns, ...patterns, ...pagePatterns]) };

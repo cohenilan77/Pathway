@@ -94,7 +94,7 @@ export default function SchoolsScreen({ programs, chosenSchools, setChosenSchool
 
   const outdated = profile?.listOutdated && normalized.length > 0 && (
     <div className="pp-notice" role="status">
-      <p>This list was made before you changed your countries.</p>
+      <p>This list was made before you changed what you want.</p>
       <button type="button" className="pp-btn pp-primary" disabled={busy} onClick={onRebuild}>Build a new list</button>
     </div>
   );

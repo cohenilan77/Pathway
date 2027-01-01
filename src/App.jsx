@@ -45,7 +45,7 @@ import { isIntakeQuestion, isRequestText, isSchoolListRequest, wantsNewList } fr
 import { excludedFrom, exclusionChange, exclusionReply, keepReply, removalQuestion } from '../lib/exclusions.js';
 import { asksForPlaces } from '../lib/school-places.js';
 import { statedExclusions } from '../lib/intake-reading.js';
-import { LIMIT_FIELDS, movesPlaces, savedLine, statedWishes } from '../lib/stated-wishes.js';
+import { LIMIT_FIELDS, changesList, savedLine, statedWishes } from '../lib/stated-wishes.js';
 import { isSent, reminderForDate, schoolDates, withPlanner } from '../lib/planner.js';
 import { filesPlaceFor, guidesGraduates, JOURNEY_V2, PLATFORM_SHELL, usesBubbles, usesNewJourney, usesPlatformShell } from './lib/platformShell.js';
 import { goalContext, goalState } from '../lib/goal.js';
@@ -82,7 +82,7 @@ if (typeof window !== 'undefined') watchLogin(window);
 const LIST_YES = /^(?:(?:yes|yeah|yep|sure|ok(?:ay)?|please(?: do)?|go ahead|go for it|do it|(?:please )?try again|retry)(?:[\s,.!]+|$))+$/i;
 const LIST_WAITING_PROMPT = 'Your free school list is ready to build. Should I start it now? → Recommend my portfolio | I have schools in mind | See plans';
 const NAME_SCHOOLS_PROMPT = 'Which schools do you have in mind? → Recommend my portfolio';
-const OUTDATED_FREE_LIST_REPLY = 'Your free plan includes one school list, and the one you have was made before you changed your countries. A new list needs a paid plan. → See plans';
+const OUTDATED_FREE_LIST_REPLY = 'Your free plan includes one school list, and the one you have was made before you changed what you want. A new list needs a paid plan. → See plans';
 const PROGRAM_LIST_RECOVERY = /\b(?:show(?: me)? (?:the )?(?:programs?|schools?|school list|university list|list)|show\s+now|sho\s+wnow|list\s+(?:of\s+)?s?hc?ools?|where (?:is|are) (?:the )?(?:programs?|school list|university list|list)|i (?:do not|don't|cannot|can't) see (?:the )?(?:programs?|schools?|list|matches)|stop asking.*show)\b/i;
 
 const WELCOME_MESSAGE = {
@@ -1277,7 +1277,7 @@ export default function App() {
     // Where, how long and how much are kept at once too, whoever answers.
     const wishes = profile && !cvTurn && !correcting && !isCvSubmissionMessage(raw_t) ? statedWishes(raw_t, currentProfile, lastSaid) : null;
     if (wishes) {
-      const kept = { ...wishes.patch, ...(programs?.length && movesPlaces(wishes, currentProfile) ? { listOutdated: true } : {}) };
+      const kept = { ...wishes.patch, ...(programs?.length && changesList(wishes, currentProfile) ? { listOutdated: true } : {}) };
       currentProfile = { ...currentProfile, ...kept };
       setProfile(prev => ({ ...(prev || {}), ...kept }));
     }
@@ -1433,7 +1433,7 @@ export default function App() {
       setPrograms(normalizedExisting);
       setChat(prev => [...prev,
         { role: 'user', channel: 'web', text: raw_t },
-        { role: 'ai', channel: 'web', text: `Here’s your list again. ${currentProfile?.listOutdated ? 'It was made before you changed your countries. ' : ''}You can review and select schools directly below.` },
+        { role: 'ai', channel: 'web', text: `Here’s your list again. ${currentProfile?.listOutdated ? 'It was made before you changed what you want. ' : ''}You can review and select schools directly below.` },
       ]);
       setInput('');
       // Only undergraduates have a Schools tab; for everyone else it is blank.

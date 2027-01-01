@@ -1,7 +1,7 @@
 // The school list inside the chat: a short list by level, what each fit rests
 // on, one save button, and afterwards the chosen schools with their dates.
 import React, { Fragment, useMemo, useState } from 'react';
-import { APPROXIMATE_SOURCE, firmerWith, schoolRows, sharedReasons, shortNames, startingRows, visibleSchools, workOnLine } from '../../../lib/platform-view.js';
+import { APPROXIMATE_SOURCE, firmerWith, schoolRows, sharedReasons, shortNames, firstRows, startingRows, visibleSchools, workOnLine } from '../../../lib/platform-view.js';
 import { excludedFrom, listMissesPlaces, placeOf, placesWithout, statedPlaces } from '../../../lib/exclusions.js';
 import { listForPlaces, placesKey, placesLabel } from '../../../lib/school-places.js';
 import { MIN_GENERATED_PROGRAMS } from '../../../lib/program-validation.js';
@@ -12,18 +12,24 @@ import { OkIcon } from '../platform/icons.jsx';
 import { undergradGradeNumber } from '../../../lib/undergrad-profile.js';
 import { SCHOOL_COLOURS } from '../../../lib/school-progress.js';
 import { LEVEL_CAVEAT } from '../../../lib/level.js';
+import { CATALOG_TAG } from '../../../lib/study-limits.js';
 
 // The internal match figure stays for ordering. This switch shows it again.
 const SHOW_FIT = import.meta.env?.VITE_SHOW_FIT === 'true';
 
 const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-function Why({ row }) {
+function Why({ row, early }) {
   const source = row.admitRate != null && row.admitRateSource;
   return (
     <div className="pj-why-body">
       {row.helps.length > 0 && <p><b>Helps</b>{row.helps.join('. ')}</p>}
       {row.holds.length > 0 && <p><b>To work on</b>{row.holds.join('. ')}</p>}
+      {row.facts.length > 0 && <ul className="pj-facts">{row.facts.map(text => <li key={text}>{text}</li>)}</ul>}
+      {row.costLine && <p>{row.costLine}</p>}
+      {row.costLine && !early && row.reason && <p>{row.reason}</p>}
+      {row.costLine && !early && row.admitRate >= 15 && <p>{`Admits about ${row.admitRate}%`}</p>}
+      {row.page && <p className="pj-source"><a href={row.page} target="_blank" rel="noreferrer">See the source</a></p>}
       {row.explanation && <p dir="auto">{row.explanation}</p>}
       {row.money && <p dir="auto"><b>Money</b>{row.money}</p>}
       {source && <p className="pj-source">{source === APPROXIMATE_SOURCE ? source : `Admit rate from ${typeof source === 'string' ? source : source.name || 'the school'}`}</p>}
@@ -61,7 +67,8 @@ export default function SchoolListCard({ programs, chosenSchools, profile, essay
   // The list for school students is fixed, so searching it again finds nothing new.
   const fixed = profile?.category === 'Undergraduate';
   const without = missed ? [] : placesWithout(visible.programs, profile);
-  const unsorted = (visible.programs.length > 0 && [profile?.studyBudget && 'cost', profile?.programYears && 'length'].filter(Boolean).join(' or ')) || '';
+  const fromData = visible.programs.some(program => program.sourceTag === CATALOG_TAG);
+  const unsorted = (!fromData && visible.programs.length > 0 && [profile?.studyBudget && 'cost', profile?.programYears && 'length'].filter(Boolean).join(' or ')) || '';
   // The server runs the search again once per list, so a used one is not offered.
   const searched = places.length > 0 && profile?.placesSearched === placesKey(programs, places);
   const choosing = !confirmed || !!editing;
@@ -92,7 +99,9 @@ export default function SchoolListCard({ programs, chosenSchools, profile, essay
           : at(item) === 'unknown' ? 'Location not confirmed' : '';
     const level = item.reason && (choosing || !item.tierLabel ? item.reason : `${item.tierLabel} · ${item.reason}`);
     const rate = item.admitRate == null ? 'Admit rate not confirmed' : item.admitRate >= 15 && `Admits about ${item.admitRate}%`;
-    const meta = early ? [] : [SHOW_FIT && item.fit != null && `Fit ${item.fit}`, level, item.reason && rate,
+    const price = item.costLine && choosing && (/not known/.test(item.costLine) ? 'Cost not known yet' : item.costLine.split(/ for the whole| with housing|\. /)[0]);
+    const reason1 = choosing && item.facts.find(text => !/^(?:Above your|Tuition alone|Length not|Starts in)/.test(text));
+    const meta = item.costLine && choosing ? [item.place, reason1, price, item.overBudget && 'Only works with aid', !early && item.tier && item.tierLabel].filter(Boolean) : early ? [reason1].filter(Boolean) : [reason1, SHOW_FIT && item.fit != null && `Fit ${item.fit}`, level, item.reason && !item.costLine && rate,
       !choosing && item.draftWords > 0 && `Essay ${count(item.draftWords, 'word')}`].filter(Boolean);
     return (
       <li key={item.name} data-on={(choosing && on) || undefined} data-colour={choosing && on ? SCHOOL_COLOURS[selected.indexOf(item.name) % SCHOOL_COLOURS.length] : undefined}>
@@ -112,29 +121,29 @@ export default function SchoolListCard({ programs, chosenSchools, profile, essay
               </div>
             )}
         </div>
-        {expanded && <Why row={item} />}
+        {expanded && <Why row={item} early={early} />}
       </li>
     );
   };
 
   // Levels in the order their best school comes, each with its rows.
-  const levels = shown => (early ? [''] : [...new Set(shown.map(item => item.tierLabel || ''))]).map(label => (
+  const levels = shown => (early || fromData ? [''] : [...new Set(shown.map(item => item.tierLabel || ''))]).map(label => (
     <div key={label || 'none'} className="pj-level">
       {label && <h3>{label}</h3>}
-      <ul>{shown.filter(item => early || (item.tierLabel || '') === label).map(row)}</ul>
+      <ul>{shown.filter(item => early || fromData || (item.tierLabel || '') === label).map(row)}</ul>
     </div>
   ));
 
-  const short6 = startingRows(listed);
+  const short6 = fromData ? firstRows(listed, (item, place) => placeOf({ name: item.name, location: item.place }, [place]) === 'inside', places) : startingRows(listed);
   const hiddenPicks = listed.filter(item => selected.includes(item.name) && !short6.includes(item));
   const shown = all ? listed : listed.filter(item => short6.includes(item) || hiddenPicks.includes(item));
-  const tooFew = visible.programs.length > 0 && visible.programs.length < MIN_GENERATED_PROGRAMS;
+  const tooFew = !fromData && visible.programs.length > 0 && visible.programs.length < MIN_GENERATED_PROGRAMS;
 
   return (
     <section className="pj-schools pj-list" data-editing={!!editing || undefined} aria-label={choosing ? (early ? 'Schools to explore' : 'Schools to start with') : 'Your schools'}>
       <h2>{choosing ? (early ? 'Schools to explore' : 'Schools to start with') : 'Your schools'}</h2>
       {profile?.listOutdated && (
-        <p className="pj-flag" role="status">This list was made before you changed your countries. <button type="button" className="pj-link" disabled={busy} onClick={() => onAsk('Regenerate my school list')}>Build a new list</button></p>
+        <p className="pj-flag" role="status">This list was made before you changed what you want. <button type="button" className="pj-link" disabled={busy} onClick={() => onAsk('Regenerate my school list')}>Build a new list</button></p>
       )}
       {firmer.length > 0 && <p className="pj-flag"><span>A first list. Add this to make it better:</span>{firmer.map((item, index) => <Fragment key={item}>{index ? ', ' : ' '}<span>{item}</span></Fragment>)}</p>}
       {choosing && visible.hidden > 0 && <p className="pj-flag">{`${count(visible.hidden, 'school')} in a country you ruled out ${visible.hidden === 1 ? 'is' : 'are'} not shown.`}</p>}
@@ -154,6 +163,7 @@ export default function SchoolListCard({ programs, chosenSchools, profile, essay
         <div className="pj-common"><p><b>Still to work on for most:</b> {workOnLine(holds)}</p></div>
       )}
 
+      {choosing && fromData && !early && <p className="pj-caveat">Best matches first. Tap a school for more.</p>}
       {choosing ? levels(shown) : <ul>{mine.map(row)}</ul>}
       {choosing && listed.length > short6.length && (
         <button type="button" className="pj-link" aria-expanded={all} onClick={() => setAll(value => !value)}>{all ? 'Show fewer' : `See all ${listed.length}`}</button>

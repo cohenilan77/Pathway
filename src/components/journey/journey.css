@@ -395,3 +395,5 @@ html:not([lang^="en"]) .pj-side li button { gap:10px; }
 .pj:not(.pjb) :is(.pj-career li, .pj-cvfix) { display:grid; gap:8px; border:1px solid var(--line); border-radius:16px; padding:16px 20px; background:#fff; }
 .pj:not(.pjb) .pj-paste { display:grid; gap:8px; } .pj:not(.pjb) .pj-paste textarea { width:100%; border:1px solid var(--edge); border-radius:12px; padding:10px 12px; font:inherit; font-size:16px; }
 .pj-career .pj-quiet-text > span + span::before { content:' · '; }
+.pj-facts { margin:0; padding-inline-start:18px; list-style:disc; } .pj-facts li { display:list-item; padding:0; margin:0 0 4px; border:0; background:none; box-shadow:none; }
+.pj-facts + p { margin-top:6px; }
