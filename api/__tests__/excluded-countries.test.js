@@ -34,10 +34,10 @@ const WHERE = 'Where do you want to study? → USA | UK | Europe | Open to anywh
 const base = { category: 'Graduate', degree: 'MSc', postMbaGoal: 'Product or tech', workYears: 6, gpa: 3.6, gmat: 700, academic: 'GPA 3.6', currentRole: 'Product manager', leadershipEvidence: ['Led a team of 8'], achievementsImpact: ['Grew revenue 30%'], careerProgression: ['Analyst to manager'], schoolChoice: 'recommendations' };
 const scores = { overall: 70, gpa: 70, gmat: 70, professional: 70, leadership: 70 };
 
-async function candidate(t, profile = base) {
+async function candidate(t, profile = base, programs) {
   const user = await createManagedUser({ name: 'Where Person', email: `where-${Date.now()}-${Math.random().toString(36).slice(2)}@example.test`, password: 'password123', plan: 'ai', allowUnassigned: true });
   t.after(() => deleteUser(user.id));
-  await setUserData(user.id, { profile, scores });
+  await setUserData(user.id, { profile, scores, ...(programs ? { programs } : {}) });
   // No subject was given when asked, so these lists come from the model.
   const messages = profile.specialism ? [] : [{ role: 'ai', text: FIELD_QUESTION }, { role: 'user', text: 'Skip' }];
   const say = async (message, after) => {
@@ -161,4 +161,25 @@ test('after exclusions change, a request for a new list builds one', async (t) =
   assert.ok(prompts.length, 'the model was asked for a list');
   assert.ok(rebuilt.saved.programs.every((item) => item.name.endsWith(' two')), JSON.stringify(rebuilt.saved.programs.map((item) => item.name)));
   assert.equal(rebuilt.saved.profile.listOutdated, false);
+});
+
+test('an earlier list is made again from the school file when a new one is asked for', async (t) => {
+  const earlier = US.slice(0, 6);
+  const undergrad = { category: 'Undergraduate', degree: 'Undergraduate', grade: '12', gpa: 3.3, satScore: 1250, intendedMajor: 'Business', countries: ['USA'] };
+  for (const profile of [{ ...base, degree: 'MPP', specialism: 'Public policy' }, undergrad]) {
+    const { say } = await candidate(t, profile, earlier);
+    prompts = [];
+    const { saved } = await say('Build a new list');
+    assert.ok(saved.programs.length >= 6, profile.category);
+    assert.ok(saved.programs.every((item) => item.sourceTag === 'school_catalog'), profile.category);
+    assert.equal(prompts.length, 0);
+  }
+});
+
+test('what was added to a profile since counts in the new list', async (t) => {
+  const undergrad = { category: 'Undergraduate', degree: 'Undergraduate', grade: '12', gpa: 3.3, satScore: 1250, intendedMajor: 'Business', countries: ['USA'] };
+  const names = async (profile) => (await (await candidate(t, profile, US.slice(0, 6))).say('Build a new list')).saved.programs.map((item) => item.name);
+  const before = await names(undergrad);
+  const after = await names({ ...undergrad, courseDifficulty: 'The hardest classes', activities: ['Robotics, 3 years', 'Debate, 2 years'], strongestActivity: 'Robotics, 3 years', leadership: 'Founder of the robotics club', serviceAwards: 'National science award' });
+  assert.notDeepEqual(after, before);
 });

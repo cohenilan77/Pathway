@@ -41,7 +41,7 @@ import { normalizeUndergradAdvisorOutput } from '../lib/undergrad/advisor-output
 import { normalizeReminders } from '../lib/reminders.js';
 import { ensureUndergradState, completeTask } from '../lib/undergrad/store.js';
 import { syncRoadmap } from '../lib/undergrad/agents/roadmap-agent.js';
-import { isIntakeQuestion, isRequestText, isSchoolListRequest, wantsNewList } from '../lib/candidate-facts.js';
+import { isIntakeQuestion, isRequestText, isSchoolListRequest, asksForNewList, wantsNewList } from '../lib/candidate-facts.js';
 import { excludedFrom, exclusionChange, exclusionReply, keepReply, removalQuestion } from '../lib/exclusions.js';
 import { asksForPlaces } from '../lib/school-places.js';
 import { statedExclusions } from '../lib/intake-reading.js';
@@ -1370,7 +1370,9 @@ export default function App() {
     const isProgramRecovery = PROGRAM_LIST_RECOVERY.test(raw_t);
     const hasSavedPrograms = hasValidProgramList(programs);
     // A new list asked for after the countries changed is built again.
-    const rebuild = !cvTurn && !!currentProfile?.listOutdated && hasSavedPrograms && wantsNewList(raw_t);
+    // So is one asked for in so many words, for anyone whose plan covers it.
+    const rebuild = !cvTurn && hasSavedPrograms && ((!!currentProfile?.listOutdated && wantsNewList(raw_t))
+      || (asksForNewList(raw_t) && (plan !== 'free' || profile?.category === 'Undergraduate')));
     // A school student's list is made without AI, so it is free to make again.
     if (rebuild && plan === 'free' && profile?.category !== 'Undergraduate') {
       setChat(prev => [...prev, { role: 'user', channel: 'web', text: raw_t }, { role: 'ai', channel: 'web', text: OUTDATED_FREE_LIST_REPLY }]);

@@ -39,7 +39,7 @@ import { GOAL_SAVED, firstWorkQuestion, nextWorkQuestion, noCvStep, onNoCvPath, 
 import { DEFERRED } from '../lib/deferred.js';
 import { freeAnalysisUsed, freeTrialBlock, hasPlan, journeyOn, noteFreeResult } from '../lib/plans.js';
 import { recordUsage } from '../lib/usage.js';
-import { buildCandidateFacts, buildComplementaryQuestion, isCvText, isKnown, gapField, isIntakeQuestion, isIntakeDetour, goalCorrection, askAgain, isAskingSomething, timesAsked, isAdvanceRequest, isSchoolListRequest, wantsNewList, stripStructuredBlocks, workAnswer } from '../lib/candidate-facts.js';
+import { buildCandidateFacts, buildComplementaryQuestion, isCvText, isKnown, gapField, isIntakeQuestion, isIntakeDetour, goalCorrection, askAgain, isAskingSomething, timesAsked, isAdvanceRequest, isSchoolListRequest, wantsNewList, asksForNewList, stripStructuredBlocks, workAnswer } from '../lib/candidate-facts.js';
 import { mergeCandidateState, shouldRequestProfileUpload } from '../lib/candidate-state.js';
 import { LANGUAGES } from '../src/constants.js';
 import { responseAttemptsScoring, keepChosenType, keptType } from '../lib/onboarding.js';
@@ -523,9 +523,10 @@ function settleSchoolList(response, state, message) {
 
 // A list made before the countries changed, or with no school where the candidate
 // wants to study, cannot answer a request for a new one, so the turn is run as if
-// there were none. It stays saved until replaced.
+// there were none. So is one asked for anew in so many words. It stays saved
+// until replaced.
 const rebuildsList = (state, message) => !!(state?.programs?.length
-  && ((state.profile?.listOutdated && wantsNewList(message)) || asksForPlaces(message, state.programs, state.profile)));
+  && ((state.profile?.listOutdated && wantsNewList(message)) || asksForNewList(message) || asksForPlaces(message, state.programs, state.profile)));
 const forTurn = (state, message) => (rebuildsList(state, message) ? { ...state, programs: [] } : state);
 const LIMIT_NO_SEARCH = 'You have reached your usage limit for this period, so I cannot search for schools again now. Your list is unchanged.';
 const LIMIT_KEEPS_LIST = 'You have reached your usage limit for this period, so I cannot build a new school list now. Your earlier list was made before you changed what you want.';

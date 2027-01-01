@@ -64,6 +64,8 @@ test('Undergraduate scores.overall populates from a partial profile, without nee
       intendedMajor: 'Computer Science',
       gpa: 3.8,
       activities: ['Robotics club'],
+      // The score question is asked once before a first list.
+      testAnswer: 'Not yet',
       // Deliberately missing: curriculum, pathwayType, geography/countries,
       // universityStyle, testing — undergradBaseline.ready requires ALL of
       // these too, so this profile alone would never have cleared the old gate.
