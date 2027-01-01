@@ -278,3 +278,17 @@ body:has(.pjb) .pp-toast { top:84px !important; bottom:auto !important; border-r
 .pjb .pj-career > ul + h2 { margin-top:26px; }
 .pjb .pj-career > .pj-also { gap:0; } .pjb .pj-career > .pj-also > li:nth-child(n) { background:none; border-radius:0; padding:12px 8px; gap:2px; border-bottom:1px solid var(--line, #dcdce3); }
 .pjb .pj-also .pj-link { min-height:0; padding:0; justify-self:start; text-align:start; }
+
+/* Dates that cannot wait: one line, the rest opens under it */
+.pj-dates { flex:none; margin:10px 0 0; border-radius:26px; background:#ffe3ea; color:#4a0d20; font-size:14px; line-height:20px; }
+.pj-dates summary { display:flex; align-items:center; gap:12px; min-height:48px; padding:8px 18px 8px 8px; cursor:pointer; list-style:none; border-radius:26px; }
+.pj-dates summary::-webkit-details-marker { display:none; }
+.pj-dates summary:focus-visible { outline:3px solid #17161f; outline-offset:2px; }
+.pj-dates b { flex:none; padding:6px 12px; border-radius:99px; background:#b3123f; color:#fff; font-size:13px; line-height:18px; white-space:nowrap; }
+.pj-dates summary > span, .pj-dates-row > span { flex:1; min-width:0; }
+.pj-dates i { font-style:normal; font-weight:700; }
+.pj-dates em { flex:none; font-style:normal; font-weight:700; }
+.pj-dates p { margin:0; padding:0 18px 12px; }
+.pj-dates .pj-dates-row { display:flex; align-items:center; gap:12px; padding:0 18px 8px 8px; }
+.pj-dates a { display:inline-block; padding:4px 0; color:inherit; font-weight:700; text-decoration:underline; text-underline-offset:3px; }
+.pj-dash > .pj-dates { margin:0; grid-column:1 / -1; }

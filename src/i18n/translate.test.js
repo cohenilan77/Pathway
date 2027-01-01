@@ -144,3 +144,21 @@ test('the first step after a plan is opened is known with the sentence that foll
   assert.ok(said);
   assert.doesNotMatch(said, /assigning|consulting/);
 });
+
+test('what is said about places, limits and dates is in every language', async () => {
+  const { deadlineAlerts } = await import('../../lib/deadlines.js');
+  const { savedLine, statedWishes, wishesReply } = await import('../../lib/stated-wishes.js');
+  const { GOAL_SAVED } = await import('../../lib/first-visit.js');
+  const wishes = statedWishes('Europe, one year program, under 90,000 euros, starting September 2027', { category: 'Graduate' });
+  const alerts = [[2027, 0, 1], [2027, 1, 10]].flatMap(date => [{ category: 'Undergraduate', grade: '12', countries: ['UK', 'Netherlands', 'USA'] }, { category: 'Graduate', degree: 'MBA' }]
+    .flatMap(profile => deadlineAlerts({ profile, programs: [{ name: 'Cambridge Judge' }] }, new Date(...date).getTime())));
+  const said = [...alerts.flatMap(item => [item.title, item.note]), '1 day left', '12 days left', savedLine(wishes), wishesReply(wishes, {}, { hasList: true }).split(' → ')[0], GOAL_SAVED,
+    'No schools in the UK or the Netherlands on this list yet.', 'None of the suggested schools is in the UK or the Netherlands.', 'Not checked by cost or length yet. Look at each school’s own page.'].filter(Boolean);
+  for (const language of ['es', 'he', 'ar', 'zh', 'fr', 'pt']) {
+    const say = translator((await import(`./${language}.js`)).default);
+    for (const text of said) {
+      assert.notEqual(say(text), null, `${language}: ${text}`);
+      assert.doesNotMatch(say(text), /\b(?:the|year|or|start in|Netherlands)\b/, `${language}: ${text}`);
+    }
+  }
+});

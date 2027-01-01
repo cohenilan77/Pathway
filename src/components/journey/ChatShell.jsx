@@ -17,6 +17,7 @@ import WorkCard from './WorkCard.jsx';
 import SchoolBubbles from './SchoolBubbles.jsx';
 import SchoolPanel from './SchoolPanel.jsx';
 import DashboardScreen from './DashboardScreen.jsx';
+import DeadlineCard from './DeadlineCard.jsx';
 import { BUBBLES } from '../../lib/platformShell.js';
 import { bubbleNames as shortBubbles, schoolBubbles } from '../../../lib/school-progress.js';
 import { answerNote, essayNotes, withDone, isDecline } from '../../../lib/essay-notes.js';
@@ -569,13 +570,14 @@ export default function ChatShell(props) {
                 )}
               </div>
             )}
+            {!sessionLoading && <DeadlineCard profile={profile} planner={planner} chosenSchools={props.chosenSchools} programs={props.programs} names={bubbleNames} />}
             <ErrorBoundary resetKey={candTab}>
               <Advisor {...props} column journey={journey} payment={payment} savedAnswers={savedAnswers} history={pastText}
                 actions={{ 'Upload my CV': () => document.querySelector('.pj input[type=file]')?.click(), ...careerActions }} firstVisit={!!profile?.firstVisit && !scores} />
             </ErrorBoundary>
           </main>
         ) : <main className="pj-screen"><EssaySheetContext.Provider value={openEssays}><JourneyContext.Provider value={{ goal, take, colours: Object.fromEntries(bubbles.map(item => [item.school, item.colour])), names: bubbleNames }}>{BUBBLES && candTab === 'dashboard'
-          ? <ErrorBoundary resetKey={candTab}><DashboardScreen goal={goal} take={take} onChat={() => go('advisor')} profile={profile} scores={scores} schools={bubbles} names={bubbleNames} onSchool={openSchool} lines={cvLines} applications={looking ? applications(planner) : []} onApplication={app => { setCandTab('advisor'); assist.show('app', app.at); }} /></ErrorBoundary>
+          ? <ErrorBoundary resetKey={candTab}><DashboardScreen dates={<DeadlineCard open profile={profile} planner={planner} chosenSchools={props.chosenSchools} programs={props.programs} names={bubbleNames} />} goal={goal} take={take} onChat={() => go('advisor')} profile={profile} scores={scores} schools={bubbles} names={bubbleNames} onSchool={openSchool} lines={cvLines} applications={looking ? applications(planner) : []} onApplication={app => { setCandTab('advisor'); assist.show('app', app.at); }} /></ErrorBoundary>
           : children}</JourneyContext.Provider></EssaySheetContext.Provider></main>}
         {panelItem && !sheet && (
           <SchoolPanel profile={profile} item={panelItem} name={bubbleNames[panelItem.school]} fileName={props.cvFile?.name} locked={locked} planner={planner} savePlanner={props.savePlanner}

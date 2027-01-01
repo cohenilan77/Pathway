@@ -12,6 +12,7 @@ import { dropLateWork } from '../../lib/clear-session.js';
 import { normalizeUndergradAdvisorOutput } from '../../lib/undergrad/advisor-output.js';
 import { isUndergradProfile, recomputeUndergradScores } from '../../lib/undergrad/recompute-scores.js';
 import { inLanguage, knownLanguage } from '../../lib/reply-language.js';
+import { lastAsked, statedWishes, withReadBack } from '../../lib/stated-wishes.js';
 import { publicMessage } from '../../lib/user-error.js';
 
 // Only the profile facts this turn changed, so an older page never puts its own back.
@@ -130,6 +131,11 @@ async function handler(req, res) {
 
     const excluded = excludedFrom(extra?.profile);
     const settled = honourExclusions({ raw: response.result?.text || '', statePatch }, { excluded, message: message || '' });
+
+    // What was understood is read back, so it can be corrected.
+    const said = message || '';
+    const earlier = conversationHistory.at(-1)?.text === said ? conversationHistory.slice(0, -1) : conversationHistory;
+    if (!isCvText(said)) settled.raw = withReadBack(settled.raw, statedWishes(said, extra?.profile, lastAsked(earlier)));
 
     await noteFreeResult(user, { ...req.body, profile: mergedProfile }, settled)
       .catch(error => console.error('[agents/orchestrate] free use was not noted:', error.message));

@@ -3,6 +3,7 @@ import { allowedPrograms, emptySearches, excludedFrom, honourExclusions } from '
 import { asksForPlaces, placesKey } from '../lib/school-places.js';
 import { rememberSearch, searchedBefore, searchedMessage } from '../lib/places-search.js';
 import { statedPlaces } from '../lib/exclusions.js';
+import { lastAsked, movesPlaces, savedLine, statedWishes, withReadBack } from '../lib/stated-wishes.js';
 import { essayPlacement } from '../lib/essay-drafts.js';
 import { overDailyLimit, requireAiAccess } from '../lib/ai-access.js';
 import { statedExclusions } from '../lib/intake-reading.js';
@@ -32,7 +33,7 @@ import { correctionReply } from '../lib/story-correction.js';
 import { fixedReply } from '../lib/fixed-turns.js';
 import { correctionBody } from '../lib/story-card.js';
 import { FILE_READ, PROFILE_QUESTIONS } from '../lib/profile-questions.js';
-import { firstWorkQuestion, nextWorkQuestion, noCvStep, onNoCvPath, workField } from '../lib/first-visit.js';
+import { GOAL_SAVED, firstWorkQuestion, nextWorkQuestion, noCvStep, onNoCvPath, workField } from '../lib/first-visit.js';
 import { DEFERRED } from '../lib/deferred.js';
 import { freeAnalysisUsed, freeTrialBlock, hasPlan, journeyOn, noteFreeResult } from '../lib/plans.js';
 import { recordUsage } from '../lib/usage.js';
@@ -289,8 +290,15 @@ async function finalizeKpiResponse(response, candidateState, candidateId, { scor
   // A request or a correction repeats the question as it was; an unclear reply
   // gets the choices to tap.
   const repeated = correction || isAskingSomething(latestUserText) ? lastAiText?.split('\n').pop() : null;
+  // Where, how long and how much, kept and read back even when something else was asked.
+  const wishes = isCvText(latestUserText) ? null : statedWishes(latestUserText, candidateState?.profile, lastAiText);
+  if (wishes) {
+    if (candidateState?.programs?.length && movesPlaces(wishes, candidateState.profile)) persistedProfile.listOutdated = true;
+    Object.assign(persistedProfile, wishes.patch);
+  }
+  const readBack = [savedLine(wishes), correction && gapField(lastAiText) ? GOAL_SAVED : ''].filter(Boolean).map(line => `${line} `).join('');
   const nextQuestion = askedBack ? repeated || askAgain(lastAiText, latestUserText) : buildComplementaryQuestion(candidateFacts);
-  const matchingQuestion = nextQuestion && `${isCvText(latestUserText) && gapNext ? `${FILE_READ} ` : ''}${answerFirst(modelRaw, latestUserText, askedBack || latestUserText.includes('?'))}${nextQuestion}`;
+  const matchingQuestion = nextQuestion && `${readBack}${isCvText(latestUserText) && gapNext ? `${FILE_READ} ` : ''}${answerFirst(modelRaw, latestUserText, askedBack || latestUserText.includes('?'))}${nextQuestion}`;
 
   // A source-backed profile gets at most one matching-critical follow-up. Mark
   // those exact fields as asked in the persisted profile so they cannot reopen
@@ -340,7 +348,7 @@ async function finalizeKpiResponse(response, candidateState, candidateId, { scor
     }
     const blocks = `<PROFILE>${JSON.stringify(persistedProfile)}</PROFILE><SCORES>${JSON.stringify(nextStatePatch.scores)}</SCORES><STRENGTHS>${JSON.stringify(nextStatePatch.strengths || [])}</STRENGTHS><WEAKNESSES>${JSON.stringify(nextStatePatch.weaknesses || [])}</WEAKNESSES><TASKS>${JSON.stringify(nextStatePatch.tasks || [])}</TASKS>`;
     const existingRaw = stripStructuredBlocks(finalized?.raw || '', ['PROFILE', 'SCORES', 'STRENGTHS', 'WEAKNESSES', 'TASKS']);
-    const analysisMessage = answerFirst(modelRaw, latestUserText, latestUserText.includes('?') && !schoolRequest) + (isExploring(persistedProfile) ? EXPLORE_READY_MESSAGE : ANALYSIS_READY_QUESTION);
+    const analysisMessage = readBack + answerFirst(modelRaw, latestUserText, latestUserText.includes('?') && !schoolRequest) + (isExploring(persistedProfile) ? EXPLORE_READY_MESSAGE : ANALYSIS_READY_QUESTION);
     if (!schoolRequest) delete nextStatePatch.programs;
     finalized = {
       ...finalized,
@@ -1038,6 +1046,14 @@ const marked = async (req, res) => {
   if (requestContext()?.cutOff && answer?.metadata) answer = { ...answer, metadata: { ...answer.metadata, cutOff: true } };
   if ((res.statusCode || 200) < 300) {
     await noteFreeResult(req.aiUser, req.body, answer).catch((error) => console.error('[advisor] free use was not noted:', error.message));
+  }
+  // Whoever wrote the reply, what was understood is read back so it can be corrected.
+  if ((res.statusCode || 200) < 300 && req.body?.action === 'candidate_message') {
+    const turns = req.body.messages || [];
+    const at = turns.map((item) => item?.role).lastIndexOf('user');
+    const said = req.body.message || turns[at]?.text || '';
+    const wishes = isCvText(said) ? null : statedWishes(said, req.body.candidateState?.profile, lastAsked(turns.slice(0, Math.max(at, 0))));
+    if (wishes && answer?.message) answer = { ...answer, message: withReadBack(answer.message, wishes), ...(answer.raw ? { raw: withReadBack(answer.raw, wishes) } : {}) };
   }
   const requestId = req.headers?.['x-request-id'];
   if (req.turnUser && requestId && (res.statusCode || 200) < 300 && req.body?.action === 'candidate_message') {

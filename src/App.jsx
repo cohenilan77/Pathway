@@ -45,6 +45,7 @@ import { isIntakeQuestion, isRequestText, isSchoolListRequest, wantsNewList } fr
 import { excludedFrom, exclusionChange, exclusionReply, keepReply, removalQuestion } from '../lib/exclusions.js';
 import { asksForPlaces } from '../lib/school-places.js';
 import { statedExclusions } from '../lib/intake-reading.js';
+import { LIMIT_FIELDS, movesPlaces, savedLine, statedWishes } from '../lib/stated-wishes.js';
 import { isSent, reminderForDate, schoolDates, withPlanner } from '../lib/planner.js';
 import { filesPlaceFor, guidesGraduates, JOURNEY_V2, PLATFORM_SHELL, usesBubbles, usesNewJourney, usesPlatformShell } from './lib/platformShell.js';
 import { goalContext, goalState } from '../lib/goal.js';
@@ -1234,7 +1235,7 @@ export default function App() {
     // Ruling a country out, or letting one back, is saved at once, also when the
     // reply never reaches the advisor. A list made before it is out of date.
     const exclusion = profile && !isCvSubmissionMessage(raw_t) ? exclusionChange(raw_t, profile) : null;
-    const currentProfile = exclusion
+    let currentProfile = exclusion
       ? { ...profile, ...exclusion, ...(programs?.length ? { listOutdated: true } : {}) }
       : profile;
     if (exclusion) setProfile(currentProfile);
@@ -1273,6 +1274,14 @@ export default function App() {
         return;
       }
     }
+    // Where, how long and how much are kept at once too, whoever answers.
+    const wishes = profile && !cvTurn && !correcting && !isCvSubmissionMessage(raw_t) ? statedWishes(raw_t, currentProfile, lastSaid) : null;
+    if (wishes) {
+      const kept = { ...wishes.patch, ...(programs?.length && movesPlaces(wishes, currentProfile) ? { listOutdated: true } : {}) };
+      currentProfile = { ...currentProfile, ...kept };
+      setProfile(prev => ({ ...(prev || {}), ...kept }));
+    }
+    const readBack = wishes ? `${savedLine(wishes)} ` : '';
     // A possible removal that is not plain gets one short question first.
     if (!correcting && profile && !exclusion && !isCvSubmissionMessage(raw_t) && !isIntakeQuestion(lastSaid)) {
       const reply = keepReply(raw_t, lastSaid) || removalQuestion(raw_t, excludedFrom(profile));
@@ -1295,7 +1304,7 @@ export default function App() {
     if (!correcting && !cvTurn && guided && onNoCvPath({ profile, scores, cvText }) && !isSchoolListRequest(raw_t, lastSaid)) {
       // The fixed questions decide what is asked here, never the model.
       const step = noCvStep(raw_t, chat, profile);
-      if (step.reply) { answerLocally(step.reply, step.patch); return; }
+      if (step.reply) { answerLocally(`${readBack}${step.reply}`, step.patch); return; }
       workPatch = step.patch;
       setProfile(prev => ({ ...(prev || {}), ...workPatch }));
     } else if (!correcting && !cvTurn && guided && profile?.firstVisit && workField(lastSaid) && !raw_t.includes('?')) {
@@ -1362,7 +1371,8 @@ export default function App() {
     const hasSavedPrograms = hasValidProgramList(programs);
     // A new list asked for after the countries changed is built again.
     const rebuild = !cvTurn && !!currentProfile?.listOutdated && hasSavedPrograms && wantsNewList(raw_t);
-    if (rebuild && plan === 'free') {
+    // A school student's list is made without AI, so it is free to make again.
+    if (rebuild && plan === 'free' && profile?.category !== 'Undergraduate') {
       setChat(prev => [...prev, { role: 'user', channel: 'web', text: raw_t }, { role: 'ai', channel: 'web', text: OUTDATED_FREE_LIST_REPLY }]);
       setInput('');
       setWork(null);
@@ -1703,6 +1713,10 @@ export default function App() {
         if (parsed.profile && excludedCountries) parsed.profile = { ...parsed.profile, excludedCountries };
         const listOutdated = typedPatch.profile?.listOutdated ?? requestProfile?.listOutdated;
         if (parsed.profile && listOutdated !== undefined) parsed.profile = { ...parsed.profile, listOutdated };
+        // What was asked for stays when a model's PROFILE block leaves it out.
+        if (parsed.profile) {
+          for (const field of [...LIMIT_FIELDS, 'countries']) if (parsed.profile[field] == null && requestProfile?.[field] != null) parsed.profile = { ...parsed.profile, [field]: requestProfile[field] };
+        }
         const category = parsed.profile?.category || requestProfile?.category;
         const isUndergrad = category === 'Undergraduate';
         if (isUndergrad && candTab === 'advisor') setCandTab('studentProfile');

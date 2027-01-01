@@ -21,7 +21,7 @@ function partsOf(profile, scores) {
   return getCandidateKpiDisplayItems(scores, profile).map(({ key, label, value }) => ({ key, label: PART_NAMES[key] || label, value: number(value) }));
 }
 
-export default function DashboardScreen({ goal, take, onChat, profile, scores, schools = [], names = {}, onSchool, applications = [], onApplication, lines }) {
+export default function DashboardScreen({ goal, take, onChat, profile, scores, schools = [], names = {}, onSchool, applications = [], onApplication, lines, dates }) {
   if (!goal) return null;
   const started = !!profile?.category;
   const overall = number(scores?.overall);
@@ -29,6 +29,7 @@ export default function DashboardScreen({ goal, take, onChat, profile, scores, s
   const { action } = goal;
   return (
     <div className="pj-page pj-dash">
+      {dates}
       <section className="pj-dash-next" data-colour="pink" aria-label="Your next step">
         <p>{goal.title}</p>
         <h2>{started && action ? action.title : started ? 'You are on track' : 'Tell us what you are applying for'}</h2>

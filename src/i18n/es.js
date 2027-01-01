@@ -1,6 +1,7 @@
 // Spanish. This file has the Advisor screen: menu, goal line, chat, cards,
 // Progress and bell. The other screens are in es-pages.js.
 import { patterns as pagePatterns, words as pageWords } from './es-pages.js';
+import { es as wishes } from './wishes.js';
 
 const MONTHS = { January: 'enero', February: 'febrero', March: 'marzo', April: 'abril', May: 'mayo', June: 'junio', July: 'julio', August: 'agosto', September: 'septiembre', October: 'octubre', November: 'noviembre', December: 'diciembre',
   Jan: 'ene', Feb: 'feb', Mar: 'mar', Apr: 'abr', Jun: 'jun', Jul: 'jul', Aug: 'ago', Sep: 'sep', Sept: 'sep', Oct: 'oct', Nov: 'nov', Dec: 'dic',
@@ -188,4 +189,4 @@ const patterns = [
   [/^([^:]{2,30}): (.+)\. Change in chat$/, (t, what, value) => `${t(what)}: ${t(value)}. Cambiar en el chat`],
 ];
 
-export default { code: 'es', words: { ...pageWords, ...words }, patterns: [...patterns, ...pagePatterns] };
+export default { code: 'es', words: { ...wishes.words, ...pageWords, ...words }, patterns: [...wishes.patterns, ...patterns, ...pagePatterns] };

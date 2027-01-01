@@ -1,6 +1,7 @@
 // Arabic. This file has the Advisor screen: menu, goal line, chat, cards,
 // Progress and bell. The other screens are in ar-pages.js.
 import { n, patterns as pagePatterns, to, words as pageWords } from './ar-pages.js';
+import { ar as wishes } from './wishes.js';
 
 const MONTHS = { January: 'يناير', February: 'فبراير', March: 'مارس', April: 'أبريل', May: 'مايو', June: 'يونيو', July: 'يوليو', August: 'أغسطس', September: 'سبتمبر', October: 'أكتوبر', November: 'نوفمبر', December: 'ديسمبر',
   Jan: 'يناير', Feb: 'فبراير', Mar: 'مارس', Apr: 'أبريل', Jun: 'يونيو', Jul: 'يوليو', Aug: 'أغسطس', Sep: 'سبتمبر', Sept: 'سبتمبر', Oct: 'أكتوبر', Nov: 'نوفمبر', Dec: 'ديسمبر',
@@ -221,4 +222,4 @@ const patterns = [
   [/^([^:]{2,30}): (.+)\. Change in chat$/, (t, what, value) => `${t(what)}: ${t(value)}. التغيير في المحادثة`],
 ];
 
-export default { code: 'ar', dir: 'rtl', words: { ...pageWords, ...words }, patterns: [...patterns, ...pagePatterns] };
+export default { code: 'ar', dir: 'rtl', words: { ...wishes.words, ...pageWords, ...words }, patterns: [...wishes.patterns, ...patterns, ...pagePatterns] };

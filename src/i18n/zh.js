@@ -1,6 +1,7 @@
 // Simplified Chinese. This file has the Advisor screen: menu, goal line, chat,
 // cards, Progress and bell. The other screens are in zh-pages.js.
 import { patterns as pagePatterns, words as pageWords } from './zh-pages.js';
+import { zh as wishes } from './wishes.js';
 
 const MONTHS = { January: '1月', February: '2月', March: '3月', April: '4月', May: '5月', June: '6月', July: '7月', August: '8月', September: '9月', October: '10月', November: '11月', December: '12月',
   Jan: '1月', Feb: '2月', Mar: '3月', Apr: '4月', Jun: '6月', Jul: '7月', Aug: '8月', Sep: '9月', Sept: '9月', Oct: '10月', Nov: '11月', Dec: '12月',
@@ -186,4 +187,4 @@ const patterns = [
   [/^([^:]{2,30}): (.+)\. Change in chat$/, (t, what, value) => `${t(what)}：${t(value)}。去聊天里修改`],
 ];
 
-export default { code: 'zh', stop: '。', gap: '', words: { ...pageWords, ...words }, patterns: [...patterns, ...pagePatterns] };
+export default { code: 'zh', stop: '。', gap: '', words: { ...wishes.words, ...pageWords, ...words }, patterns: [...wishes.patterns, ...patterns, ...pagePatterns] };

@@ -1,6 +1,7 @@
 // French. This file has the Advisor screen: menu, goal line, chat, cards,
 // Progress and bell. The other screens are in fr-pages.js.
 import { patterns as pagePatterns, words as pageWords } from './fr-pages.js';
+import { fr as wishes } from './wishes.js';
 
 const MONTHS = { January: 'janvier', February: 'février', March: 'mars', April: 'avril', May: 'mai', June: 'juin', July: 'juillet', August: 'août', September: 'septembre', October: 'octobre', November: 'novembre', December: 'décembre',
   Jan: 'janv.', Feb: 'févr.', Mar: 'mars', Apr: 'avr.', Jun: 'juin', Jul: 'juil.', Aug: 'août', Sep: 'sept.', Sept: 'sept.', Oct: 'oct.', Nov: 'nov.', Dec: 'déc.',
@@ -206,4 +207,4 @@ const spacedPatterns = all => all.map(([pattern, write]) => [pattern, (...found)
   return said == null ? said : spaced(said);
 }]);
 
-export default { code: 'fr', words: spacedWords({ ...pageWords, ...words }), patterns: spacedPatterns([...patterns, ...pagePatterns]) };
+export default { code: 'fr', words: spacedWords({ ...wishes.words, ...pageWords, ...words }), patterns: spacedPatterns([...wishes.patterns, ...patterns, ...pagePatterns]) };

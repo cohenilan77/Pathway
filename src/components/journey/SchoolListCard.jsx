@@ -2,7 +2,7 @@
 // on, one save button, and afterwards the chosen schools with their dates.
 import React, { Fragment, useMemo, useState } from 'react';
 import { APPROXIMATE_SOURCE, firmerWith, schoolRows, sharedReasons, shortNames, startingRows, visibleSchools, workOnLine } from '../../../lib/platform-view.js';
-import { excludedFrom, listMissesPlaces, placeOf, statedPlaces } from '../../../lib/exclusions.js';
+import { excludedFrom, listMissesPlaces, placeOf, placesWithout, statedPlaces } from '../../../lib/exclusions.js';
 import { listForPlaces, placesKey, placesLabel } from '../../../lib/school-places.js';
 import { MIN_GENERATED_PROGRAMS } from '../../../lib/program-validation.js';
 import { isSent, dateChange, dateReminder, followChoice, reminderForDate, schoolDates } from '../../../lib/planner.js';
@@ -58,6 +58,10 @@ export default function SchoolListCard({ programs, chosenSchools, profile, essay
   const listed = rows.filter(row => at(row) === 'inside');
   const elsewhere = rows.filter(row => at(row) !== 'inside');
   const missed = listMissesPlaces(visible.programs, profile);
+  // The list for school students is fixed, so searching it again finds nothing new.
+  const fixed = profile?.category === 'Undergraduate';
+  const without = missed ? [] : placesWithout(visible.programs, profile);
+  const unsorted = (visible.programs.length > 0 && [profile?.studyBudget && 'cost', profile?.programYears && 'length'].filter(Boolean).join(' or ')) || '';
   // The server runs the search again once per list, so a used one is not offered.
   const searched = places.length > 0 && profile?.placesSearched === placesKey(programs, places);
   const choosing = !confirmed || !!editing;
@@ -135,6 +139,8 @@ export default function SchoolListCard({ programs, chosenSchools, profile, essay
       {firmer.length > 0 && <p className="pj-flag"><span>A first list. Add this to make it better:</span>{firmer.map((item, index) => <Fragment key={item}>{index ? ', ' : ' '}<span>{item}</span></Fragment>)}</p>}
       {choosing && visible.hidden > 0 && <p className="pj-flag">{`${count(visible.hidden, 'school')} in a country you ruled out ${visible.hidden === 1 ? 'is' : 'are'} not shown.`}</p>}
       {choosing && missed && <p className="pj-flag" role="status">{`None of the suggested schools is in ${where}.${searched ? ' I searched again and found none.' : ''}`}</p>}
+      {choosing && without.length > 0 && <p className="pj-flag">{`No schools in ${placesLabel(without)} on this list yet.`}</p>}
+      {choosing && !early && unsorted && <p className="pj-flag">{`Not checked by ${unsorted} yet. Look at each school’s own page.`}</p>}
       {choosing && !missed && elsewhere.length > 0 && (
         <p className="pj-flag">
           {`${count(elsewhere.length, 'suggested school')} ${elsewhere.length === 1 ? 'is' : 'are'} not in ${where}, so ${elsewhere.length === 1 ? 'it is' : 'they are'} left off.`}
@@ -160,7 +166,7 @@ export default function SchoolListCard({ programs, chosenSchools, profile, essay
         <>
           {missed && (
             <div className="pj-row">
-              {!profile?.listOutdated && !searched && <button type="button" className={`pj-btn${selected.length ? '' : ' pj-primary'}`} disabled={busy} onClick={() => onAsk(listForPlaces(places))}>{`Search for schools in ${where}`}</button>}
+              {!fixed && !profile?.listOutdated && !searched && <button type="button" className={`pj-btn${selected.length ? '' : ' pj-primary'}`} disabled={busy} onClick={() => onAsk(listForPlaces(places))}>{`Search for schools in ${where}`}</button>}
               <button type="button" className={searched && !showOutside && !selected.length ? 'pj-btn pj-primary' : 'pj-link'} aria-expanded={showOutside} onClick={() => setShowOutside(value => !value)}>{showOutside ? 'Hide the others' : 'Show the others'}</button>
             </div>
           )}
