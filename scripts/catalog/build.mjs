@@ -294,16 +294,16 @@ export function build(cache) {
 // ── One file ──
 // Titles, degrees and so on are kept once each, and a program points to them.
 export function pack(schools) {
-  const lists = { sources: [], titles: [], degrees: [], fields: [], langs: [] }; const maps = {};
+  const lists = { sources: [], titles: [], degrees: [], fields: [], langs: [], entries: [''] }; const maps = { entries: new Map([['', 0]]) };
   const at = (list, value) => { const map = maps[list] ||= new Map(); if (!map.has(value)) { map.set(value, lists[list].length); lists[list].push(value); } return map.get(value); };
   const rows = schools.map(school => ({ id: school.id, n: school.name, c: school.country, l: school.location, u: school.home, r: school.rank, p: school.programs.map((item) => {
-    const row = [at('titles', item.title), item.kind, at('degrees', item.degree), item.fields.map(field => at('fields', field)), at('langs', item.lang), at('sources', item.source), Math.round(item.years * 10) / 10 || 0, item.graduates || 0, school.home && item.url.startsWith(school.home) ? item.url.slice(school.home.length) : item.url];
+    const row = [at('titles', item.title), item.kind, at('degrees', item.degree), item.fields.map(field => at('fields', field)), at('langs', item.lang), at('sources', item.source), Math.round(item.years * 10) / 10 || 0, item.graduates || 0, school.home && item.url.startsWith(school.home) ? item.url.slice(school.home.length) : item.url, at('entries', item.entry || '')];
     while (row.length > 6 && !row.at(-1)) row.pop();
     return row;
   }) }));
   return { v: 1, built: new Date().toISOString().slice(0, 10), ...lists, schools: rows, colleges: US_COLLEGES, courses: EUROPE_BACHELORS, mbas: MBAS };
 }
-export const unpack = file => file.schools.map(({ id, n, c, l, u, r, p }) => ({ id, name: n, country: c, location: l, home: u, rank: r, programs: p.map(([title, kind, degree, fields, lang, source, years = 0, graduates = 0, url = '']) => ({ title: file.titles[title], kind, degree: file.degrees[degree], fields: fields.map(at => file.fields[at]), lang: file.langs[lang], source: file.sources[source], years, graduates, url: !url || /^https?:/.test(url) ? url : `${u}${url}` })) }));
+export const unpack = file => file.schools.map(({ id, n, c, l, u, r, p }) => ({ id, name: n, country: c, location: l, home: u, rank: r, programs: p.map(([title, kind, degree, fields, lang, source, years = 0, graduates = 0, url = '', entry = 0]) => ({ title: file.titles[title], kind, degree: file.degrees[degree], fields: fields.map(at => file.fields[at]), lang: file.langs[lang], source: file.sources[source], years, graduates, url: !url || /^https?:/.test(url) ? url : `${u}${url}`, ...(entry ? { entry: file.entries[entry] } : {}) })) }));
 
 const programsIn = (schools, country) => schools.reduce((sum, school) => sum + (school.country === country ? school.programs.length : 0), 0);
 // A country that comes back much smaller was not read properly: what the file
@@ -318,6 +318,15 @@ export function keepWhatIsMissing(fresh, held, least = 0.8) {
   });
   return { schools, kept };
 }
+// What each program asks for, by its page. A page that was not read this time
+// keeps what the file already says.
+export function withEntry(schools, asked = {}, held = []) {
+  const before = new Map(held.flatMap(school => school.programs).filter(item => item.entry).map(item => [item.url, item.entry]));
+  return schools.map(school => ({ ...school, programs: school.programs.map(({ entry: _old, ...item }) => {
+    const entry = item.url ? asked[item.url] ?? before.get(item.url) : '';
+    return entry ? { ...item, entry } : item;
+  }) }));
+}
 export const countOf = (schools) => {
   const count = {};
   for (const school of schools) {
@@ -331,7 +340,8 @@ export function write(cache, out) {
   const made = build(cache);
   const held = existsSync(out) ? unpack(JSON.parse(readFileSync(out, 'utf8'))) : [];
   const { schools, kept } = keepWhatIsMissing(made.schools, held);
-  const file = pack(schools);
+  const asked = existsSync(path.join(cache, 'entry', 'gb.json')) ? JSON.parse(readFileSync(path.join(cache, 'entry', 'gb.json'), 'utf8')) : {};
+  const file = pack(withEntry(schools, asked, held));
   // One school a line, so a change shows up as a change to that school.
   const big = ['schools', 'colleges', 'courses', 'mbas'];
   const head = Object.entries(file).filter(([name]) => !big.includes(name)).map(([name, value]) => `${JSON.stringify(name)}:${JSON.stringify(value)}`);

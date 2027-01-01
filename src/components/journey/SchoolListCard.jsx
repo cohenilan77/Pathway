@@ -30,6 +30,7 @@ function Why({ row, early }) {
       {row.costLine && !early && row.reason && <p>{row.reason}</p>}
       {row.costLine && !early && row.admitRate >= 15 && <p>{`Admits about ${row.admitRate}%`}</p>}
       {row.page && <p className="pj-source"><a href={row.page} target="_blank" rel="noreferrer">See the source</a></p>}
+      {row.entryPage && <p className="pj-source"><a href={row.entryPage} target="_blank" rel="noreferrer">See the class figures</a></p>}
       {row.explanation && <p dir="auto">{row.explanation}</p>}
       {row.money && <p dir="auto"><b>Money</b>{row.money}</p>}
       {source && <p className="pj-source">{source === APPROXIMATE_SOURCE ? source : `Admit rate from ${typeof source === 'string' ? source : source.name || 'the school'}`}</p>}
